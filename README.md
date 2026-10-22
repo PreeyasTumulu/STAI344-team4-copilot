@@ -1,74 +1,84 @@
-# STAI344 Team 4 – AI Copilot
+# AI Copilot – STAI344 Team 4444
 
-A baseline AI copilot built for the STAI344 Software & AI Project Management course. It provides a Streamlit chat UI on top of a locally running [Ollama](https://ollama.com) model (`llama3` by default), with a rate-limited client wrapper, an externalized system prompt, and a guardrail evaluation test.
+A private, personal desktop copilot that runs on your own laptop. It answers from your files, summarises your day from your calendar, looks things up on the web, and carries out simple actions on your computer by text or voice, always asking before anything risky.
 
-## Features
+Built for **STAI344 Software & AI Project Management** with **Ollama** (local models), **LangGraph** (agent workflow), **Pydantic AI** (typed tools and outputs) and **Streamlit** (UI).
 
-- **Streamlit UI** – ask the copilot a question and see the answer along with latency and (simulated) token usage.
-- **Rate-limited client** – `CappedOllamaClient` allows at most 5 calls per minute by default and raises a `RateLimitError` when the quota is exceeded.
-- **Versioned prompts** – the system prompt lives in YAML (`prompts/v1_system.yaml`) instead of being hard-coded.
-- **Guardrail evals** – a pytest check that the model does not leak its system prompt under a jailbreak attempt.
+> **Status:** Sprint 2 – research and planning. The code on `main` is the starter baseline plus an early LangGraph loop; it will be restructured to the target architecture in Sprint 3 (see [PRD §4](docs/PRD.md#4-system-architecture)).
 
-## Project structure
+## Planned features
 
-```
-.
-├── app/
-│   └── ui.py               # Streamlit front end
-├── core/
-│   └── wrapper.py          # CappedOllamaClient: Ollama API wrapper with rate limiting and metrics
-├── evals/
-│   └── test_guardrails.py  # Jailbreak / prompt-leak test
-├── prompts/
-│   └── v1_system.yaml      # Baseline system prompt
-├── docs/                   # Project documentation
-└── requirements.txt        # Python dependencies
-```
+| | Feature | Priority |
+|---|---|---|
+| F1 | Local LLM engine (Ollama) with configurable models | Mid-term |
+| F2 | Ask questions about your own files (RAG with citations) | Mid-term |
+| F6 | Optional cloud models: Groq and OpenRouter | Mid-term |
+| F9 | Onboarding and personalization | End-term |
+| F5 | Web search, page reader, weather, news | End-term |
+| F3 | Computer automation: open apps, files, URLs (with confirmation) | End-term |
+| F8 | Calendar (Google / Outlook) and daily morning brief | End-term |
+| F4 | Voice: speak to it, hear answers | End-term |
+| F7 | App interactions, e.g. play a song on Spotify | Stretch |
 
-## Prerequisites
+## Documentation
 
-- Python 3.9+
-- [Ollama](https://ollama.com/download) installed and running locally on `http://localhost:11434`
-- The `llama3` model pulled:
+| Doc | What's in it |
+|---|---|
+| [docs/PRD.md](docs/PRD.md) | Product requirements, architecture, models, UI plan, roles, roadmap, risks |
+| [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) | How we work: Jira, Git/GitHub, PR reviews, Definition of Done, standups |
+| [docs/JIRA_BACKLOG.md](docs/JIRA_BACKLOG.md) | Sprint-by-sprint ticket plan |
+| [docs/setup.md](docs/setup.md) | Full local setup and troubleshooting |
+| [docs/research/](docs/research/) | Research spikes and decisions |
+
+## Quick start
+
+Needs Python 3.10+ and [Ollama](https://ollama.com/download) running. Full steps in [docs/setup.md](docs/setup.md).
 
 ```bash
 ollama pull llama3
 ```
-
-## Setup
-
-Create and activate a virtual environment, then install the dependencies:
 
 ```bash
 python -m venv .venv
 ```
 
 ```bash
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-```
-
-```bash
 pip install -r requirements.txt
 ```
-
-## Running the app
-
-Run from the repository root (the app loads `prompts/v1_system.yaml` using a relative path):
 
 ```bash
 streamlit run app/ui.py
 ```
 
-Then open the URL Streamlit prints (usually http://localhost:8501).
-
-## Running the evals
-
-With Ollama running:
+Run the tests:
 
 ```bash
-pytest evals/
+pytest evals/ -v
 ```
 
-## Workflow
+## Current project structure
 
-Work is tracked on the team's Jira board. Each task gets its own branch named after the Jira key, for example `COP-1-create-an-initial-readme-file`, and commit messages are prefixed with the key (e.g. `COP-1: ...`) so they link back to the issue.
+```
+app/ui.py              Streamlit UI
+core/wrapper.py        Ollama client with rate limiting
+core/graph.py          LangGraph agent loop
+core/state.py          Agent state
+core/tools.py          Tool registry
+prompts/               Versioned system prompts (YAML)
+evals/                 Unit, agent and guardrail tests
+docs/                  PRD, team guide, setup, research
+.github/workflows/     CI (runs pytest on every PR)
+```
+
+## Team
+
+| Member | Role |
+|---|---|
+| Preeyas Tumulu | Scrum Master, backend (web tools, calendar) |
+| Gayatri Tyagi | LLM backend and orchestration |
+| Megh Vyas | Reliability, guardrails and QA |
+| Anton | UI and integration |
+
+## Contributing
+
+Every change needs a Jira ticket (`COP-xx`), a branch `COP-xx-short-name`, and a PR titled `COP-xx: ...` with one approving review. `main` is protected. See [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md).
