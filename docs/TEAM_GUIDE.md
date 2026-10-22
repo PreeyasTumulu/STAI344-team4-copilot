@@ -6,7 +6,7 @@ Read this once fully, then use section 1 as a cheat sheet. The product plan is i
 
 1. **No ticket, no code.** Every piece of work has a `COP-xx` ticket in the current sprint before you start.
 2. **One ticket = one branch = one PR.** Branch `COP-xx-short-description`, PR title `COP-xx: Short description`.
-3. **Never push to `main`.** It is protected; everything goes through a PR.
+3. **Never push to `main`.** Everything goes through a PR (team rule, see 3.5).
 4. **Every PR needs 1 approval** from someone else, and green CI, before merging.
 5. **Prompts live in `prompts/`, settings in `config/`.** Never hardcode a prompt, model name or key.
 6. **PRs that touch prompts, models, graph or tools include DoD metrics** (latency, tokens, guardrails, eval score).
@@ -150,17 +150,14 @@ Go to the PR → **Files changed** → comment on lines → **Review changes** �
 
 Review within **24 hours** of being requested. Be specific and kind ("Could we move this prompt to `prompts/brief_v1.yaml`?"), not vague ("bad").
 
-### 3.5 Branch protection on `main` (Scrum Master sets this up once)
-GitHub → repo **Settings → Branches → Add branch protection rule** (or **Rules → Rulesets → New branch ruleset**), branch name pattern `main`:
-- [x] Require a pull request before merging → Required approvals: **1** → Dismiss stale approvals when new commits are pushed
-- [x] Require status checks to pass → select **Run Unit & Eval Tests** (our CI job)
-- [x] Require conversation resolution before merging
-- [x] Do not allow bypassing the above settings (applies to admins too)
-- [ ] Allow force pushes – **off**; Allow deletions – **off**
+### 3.5 Merge rule for `main` (team agreement)
+`main` has no technical branch protection (private repo on a free account), so this is a team rule everyone follows:
+- Nobody pushes directly to `main`.
+- The PR author **never merges their own PR until another member has clicked Approve** (Review changes → Approve) and CI is green. A comment like "looks good" in Teams is not enough – the approval must be on the PR.
+- If new commits are pushed after an approval, ask for a quick re-approval.
+- The Scrum Master checks merged PRs weekly; any PR merged without an approval is raised in the retro.
 
-> Private repos on a free personal account cannot enforce branch protection. Activate **GitHub Pro for free** through the GitHub Student Developer Pack (education.github.com) on the account that owns the repo, or make the repo public.
-
-Test it: try `git push origin main` from a local commit – it must be rejected.
+If the team later wants GitHub to enforce this, activate free GitHub Pro via the Student Developer Pack and add a branch protection rule on `main` (1 approval, CI must pass, no bypass).
 
 ## 4. Definition of Done
 

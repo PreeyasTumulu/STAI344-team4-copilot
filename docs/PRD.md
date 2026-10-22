@@ -353,7 +353,7 @@ Dates after Sprint 2 are tentative until mid-term and end-term dates are confirm
 | Sprint | Dates | Goal | Main outcomes |
 |---|---|---|---|
 | S1 | 12–19 Oct | Kickoff | Team, Jira, repo, first PRs (done) |
-| **S2** | **19–26 Oct** | **Research and planning** | PRD, team guide, branch protection, R1 models, R2 UI mock-ups started, test plan |
+| **S2** | **19–26 Oct** | **Research and planning** | PRD, team guide, PR merge rule, R1 models, R2 UI mock-ups started, test plan |
 | S3 | 26 Oct–2 Nov | Decisions + foundation | R2–R5 decided; repo restructured; config + model layer; Pydantic AI agent in compiled LangGraph; eval harness in CI |
 | S4 | 2–9 Nov | **Mid-term baseline** | Chat UI on new graph, RAG v1 with citations, Groq/OpenRouter switch, fallbacks, DoD metrics in PRs; R6–R9 |
 | S5 | 9–16 Nov | Personal + connected | Onboarding/profile, web/API tools, automation tools with confirmation |

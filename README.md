@@ -81,4 +81,4 @@ docs/                  PRD, team guide, setup, research
 
 ## Contributing
 
-Every change needs a Jira ticket (`COP-xx`), a branch `COP-xx-short-name`, and a PR titled `COP-xx: ...` with one approving review. `main` is protected. See [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md).
+Every change needs a Jira ticket (`COP-xx`), a branch `COP-xx-short-name`, and a PR titled `COP-xx: ...` with one approving review before merging. Never push directly to `main`. See [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md).

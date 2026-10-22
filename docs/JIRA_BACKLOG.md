@@ -59,11 +59,11 @@ Keep the four existing epics and add three:
   - [ ] `docs/TEAM_GUIDE.md` and `.github/pull_request_template.md` merged.
   - [ ] Shared in the Teams channel; every member confirms they read it (reaction/reply).
 
-#### P-03 · Enable branch protection on main
+#### P-03 · Set up repo access and the PR merge rule
 - Type: Task · Epic: Project Setup and Process · Preeyas · 1 pt
 - AC:
-  - [ ] Rule on `main`: PR required, 1 approval, dismiss stale approvals, CI must pass, no force push, applies to admins.
-  - [ ] Tested: direct push to main is rejected; screenshot in the closing comment.
+  - [ ] Gayatri, Megh, Anton added as collaborators (Write); instructor has access.
+  - [ ] Merge rule (TEAM_GUIDE 3.5) posted in Teams and acknowledged by every member: no direct pushes, merge only after 1 approval on the PR.
 
 #### P-04 · Connect GitHub to Jira and set up Teams standup channel
 - Type: Task · Epic: Project Setup and Process · Preeyas · 1 pt
