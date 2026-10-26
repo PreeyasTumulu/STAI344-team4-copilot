@@ -71,8 +71,13 @@ class CopilotGraph:
             state["final_response"] = f"Agent encountered error: {e}"
             return state
 
+        if "error" in result:
+            state["error"] = result["error"]
+            state["final_response"] = f"Agent encountered error: {result['error']}"
+            return state
+
         duration_ms = (time.time() - start_time) * 1000
-        
+
         # Accumulate metrics
         if "metrics" in result:
             state["metrics"]["latency_ms"] += result["metrics"].get("latency_ms", duration_ms)

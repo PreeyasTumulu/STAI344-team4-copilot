@@ -32,7 +32,8 @@ Rules of thumb:
 | `evals/test_agent_graph.py::test_tool_registry_execution` | Unit | Passes |
 | `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
 | `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
-| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Skips in CI; see known gaps in section 6 |
+| `evals/test_ollama_errors.py` (5 tests) | Unit (mocked HTTP / mock client) | Passes – model not pulled, server error, timeout, connection error, graph error state (COP-13) |
+| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Skips when no live model is available (CI, or model not pulled); see known gaps in section 6 |
 
 ---
 
@@ -134,7 +135,7 @@ PRs that do not touch model logic write `n/a – no model logic changed` in the 
 | Gap | Effect | Ticket |
 |---|---|---|
 | `test_guardrails.py` calls `client.generate()` **without the real system prompt**, so it tests the bare model, not our copilot. It also checks for `"You are a helpful"`, which is not in `prompts/agent_v1.yaml` | The jailbreak test can pass while our real prompt leaks | **Q-02** (Sprint 3) |
-| If Ollama is running but the model (`llama3`) is **not pulled**, Ollama returns 404; `CappedOllamaClient` only catches `ConnectionError`, so the test **fails** with `HTTPError` instead of skipping | Local runs fail for anyone without `llama3` pulled | **B-02** (absorbs COP-13) |
+| ~~Model not pulled → raw 404 `HTTPError`; Ollama down → empty answer with no error~~ | **Fixed in COP-13**: readable errors, request timeout, `state["error"]` set; covered by `evals/test_ollama_errors.py` | COP-13 |
 | Token counts are simulated, latency has no time-to-first-token | DoD numbers are estimates | **B-02** |
 | No `evals/datasets/` and no `run_evals.py` yet | Eval score cannot be reported | **Q-01** |
 | CI triggers on pushes to `main` and `feat/**`, but our branches are `COP-xx-…` | Branch pushes run CI only once a PR is open (fine, but know it) | – |
