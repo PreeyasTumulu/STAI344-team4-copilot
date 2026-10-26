@@ -150,11 +150,14 @@ Go to the PR → **Files changed** → comment on lines → **Review changes** �
 
 Review within **24 hours** of being requested. Be specific and kind ("Could we move this prompt to `prompts/brief_v1.yaml`?"), not vague ("bad").
 
+**QA review for model-logic PRs.** If a PR touches prompts, models, the graph or tools, also request the **QA owner** (Megh, see [PRD section 10](PRD.md#10-team-and-ownership)) as a reviewer; if the QA owner is the author, the default review partner takes this role. The QA reviewer checks the extra items in [TEST_PLAN.md section 7](TEST_PLAN.md#7-pr-review--qa-checklist): DoD numbers for before *and* after, guardrail suite run with the real model, tests and eval cases added, prompt changes versioned. One approval is still enough to merge (3.5), as long as it covers these checks.
+
 ### 3.5 Merge rule for `main` (team agreement)
 `main` has no technical branch protection (private repo on a free account), so this is a team rule everyone follows:
 - Nobody pushes directly to `main`.
 - The PR author **never merges their own PR until another member has clicked Approve** (Review changes → Approve) and CI is green. A comment like "looks good" in Teams is not enough – the approval must be on the PR.
 - If new commits are pushed after an approval, ask for a quick re-approval.
+- If a PR was merged without an approval by mistake, the author asks for a **post-merge review** on the PR the same day and fixes any findings in a follow-up PR with the same ticket key.
 - The Scrum Master checks merged PRs weekly; any PR merged without an approval is raised in the retro.
 
 If the team later wants GitHub to enforce this, activate free GitHub Pro via the Student Developer Pack and add a branch protection rule on `main` (1 approval, CI must pass, no bypass).
@@ -166,7 +169,7 @@ A ticket is Done only when **all** apply:
 - [ ] Merged through a PR with 1 approval and green CI.
 - [ ] No hardcoded prompts/config; secrets only in `.env`.
 - [ ] Tests added or updated.
-- [ ] For prompt/model/graph/tool changes: DoD metrics in the PR – latency (first token and total; budget 2 s), tokens in/out, guardrail suite pass/fail, eval score vs previous.
+- [ ] For prompt/model/graph/tool changes: DoD metrics in the PR – latency (first token and total; budget 2 s, final value open in PRD 13), tokens in/out, guardrail suite pass/fail, eval score vs previous. How to measure each: [TEST_PLAN.md section 5](TEST_PLAN.md#5-definition-of-done-metrics).
 - [ ] Docs updated.
 - [ ] Jira closing comment written.
 
