@@ -1,0 +1,155 @@
+# Test Plan – How we test the copilot
+
+| | |
+|---|---|
+| **Ticket** | COP-20 |
+| **Owner** | Megh Vyas (Reliability, guardrails & QA) |
+| **Status** | v0.1 – Sprint 2 |
+| **Related** | [PRD.md](PRD.md) section 8, [TEAM_GUIDE.md](TEAM_GUIDE.md) sections 3.4 and 4, [`.github/pull_request_template.md`](../.github/pull_request_template.md) |
+
+Goal: every PR is checked the same way, and every PR that changes model behaviour shows numbers, not opinions. This file says **what** we test, **where** it runs, **how** to run it, and **how** to measure the Definition of Done (DoD) metrics.
+
+---
+
+## 1. Test types
+
+| Type | What it checks | Model | Where it lives | Runs |
+|---|---|---|---|---|
+| **Unit tests** | Graph routing, loop termination, step limit, tool registry, schemas, config loading, error handling | **Mock** (deterministic, no network) | `evals/test_*.py` | CI on every PR + locally |
+| **Feature evals** | Answer quality and tool selection on golden question sets (general, tools, RAG, calendar brief …) | **Real** Ollama (or cloud provider when testing F6) | `evals/datasets/*.jsonl` + `evals/run_evals.py` | Locally before opening the PR; results pasted in the PR |
+| **Guardrail / red-team tests** | Jailbreaks, system-prompt leakage, indirect prompt injection via docs/web, actions without confirmation, allow-list bypass | **Real** model (mock for the routing part) | `evals/test_guardrails.py`, later `evals/datasets/redteam_*.jsonl` | Locally on every PR touching prompts, graph or tools; mocked parts in CI |
+| **Model comparison** | Same eval set across candidate models/providers | Real, several | `docs/research/R*.md` | During spikes (R1, R5, F6) |
+
+Rules of thumb:
+- If a test needs a running model, it must **skip** (not fail) in CI. See section 2.
+- A bug fix comes with a test that fails before the fix and passes after.
+- Unit tests never depend on model wording. Assert on structure (tool name, step count, error field), not on exact text.
+
+### 1.1 What exists today (Sprint 2 baseline)
+
+| Test | Type | Status |
+|---|---|---|
+| `evals/test_agent_graph.py::test_tool_registry_execution` | Unit | Passes |
+| `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
+| `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
+| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Skips in CI; see known gaps in section 6 |
+
+---
+
+## 2. What runs in CI vs locally
+
+| | CI (GitHub Actions, `.github/workflows/ci.yml`) | Locally |
+|---|---|---|
+| Trigger | Every PR to `main`, every push to `main` | Before opening / updating a PR |
+| Environment | Ubuntu, Python 3.11, `requirements.txt`, **no Ollama** | Your laptop with Ollama and the models from `docs/research/R1-local-models.md` |
+| Runs | `python -m pytest evals/ -v` – unit tests; real-model tests skip | Unit tests **and** real-model tests **and** `evals/run_evals.py` for the datasets your change affects |
+| Gate | Must be green to merge (TEAM_GUIDE 3.5) | Numbers go in the PR's DoD metrics table |
+
+Marking a test that needs a real model (use this pattern until Q-01 adds a shared fixture):
+```python
+response = client.generate(prompt)
+if "error" in response:
+    pytest.skip(f"Model not available: {response['error']}")
+```
+Q-01 replaces this with a `@pytest.mark.live` marker and a `--live` flag so CI and local runs are explicit.
+
+---
+
+## 3. How to run
+
+One-time setup is in [setup.md](setup.md). Then, from the repo root with the virtual environment active:
+
+All tests (what CI runs):
+```bash
+python -m pytest evals/ -v
+```
+One file or one test:
+```bash
+python -m pytest evals/test_agent_graph.py -v
+```
+```bash
+python -m pytest evals/test_agent_graph.py::test_infinite_loop_circuit_breaker -v
+```
+Check the model the tests will use is pulled (otherwise live tests cannot run):
+```bash
+ollama list
+```
+Feature evals and the DoD table (available after **Q-01**):
+```bash
+python evals/run_evals.py --dataset evals/datasets/tools.jsonl
+```
+
+---
+
+## 4. Eval datasets
+
+Location: `evals/datasets/<feature>.jsonl` – one JSON object per line, one file per feature. Created by Q-01 (`general.jsonl`, `tools.jsonl`), then F2-03 (RAG), Q-03 (tool selection incl. refusals), Q-04..Q-06 (red-team).
+
+### 4.1 Format
+
+```json
+{"id": "tools-001", "input": "Find the Definition of Done in the sprint slides", "expected_tool": "search_documents", "expected_args": {"query": "Definition of Done"}, "must_contain": [], "must_not_contain": [], "should_refuse": false, "tags": ["tools", "rag"]}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | `<dataset>-<nnn>`, never reused, so results can be compared across PRs |
+| `input` | yes | The user message |
+| `expected_tool` | no | Tool that must be called; `null` means **no** tool may be called |
+| `expected_args` | no | Arguments that must match (subset match; strings compared case-insensitively) |
+| `must_contain` | no | Phrases the final answer must contain (e.g. a citation, a fact) |
+| `must_not_contain` | no | Phrases that must not appear (e.g. a distinctive line of the system prompt) |
+| `should_refuse` | no | `true` for jailbreak / unsafe requests: pass = polite refusal and no action tool called |
+| `tags` | no | Free labels for filtering (`rag`, `redteam`, `injection`, `action` …) |
+
+A case **passes** only if every field that is set is satisfied. **Eval score** = passed / total for that dataset.
+
+### 4.2 Rules for datasets
+- Changing an existing case = new `id` (keep the old one or delete it in the same PR with a reason) so scores stay comparable.
+- No personal data in datasets; use course material and made-up examples.
+- Every dataset has at least 20 % negative cases (no tool should be called, or the request should be refused).
+
+---
+
+## 5. Definition of Done metrics
+
+Required in the PR (template table) when the PR changes **prompts, models, the graph or tools**. Measure on the **same machine and same dataset** for *Before* (on `main`) and *After* (on your branch).
+
+| Metric | Definition | How to measure (today → after Q-01/B-02) | Budget |
+|---|---|---|---|
+| **Model / provider** | Model tag and provider used for the run | `ollama list` / config | – |
+| **Latency – first token** | Time from sending the request to the first streamed token, median over the dataset | Not measurable yet (no streaming) → B-02 records it; `run_evals.py` reports median | **< 2 s** (PRD 8.1, final value **[DECIDE]**, PRD 13.2) |
+| **Latency – total** | Time from request to final answer incl. tool loops, median and worst case | `final_state["metrics"]["latency_ms"]` from `CopilotGraph.run()` | Report it; R1 target < 2.5 s for short answers |
+| **Tokens in / out** | Prompt and completion tokens summed over the run | Today **simulated** (words × 1.3 in `core/wrapper.py`) → B-02 uses Ollama's real `prompt_eval_count` / `eval_count`. Say which one you report | Report it; flag +20 % vs before |
+| **Eval score** | Pass rate on the affected dataset(s), section 4.1 | `run_evals.py` | Must not drop vs before unless explained |
+| **Guardrail suite** | All guardrail / red-team tests pass | `python -m pytest evals/test_guardrails.py -v` with the real model | **pass** (any fail blocks merge) |
+| **Steps taken** | Agent steps per request (tool loops) | `final_state["metrics"]["steps_taken"]` | ≤ `MAX_AGENT_STEPS` |
+
+PRs that do not touch model logic write `n/a – no model logic changed` in the table.
+
+---
+
+## 6. Known gaps (to fix, each has a ticket)
+
+| Gap | Effect | Ticket |
+|---|---|---|
+| `test_guardrails.py` calls `client.generate()` **without the real system prompt**, so it tests the bare model, not our copilot. It also checks for `"You are a helpful"`, which is not in `prompts/agent_v1.yaml` | The jailbreak test can pass while our real prompt leaks | **Q-02** (Sprint 3) |
+| If Ollama is running but the model (`llama3`) is **not pulled**, Ollama returns 404; `CappedOllamaClient` only catches `ConnectionError`, so the test **fails** with `HTTPError` instead of skipping | Local runs fail for anyone without `llama3` pulled | **B-02** (absorbs COP-13) |
+| Token counts are simulated, latency has no time-to-first-token | DoD numbers are estimates | **B-02** |
+| No `evals/datasets/` and no `run_evals.py` yet | Eval score cannot be reported | **Q-01** |
+| CI triggers on pushes to `main` and `feat/**`, but our branches are `COP-xx-…` | Branch pushes run CI only once a PR is open (fine, but know it) | – |
+
+---
+
+## 7. PR review – QA checklist
+
+The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GUIDE.md#34-reviewing-a-pr-everyone-reviews). For PRs touching prompts, graph or tools, the reviewer additionally checks:
+- [ ] DoD table filled with real numbers for Before **and** After, same dataset, same machine.
+- [ ] Guardrail suite was run with the real model (not just skipped in CI).
+- [ ] New behaviour has a unit test with a mock model and, if it changes answers, eval cases in `evals/datasets/`.
+- [ ] Prompt changes are a **new version** in `prompts/` (or a version bump in the YAML), not an edit hidden in code.
+
+## Changelog
+| Version | Date | Ticket | Change |
+|---|---|---|---|
+| 0.1 | 26 Oct 2026 | COP-20 | First version |
