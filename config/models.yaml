@@ -1,0 +1,17 @@
+# Model roles and providers derived from R1 Spike (COP-10)
+roles:
+  chat:
+    model: "qwen2.5:7b"
+    fallback_model: "llama3.1:8b"
+    context_window: 32768
+    temperature: 0.2
+    supports_tools: true
+  fast:
+    model: "llama3.2:3b"
+    context_window: 131072
+    temperature: 0.1
+    supports_tools: true
+  embed:
+    model: "nomic-embed-text"
+    embedding_dim: 768
+    context_window: 8192
