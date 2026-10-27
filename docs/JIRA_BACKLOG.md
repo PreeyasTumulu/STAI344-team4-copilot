@@ -123,13 +123,14 @@ Keep the four existing epics and add three:
   - [ ] Folders as in PRD 4.4; useful code moved, unused code removed (list what and why in PR).
   - [ ] Existing tests pass; app still starts.
 
-#### B-02 · Config + model layer (Ollama provider, standard result, real metrics)
-- Gayatri · 5 pts · LLM Backend and Orchestration
+#### B-02 · Config + model layer (Ollama provider, standard result, real metrics) *(= COP-23)*
+- Gayatri · 5 pts · LLM Backend and Orchestration · **In Review (PR #11)**
 - AC:
-  - [ ] `config/models.yaml` + `core/config.py` (Pydantic settings, reads `.env`).
-  - [ ] Timeouts, readable errors for: Ollama down, model not pulled, timeout (fixes **COP-13**).
-  - [ ] Real token counts; time-to-first-token and total latency recorded.
-  - [ ] Unit tests with mocked HTTP.
+  - [x] `config/models.yaml` + `core/config.py` (Pydantic settings, reads `.env`).
+  - [x] Timeouts, readable errors for: Ollama down, model not pulled, timeout (fixes **COP-13**).
+  - [x] Real token counts; time-to-first-token and total latency recorded.
+  - [x] Unit tests with mocked HTTP (`evals/test_config.py`, `evals/test_llm_client.py`).
+
 
 #### B-03 · Compiled LangGraph with Pydantic AI agent node and typed tools
 - Gayatri + Megh · 5 pts · LLM Backend and Orchestration
