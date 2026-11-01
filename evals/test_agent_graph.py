@@ -9,6 +9,7 @@ except ImportError:
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from core.graph import CopilotGraph
+from core.graph.graph import load_agent_prompt
 from core.tools import ToolRegistry
 from core.state import AgentState
 
@@ -31,6 +32,10 @@ class MockOllamaClient:
                 "simulated_completion_tokens": len(resp.split()) * 2
             }
         }
+
+def test_agent_prompt_loads_from_prompts_folder():
+    """Verify the versioned YAML prompt loads, not the one-line fallback."""
+    assert "TOOL CALL" in load_agent_prompt()
 
 def test_tool_registry_execution():
     """Verify deterministic tools return correct factual data."""

@@ -22,10 +22,10 @@ def load_agent_prompt(prompt_path: Optional[str] = None) -> str:
     """Load externalized system prompt to comply with prompt versioning discipline."""
     settings = get_settings()
     path = prompt_path or settings.prompt_agent_path
-    abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", path))
+    abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", path))
     if not os.path.exists(abs_path):
         # Fallback to v1_system.yaml if v2 doesn't exist
-        abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", settings.prompt_system_path))
+        abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", settings.prompt_system_path))
     if not os.path.exists(abs_path):
         return "You are an expert AI Copilot for Software & AI Project Management."
     with open(abs_path, "r") as f:
