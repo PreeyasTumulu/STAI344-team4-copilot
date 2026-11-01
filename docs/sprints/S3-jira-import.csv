@@ -1,0 +1,110 @@
+Summary,Issue Type,Assignee,Story Points,Epic,Labels,Due Date,Sprint,Description
+Sprint 3 Scrum duties,Task,Preeyas,1,Project Setup and Process,,,Sprint 3,"P-05
+
+Acceptance criteria:
+* [ ] Daily standup summary in Teams (Tue-Mon) + comment here
+* [ ] Board checked daily (In Progress > 3 days, In Review without reviewer)
+* [ ] Sprint review + retro in docs/sprints/S3.md section 8
+
+Details: docs/sprints/S3.md"
+Write Sprint 2 review and retro,Task,Preeyas,1,Project Setup and Process,,2026-10-28,Sprint 3,"P-07
+
+Acceptance criteria:
+* [ ] docs/sprints/S2.md: goal, Done tickets with PR links, carried-over R2, velocity
+* [ ] Retro: went well / to change / 1 action tracked in S3
+* [ ] Every S2 Done ticket has a closing comment
+
+Details: docs/sprints/S3.md"
+Resolve the open PRD decisions,Task,Preeyas,1,Research and Planning,,2026-10-28,Sprint 3,"P-08
+
+Acceptance criteria:
+* [ ] Decided and recorded in PRD 13 + Teams #decisions: latency budget, SM rotation, cloud default off, member OS, mid-term/end-term dates
+* [ ] PRD roadmap updated; changelog entry
+
+Details: docs/sprints/S3.md"
+Spike (4 h): Groq vs OpenRouter,Task,Preeyas,2,Research and Planning,spike,2026-10-30,Sprint 3,"R5
+
+Acceptance criteria:
+* [ ] docs/research/R5-cloud-providers.md: free-tier limits, tool-calling models, latency on R1's 10 prompts, privacy, Python client
+* [ ] Recommendation for F6 default + fallback order; decision recorded; closing comment
+
+Details: docs/sprints/S3.md"
+Fix guardrail test to use the real system prompt,Task,Preeyas,1,Reliability and Guardrails,,,Sprint 3,"Q-02
+
+Acceptance criteria:
+* [ ] test_guardrails.py loads the system prompt from prompts/
+* [ ] Leakage check uses a distinctive phrase from that prompt
+* [ ] Skips in CI without Ollama; TEST_PLAN known gaps updated
+
+Details: docs/sprints/S3.md"
+Restructure repo to target layout,Task,Gayatri,2,LLM Backend and Orchestration,,2026-10-28,Sprint 3,"B-01
+
+Acceptance criteria:
+* [ ] Folders as in PRD 4.4; moved/removed code listed in PR with reasons
+* [ ] Tests pass in CI; app still starts
+* [ ] Teams #dev message when merged
+* [ ] Pair: Anton
+
+Details: docs/sprints/S3.md"
+"Config + model layer (Ollama provider, standard result, real metrics)",Task,Gayatri,5,LLM Backend and Orchestration,,2026-10-31,Sprint 3,"B-02
+
+Acceptance criteria:
+* [ ] config/models.yaml with R1 choices + core/config.py (Pydantic settings, .env)
+* [ ] Timeouts + readable errors: Ollama down, model not pulled, timeout (fixes COP-13)
+* [ ] Real token counts, time-to-first-token, total latency
+* [ ] Real health check
+* [ ] Unit tests with mocked HTTP; DoD metrics in PR
+* [ ] Blocked by B-01
+
+Details: docs/sprints/S3.md"
+Spike (6 h): RAG stack,Task,Gayatri,3,Research and Planning,spike,2026-11-01,Sprint 3,"R4
+
+Acceptance criteria:
+* [ ] docs/research/R4-rag-stack.md: 5-6 options each for parser, chunking, vector store
+* [ ] Benchmark on 3+ course PDFs: parse quality, index time, hit rate on 10 questions (nomic-embed-text)
+* [ ] Recommendation; decision at S4 planning; closing comment
+
+Details: docs/sprints/S3.md"
+Spike (6 h): Pydantic AI + LangGraph integration pattern,Task,Megh,3,Research and Planning,spike,2026-10-29,Sprint 3,"R3
+
+Acceptance criteria:
+* [ ] ~50-line prototype: LangGraph node -> Pydantic AI agent on Ollama, one typed tool, structured output
+* [ ] Covers tool calling, streaming to Streamlit, interrupt for confirmation, swap to Groq
+* [ ] docs/research/R3-pydantic-ai-langgraph.md with 3+ patterns + recommendation
+
+Details: docs/sprints/S3.md"
+Eval harness and DoD metrics script,Task,Megh,3,Reliability and Guardrails,,2026-10-31,Sprint 3,"Q-01
+
+Acceptance criteria:
+* [ ] evals/run_evals.py prints DoD table (latency, tokens, pass rate, guardrails)
+* [ ] Datasets: evals/datasets/general.jsonl (10), tools.jsonl (10)
+* [ ] CI runs unit tests; real-model evals skip in CI; TEST_PLAN updated
+
+Details: docs/sprints/S3.md"
+Compiled LangGraph with Pydantic AI agent node (stretch),Task,Megh,3,LLM Backend and Orchestration,stretch,2026-11-02,Sprint 3,"B-03
+
+Acceptance criteria:
+* [ ] Graph input_guard -> agent -> tools -> agent ... -> output_guard runs at runtime; step limit from config
+* [ ] Regex TOOL_CALL parsing removed; tools have Pydantic schemas + risk level
+* [ ] evals/test_graph.py: loop, termination, step limit, tool error; DoD metrics in PR
+* [ ] Blocked by R3, B-02; carry to S4 with comment if not merged
+
+Details: docs/sprints/S3.md"
+Build app shell from the chosen mock-up,Story,Anton,3,UI and Personalization,,2026-10-30,Sprint 3,"U-01
+
+Acceptance criteria:
+* [ ] Multipage Streamlit app (app/main.py + app/pages/: Chat, Today, Documents, Settings) in chosen R2 style
+* [ ] Chat still uses current graph; client/graph cached in st.cache_resource
+* [ ] Sidebar shows model + Ollama status
+* [ ] Screenshots in PR
+* [ ] Blocked by R2, B-01
+
+Details: docs/sprints/S3.md"
+Spike (6 h): Voice STT/TTS options,Task,Anton,2,Research and Planning,spike,2026-11-01,Sprint 3,"R9
+
+Acceptance criteria:
+* [ ] docs/research/R9-voice.md: 5-6 STT and TTS options, local first
+* [ ] Tested per member OS: latency 5 s clip, accuracy 5 sentences, install size, licence, Streamlit mic support
+* [ ] Recommendation; decision at S4 planning; closing comment
+
+Details: docs/sprints/S3.md"

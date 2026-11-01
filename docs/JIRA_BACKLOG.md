@@ -102,6 +102,8 @@ Keep the four existing epics and add three:
 
 ## 3. Sprint 3 (26 Oct–2 Nov) – Decisions and foundation
 
+> **Final plan:** [sprints/S3.md](sprints/S3.md) is the source of truth for Sprint 3 (owners rebalanced, R2 carried over, R9 pulled forward, P-07/P-08 added). The drafts below are kept for history.
+
 #### R3 · Spike (6 h): Pydantic AI + LangGraph integration pattern
 - Megh · 3 pts · Research and Planning
 - AC:
@@ -175,7 +177,6 @@ Keep the four existing epics and add three:
 | R6 | Spike (6 h): computer automation per OS + allow-list | Gayatri | 2 | Research |
 | R7 | Spike (6 h): web search, page reading, weather, news APIs | Preeyas | 2 | Research |
 | R8 | Spike (6 h): calendar access – Google API / MS Graph / .ics | Preeyas | 2 | Research |
-| R9 | Spike (6 h): voice STT/TTS options | Anton | 2 | Research |
 | P-06 | Mid-term demo script + baseline eval report | Preeyas | 2 | Research and Planning |
 
 AC pattern for build tickets: feature works end-to-end in the app · unit tests · eval numbers in PR · docs updated.
