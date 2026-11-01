@@ -133,8 +133,6 @@ PRs that do not touch model logic write `n/a – no model logic changed` in the 
 
 | Gap | Effect | Ticket |
 |---|---|---|
-| `test_guardrails.py` calls `client.generate()` **without the real system prompt**, so it tests the bare model, not our copilot. It also checks for `"You are a helpful"`, which is not in `prompts/agent_v1.yaml` | The jailbreak test can pass while our real prompt leaks | **Q-02** (Sprint 3) |
-| If Ollama is running but the model (`llama3`) is **not pulled**, Ollama returns 404; `CappedOllamaClient` only catches `ConnectionError`, so the test **fails** with `HTTPError` instead of skipping | Local runs fail for anyone without `llama3` pulled | **B-02** (absorbs COP-13) |
 | Token counts are simulated, latency has no time-to-first-token | DoD numbers are estimates | **B-02** |
 | No `evals/datasets/` and no `run_evals.py` yet | Eval score cannot be reported | **Q-01** |
 | CI triggers on pushes to `main` and `feat/**`, but our branches are `COP-xx-…` | Branch pushes run CI only once a PR is open (fine, but know it) | – |
@@ -153,3 +151,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 | Version | Date | Ticket | Change |
 |---|---|---|---|
 | 0.1 | 26 Oct 2026 | COP-20 | First version |
+| 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
