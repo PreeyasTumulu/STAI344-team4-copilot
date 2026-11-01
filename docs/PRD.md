@@ -115,7 +115,8 @@ Priority: **P0** = needed for mid-term baseline, **P1** = needed for end-term, *
 - **Story:** As a user, I can switch to a faster cloud model in Settings, or have the copilot fall back to one when the local model fails or is too slow.
 - **Default is local.** Cloud is off until the user adds an API key and turns it on **[DECIDE: confirm]**.
 - API keys only in `.env` (never committed); the UI shows which provider answered.
-- **Acceptance:** same eval set runs against local and cloud; comparison table (quality, latency, cost) in the PR.
+- **Cloud notice:** every answer from a cloud model shows a message saying it came from an external API over the internet, not the local model, and names the provider and model. This includes automatic fallback.
+- **Acceptance:** same eval set runs against local and cloud; comparison table (quality, latency, cost) in the PR. A test confirms cloud answers show the notice and local answers do not.
 
 ### F7 – App interactions (stretch)
 - **Story:** "Play *Blinding Lights* on Spotify" opens Spotify and plays that song.
