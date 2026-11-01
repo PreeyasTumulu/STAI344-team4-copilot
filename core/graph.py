@@ -6,7 +6,8 @@ from typing import Dict, Any, Optional
 
 from core.state import AgentState
 from core.tools import ToolRegistry
-from core.wrapper import CappedOllamaClient
+from core.config import get_settings
+from core.llm_client import OllamaClient
 
 # Attempt importing LangGraph components if installed
 try:
@@ -17,24 +18,35 @@ except ImportError:
     END = "__END__"
 
 
-def load_agent_prompt(prompt_path: str = "prompts/agent_v1.yaml") -> str:
+def load_agent_prompt(prompt_path: Optional[str] = None) -> str:
     """Load externalized system prompt to comply with prompt versioning discipline."""
-    abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", prompt_path))
+    settings = get_settings()
+    path = prompt_path or settings.prompt_agent_path
+    abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", path))
     if not os.path.exists(abs_path):
         # Fallback to v1_system.yaml if v2 doesn't exist
-        abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "prompts/v1_system.yaml"))
+        abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", settings.prompt_system_path))
+    if not os.path.exists(abs_path):
+        return "You are an expert AI Copilot for Software & AI Project Management."
     with open(abs_path, "r") as f:
-        config = yaml.safe_load(f)
+        config = yaml.safe_load(f) or {}
         return config.get("system_prompt", "")
 
 
 class CopilotGraph:
     """Cyclic Agentic Graph managing LLM reasoning, state transitions, and tool execution."""
 
-    def __init__(self, client: Optional[CappedOllamaClient] = None, max_steps: int = 3):
-        self.client = client or CappedOllamaClient()
-        self.max_steps = max_steps
+    def __init__(self, client: Optional[Any] = None, max_steps: Optional[int] = None):
+        settings = get_settings()
+        self.client = client or OllamaClient(settings=settings)
+        self.max_steps = max_steps or settings.max_agent_steps
         self.system_prompt = load_agent_prompt()
+        self._compiled_graph = None
+        if LANGGRAPH_AVAILABLE:
+            try:
+                self._compiled_graph = self.compile_langgraph()
+            except Exception:
+                self._compiled_graph = None
 
     def parse_tool_call(self, text: str) -> Optional[Dict[str, Any]]:
         """Parses TOOL_CALL: tool_name(arg_name="arg_val") from LLM generation."""
@@ -71,22 +83,25 @@ class CopilotGraph:
             state["final_response"] = f"Agent encountered error: {e}"
             return state
 
-        if "error" in result:
-            state["error"] = result["error"]
-            state["final_response"] = f"Agent encountered error: {result['error']}"
-            return state
-
         duration_ms = (time.time() - start_time) * 1000
 
+        # Handle errors reported via standard result shape
+        if isinstance(result, dict) and (result.get("ok") is False or result.get("error")):
+            err_msg = result.get("error") or "Unknown generation error"
+            state["error"] = err_msg
+            state["final_response"] = f"Agent encountered error: {err_msg}"
+            return state
+        
         # Accumulate metrics
-        if "metrics" in result:
-            state["metrics"]["latency_ms"] += result["metrics"].get("latency_ms", duration_ms)
-            state["metrics"]["prompt_tokens"] += result["metrics"].get("simulated_prompt_tokens", 0)
-            state["metrics"]["completion_tokens"] += result["metrics"].get("simulated_completion_tokens", 0)
+        if isinstance(result, dict) and "metrics" in result:
+            m = result["metrics"]
+            state["metrics"]["latency_ms"] += m.get("latency_ms", duration_ms)
+            state["metrics"]["prompt_tokens"] += m.get("prompt_tokens", m.get("simulated_prompt_tokens", 0))
+            state["metrics"]["completion_tokens"] += m.get("completion_tokens", m.get("simulated_completion_tokens", 0))
         else:
             state["metrics"]["latency_ms"] += duration_ms
 
-        response_text = result.get("text", "")
+        response_text = result.get("text", "") if isinstance(result, dict) else str(result)
         tool_call = self.parse_tool_call(response_text)
 
         if tool_call and state["step_count"] < state["max_steps"]:
@@ -105,7 +120,7 @@ class CopilotGraph:
         
         current_call = state["tool_calls"][-1]
         tool_name = current_call["tool_name"]
-        args = current_call["args"]
+        args = current_call.get("args", {})
 
         observation = ToolRegistry.execute(tool_name, **args)
         
@@ -152,7 +167,17 @@ class CopilotGraph:
             "error": None
         }
 
-        # Cyclic execution loop
+        # Prefer compiled LangGraph execution when available
+        if self._compiled_graph is not None:
+            try:
+                res = self._compiled_graph.invoke(state)
+                res["metrics"]["steps_taken"] = res["step_count"]
+                return res
+            except Exception:
+                # Graceful fallback to loop execution if invocation fails
+                pass
+
+        # Deterministic cyclic execution loop
         while True:
             state = self.agent_node(state)
             next_step = self.should_continue(state)

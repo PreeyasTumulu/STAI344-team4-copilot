@@ -102,6 +102,8 @@ Keep the four existing epics and add three:
 
 ## 3. Sprint 3 (26 Oct–2 Nov) – Decisions and foundation
 
+> **Final plan:** [sprints/S3.md](sprints/S3.md) is the source of truth for Sprint 3 (owners rebalanced, R2 carried over, R9 pulled forward, P-07/P-08 added). The drafts below are kept for history.
+
 #### R3 · Spike (6 h): Pydantic AI + LangGraph integration pattern
 - Megh · 3 pts · Research and Planning
 - AC:
@@ -123,13 +125,14 @@ Keep the four existing epics and add three:
   - [ ] Folders as in PRD 4.4; useful code moved, unused code removed (list what and why in PR).
   - [ ] Existing tests pass; app still starts.
 
-#### B-02 · Config + model layer (Ollama provider, standard result, real metrics)
-- Gayatri · 5 pts · LLM Backend and Orchestration
+#### B-02 · Config + model layer (Ollama provider, standard result, real metrics) *(= COP-23)*
+- Gayatri · 5 pts · LLM Backend and Orchestration · **In Review (PR #11)**
 - AC:
-  - [ ] `config/models.yaml` + `core/config.py` (Pydantic settings, reads `.env`).
-  - [ ] Timeouts, readable errors for: Ollama down, model not pulled, timeout (fixes **COP-13**).
-  - [ ] Real token counts; time-to-first-token and total latency recorded.
-  - [ ] Unit tests with mocked HTTP.
+  - [x] `config/models.yaml` + `core/config.py` (Pydantic settings, reads `.env`).
+  - [x] Timeouts, readable errors for: Ollama down, model not pulled, timeout (fixes **COP-13**).
+  - [x] Real token counts; time-to-first-token and total latency recorded.
+  - [x] Unit tests with mocked HTTP (`evals/test_config.py`, `evals/test_llm_client.py`).
+
 
 #### B-03 · Compiled LangGraph with Pydantic AI agent node and typed tools
 - Gayatri + Megh · 5 pts · LLM Backend and Orchestration
@@ -175,7 +178,6 @@ Keep the four existing epics and add three:
 | R6 | Spike (6 h): computer automation per OS + allow-list | Gayatri | 2 | Research |
 | R7 | Spike (6 h): web search, page reading, weather, news APIs | Preeyas | 2 | Research |
 | R8 | Spike (6 h): calendar access – Google API / MS Graph / .ics | Preeyas | 2 | Research |
-| R9 | Spike (6 h): voice STT/TTS options | Anton | 2 | Research |
 | P-06 | Mid-term demo script + baseline eval report | Preeyas | 2 | Research and Planning |
 
 AC pattern for build tickets: feature works end-to-end in the app · unit tests · eval numbers in PR · docs updated.
