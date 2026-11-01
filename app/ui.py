@@ -5,18 +5,30 @@ import yaml
 
 # Ensure imports work from the root directory
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from core.wrapper import CappedOllamaClient
+from core.llm_client import OllamaClient
 from core.graph import CopilotGraph
+from core.config import get_settings
 
 st.set_page_config(page_title="AI Copilot - Team 4", layout="centered")
-st.title("🤖 AI Copilot (Team 4444)")
+st.title("🤖 AI Copilot (Team 4)")
+
+# Initialize session state for persistent client & rate limiting across re-renders
+if "graph" not in st.session_state:
+    st.session_state["graph"] = CopilotGraph()
+if "linear_client" not in st.session_state:
+    st.session_state["linear_client"] = OllamaClient()
 
 # Mode selector
 mode = st.radio("Execution Mode:", ["LangGraph Agent (Cyclic + Tools)", "Baseline Direct (Linear)"], horizontal=True)
 
 # Load baseline externalized prompt for fallback mode
-with open("prompts/v1_system.yaml", "r") as file:
-    config = yaml.safe_load(file)
+settings = get_settings()
+system_prompt_path = settings.prompt_system_path
+if not os.path.isabs(system_prompt_path):
+    system_prompt_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', system_prompt_path))
+
+with open(system_prompt_path, "r") as file:
+    config = yaml.safe_load(file) or {}
     baseline_system_prompt = config.get("system_prompt", "")
 
 user_input = st.text_input("Ask the copilot:")
@@ -26,7 +38,7 @@ if st.button("Send", type="primary"):
         with st.spinner("Processing..."):
             try:
                 if mode == "LangGraph Agent (Cyclic + Tools)":
-                    graph = CopilotGraph()
+                    graph = st.session_state["graph"]
                     state = graph.run(user_input)
 
                     if state.get("error"):
@@ -48,12 +60,13 @@ if st.button("Send", type="primary"):
                         st.caption(f"⏱️ Traversal Latency: {m['latency_ms']:.2f}ms | 🔄 Steps: {m['steps_taken']} | 🪙 Tokens: {m['prompt_tokens']} in / {m['completion_tokens']} out")
 
                 else:
-                    client = CappedOllamaClient(model_name="llama3")
+                    client = st.session_state["linear_client"]
                     result = client.generate(user_input, baseline_system_prompt)
-                    if "error" in result:
-                        st.error(result["error"])
+                    if not result.get("ok", True) or result.get("error"):
+                        st.error(result.get("error", "An error occurred during inference."))
                     else:
                         st.success(result["text"])
-                        st.caption(f"⏱️ Latency: {result['metrics']['latency_ms']:.2f}ms | 🪙 Tokens: {result['metrics']['simulated_prompt_tokens']} in / {result['metrics']['simulated_completion_tokens']} out")
+                        m = result.get("metrics", {})
+                        st.caption(f"⏱️ Latency: {m.get('latency_ms', 0):.2f}ms | 🪙 Tokens: {m.get('prompt_tokens', 0)} in / {m.get('completion_tokens', 0)} out")
             except Exception as e:
                 st.error(str(e))
