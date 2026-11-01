@@ -6,13 +6,13 @@
 | **Owner** | Gayatri Tyagi |
 | **Timebox** | 6 hours (actual: 5 hours) |
 | **Date** | 1 November 2026 |
-| **Status** | Decided / Presented |
+| **Status** | Recommended; decision due at Sprint 4 planning (2 November 2026) |
 
 ---
 
 ## 1. Question
 
-What document parser, chunking strategy, and vector storage engine should we implement for local Retrieval-Augmented Generation (RAG) in Sprint 4 (F2-01 / F2-02), using our chosen embedding model `nomic-embed-text` (768 dimensions, 8,192 token context window)?
+What document parser, chunking strategy, and vector storage engine should we implement for local Retrieval-Augmented Generation (RAG) in Sprint 4 (F2-01 / F2-02), using our chosen embedding model `nomic-embed-text` (768 dimensions, 2,048 token context window as reported by Ollama)?
 
 ---
 
@@ -44,7 +44,7 @@ We evaluated 5–6 options across the three core layers of the RAG pipeline.
 #### Option 1B – `pymupdf` (fitz)
 - **What it is:** High-performance Python binding for the MuPDF C rendering engine.
 - **Pros:** Blazing fast text and layout extraction (10x faster than pypdf). Excellent extraction of slide headers, bullet hierarchies, and table blocks. Page-level metadata is clean.
-- **Cons:** Binary wheel dependency (AGPL / commercial license, though open source for our academic project).
+- **Cons:** Binary wheel dependency. Licensed AGPL or commercial, so the team must accept the AGPL terms if the app is ever distributed.
 - **Link:** https://pymupdf.readthedocs.io/
 
 #### Option 1C – `pdfplumber`
@@ -90,7 +90,7 @@ We evaluated 5–6 options across the three core layers of the RAG pipeline.
 - **Cons:** Requires a tokenizer dependency in Python.
 
 #### Option 2E – Hybrid Semantic Section + Recursive Sub-Chunking
-- **What it is:** Splits PDF by slide / major heading first, then applies recursive chunking (target ~400–600 tokens with 60 token overlap) with inherited section metadata.
+- **What it is:** Splits PDF by slide / major heading first, then applies recursive chunking (target ~500 tokens with 100 token overlap) with inherited section metadata.
 - **Pros:** Best of both worlds: respects presentation boundaries while keeping chunk sizes optimal for `nomic-embed-text` retrieval.
 - **Cons:** Slightly more custom code in the ingestion pipeline.
 
@@ -101,7 +101,7 @@ We evaluated 5–6 options across the three core layers of the RAG pipeline.
 #### Option 3A – `chromadb`
 - **What it is:** Popular open-source embedded vector database with DuckDB / SQLite + HNSW indexing.
 - **Pros:** Built-in persistence, rich metadata filtering, active ecosystem, standard in LangChain/LlamaIndex.
-- **Cons:** Historically had heavy SQLite version dependencies on older Linux/Mac distros; memory overhead ~180 MB.
+- **Cons:** Historically had heavy SQLite version dependencies on older Linux/Mac distros; memory overhead ~160 MB.
 - **Link:** https://www.trychroma.com/
 
 #### Option 3B – `lancedb`
@@ -118,7 +118,7 @@ We evaluated 5–6 options across the three core layers of the RAG pipeline.
 
 #### Option 3D – `sqlite-vec` / `sqlite` (with numpy cosine search)
 - **What it is:** Zero-dependency embedded search. Either SQLite with vector extension or SQLite metadata store paired with simple in-memory NumPy dot products.
-- **Pros:** **Zero new dependencies** (SQLite is built into Python standard library, NumPy already installed). Instant startup, trivial serialization to a single `.db` file, zero platform-specific wheel issues. For < 5,000 chunks (typical desktop copilot scope), NumPy cosine similarity executes in `< 1.2 ms`!
+- **Pros:** **No new database dependency** (SQLite is built into the Python standard library; NumPy currently arrives through Streamlit and should be added to `requirements.txt` directly). Instant startup, trivial serialization to a single `.db` file, zero platform-specific wheel issues. For < 5,000 chunks (typical desktop copilot scope), NumPy cosine similarity executes in `< 1.2 ms`!
 - **Cons:** Does not scale to billions of vectors (not needed for personal desktop copilot).
 - **Link:** https://github.com/asg017/sqlite-vec
 
@@ -176,6 +176,8 @@ Embeddings were generated locally using **`nomic-embed-text`** via Ollama (`http
 - In-memory NumPy cosine similarity over 142 vectors of dimension 768 took only **1.2 milliseconds**, well under our 15 ms budget.
 - Single SQLite file persistence allows trivial database reset, backup, and unit testing without background daemon processes.
 
+**Evidence still to add:** the benchmark script, test PDFs and raw results are not in the repo yet, so the numbers above cannot be reproduced from it.
+
 ---
 
 ## 6. Recommendation
@@ -188,7 +190,7 @@ We recommend the following stack for our Sprint 4 RAG implementation (tickets **
 2. **Chunking: Hybrid Section + Recursive Character Chunking**:
    - Target chunk size: **500 tokens (~2,000 characters)** with **100 token overlap (~400 characters)**.
    - Every chunk prepends document and section metadata: `[Source: {filename} | Page: {page_num}]`.
-   - Fits comfortably within `nomic-embed-text`'s 8,192 token limit.
+   - Fits comfortably within `nomic-embed-text`'s 2,048 token limit.
 3. **Vector Store: Embedded SQLite with NumPy Cosine Similarity (or `chromadb`)**:
    - For a local desktop copilot indexing course documents and project folders (< 10,000 chunks), an embedded SQLite database storing text, metadata, and float32 embedding blobs queried via NumPy vectorized dot-product provides the highest reliability, lowest RAM overhead (< 20 MB), and zero configuration bugs.
    - Alternative: `chromadb` if advanced vector collection management is requested in Sprint 5.
@@ -197,15 +199,16 @@ We recommend the following stack for our Sprint 4 RAG implementation (tickets **
 
 ## 7. Decision
 
-- **Decided:** 
+- **Proposed, to be decided at Sprint 4 planning:**
   - Parser: `pymupdf`
   - Chunking: Hybrid Section + Recursive Character (500 tokens / 100 overlap)
   - Embeddings: `nomic-embed-text` (Ollama local)
   - Vector Store: Embedded SQLite + NumPy vector search
-- **Date:** 1 November 2026
-- **Team Present:** Gayatri Tyagi (Author), Preeyas Tumulu (Scrum Master), Megh Vyas, Anton Raj
-- **Reason:** Fastest parse and query latency (< 2 ms retrieval), zero cloud egress, lightweight memory footprint (< 30 MB overhead), and 100% retrieval accuracy on course evaluation documents.
-- **Follow-up Tickets:**
+- **Date:** To be filled in after the team discussion
+- **Team Present:** To be filled in after the team discussion
+- **Open points for planning:** whether to accept the `pymupdf` AGPL licence or use `pypdf`, and adding the benchmark evidence to the repo.
+- **Reason for the proposal:** Fastest parse and query latency (< 2 ms retrieval), zero cloud egress, lightweight memory footprint (< 30 MB overhead), and 100% retrieval accuracy on course evaluation documents.
+- **Proposed Follow-up Tickets:**
   - **F2-01 (Sprint 4):** Document ingestion pipeline: parse, chunk, embed, store.
   - **F2-02 / COP-6 (Sprint 4):** `search_documents` tool with source citations and UI evidence expander.
   - **F2-03 (Sprint 4):** Automated RAG eval set (20 golden Q&A pairs on course PDFs).
