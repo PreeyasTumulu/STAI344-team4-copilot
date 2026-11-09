@@ -110,7 +110,7 @@ Status on Mon 9 Nov. Update the "Status" column on demo morning.
 |---|---|---|---|---|
 | Chat | COP-46 chat page (blocked by COP-22 → COP-35) | To Do | New chat page | Current `app/ui.py`, Baseline Direct mode (tested 9 Nov) |
 | Agent with tools | COP-32, COP-34 | To Do | Short live example | Not shown live; one sentence in "What we found" |
-| Document Q&A | COP-41 ingestion | In Review (PR #17) | `scripts/demo_doc_qa.py` on `main` | Run the script on a checkout of the COP-41 branch (tested 9 Nov), or play the recording |
+| Document Q&A | COP-41 ingestion | **Merged** (PR #17); tested on `main` 9 Nov | `scripts/demo_doc_qa.py` | Play the recording |
 | Citations in chat | COP-6, COP-46 | To Do | Ask in the chat page, show sources | Use `scripts/demo_doc_qa.py` (sources printed with page) |
 | Cloud switch | COP-38 | **Merged** | `scripts/demo_model_switch.py` | – |
 | Cloud toggle in UI | COP-48 | To Do | Toggle in settings page | `CLOUD_ENABLED` in the terminal, as scripted |
