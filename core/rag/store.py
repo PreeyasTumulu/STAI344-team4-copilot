@@ -1,6 +1,7 @@
 import os
 import sqlite3
-from typing import List, Dict, Any, Optional
+from contextlib import contextmanager
+from typing import List, Dict, Any, Iterator, Optional
 import numpy as np
 
 
@@ -20,10 +21,20 @@ class VectorStore:
         self.db_path = db_path
         self._init_db()
 
-    def _get_connection(self) -> sqlite3.Connection:
+    @contextmanager
+    def _get_connection(self) -> Iterator[sqlite3.Connection]:
+        """Opens a connection, commits (or rolls back on error) and always closes it.
+
+        `with sqlite3.connect(...)` alone only commits; the connection stays open and keeps
+        the database file locked on Windows.
+        """
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._get_connection() as conn:
