@@ -46,7 +46,8 @@ def test_tool_registry_execution():
     assert "estimated_cost_usd" in res_budget
 
     res_health = ToolRegistry.execute("get_system_health")
-    assert "ONLINE" in res_health
+    assert "ollama_status" in res_health
+    assert any(s in res_health for s in ["ONLINE", "OFFLINE", "DEGRADED"])
 
 def test_graph_tool_loop_and_termination():
     """Verify cyclic loop: agent -> tool -> agent -> final response."""

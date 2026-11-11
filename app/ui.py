@@ -18,6 +18,21 @@ if "graph" not in st.session_state:
 if "linear_client" not in st.session_state:
     st.session_state["linear_client"] = OllamaClient()
 
+# Sidebar live health status
+with st.sidebar:
+    st.subheader("System Status")
+    try:
+        health = st.session_state["linear_client"].check_health()
+        if health["status"] == "ONLINE":
+            st.success(f"🟢 Ollama Online ({health.get('latency_ms', 0):.1f}ms)")
+            st.caption(f"Model: `{health.get('model')}`")
+        elif health["status"] == "DEGRADED":
+            st.warning(f"🟡 Model `{health.get('model')}` not found")
+        else:
+            st.error("🔴 Ollama Offline (`ollama serve`)")
+    except Exception as e:
+        st.error(f"🔴 Health Check Failed: {str(e)}")
+
 # Mode selector
 mode = st.radio("Execution Mode:", ["LangGraph Agent (Cyclic + Tools)", "Baseline Direct (Linear)"], horizontal=True)
 
@@ -67,6 +82,6 @@ if st.button("Send", type="primary"):
                     else:
                         st.success(result["text"])
                         m = result.get("metrics", {})
-                        st.caption(f"⏱️ Latency: {m.get('latency_ms', 0):.2f}ms | 🪙 Tokens: {m.get('prompt_tokens', 0)} in / {m.get('completion_tokens', 0)} out")
+                        st.caption(f"⏱️ Latency: {m.get('latency_ms', 0):.2f}ms | ⚡ TTFT: {m.get('ttft_ms', 0):.2f}ms | 🪙 Tokens: {m.get('prompt_tokens', 0)} in / {m.get('completion_tokens', 0)} out")
             except Exception as e:
                 st.error(str(e))

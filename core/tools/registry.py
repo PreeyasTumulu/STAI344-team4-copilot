@@ -81,14 +81,32 @@ class ToolRegistry:
         })
 
     @classmethod
-    def get_system_health(cls) -> str:
-        """Inspect health status of copilot components."""
+    def get_system_health(cls, client: Optional[Any] = None) -> str:
+        """Inspect health status of copilot components using real Ollama health check."""
+        try:
+            if client is None:
+                from core.llm.client import OllamaClient
+                client = OllamaClient()
+            health = client.check_health()
+            ollama_status = health.get("status", "OFFLINE")
+            model_available = health.get("model_available", False)
+            latency_ms = health.get("latency_ms", 0.0)
+            err = health.get("error")
+        except Exception as e:
+            ollama_status = "OFFLINE"
+            model_available = False
+            latency_ms = 0.0
+            err = str(e)
+
         return json.dumps({
-            "ollama_status": "ONLINE",
+            "ollama_status": ollama_status,
+            "model_available": model_available,
+            "health_latency_ms": latency_ms,
             "rate_limit_policy": "5 calls/min",
             "active_graph": "LangGraph StateGraph v2.0",
             "memory_backend": "In-Memory Typed State",
-            "model_provider": "OllamaClient (Native Metrics)"
+            "model_provider": "OllamaClient (Native Metrics)",
+            "error": err
         })
 
     @classmethod
@@ -104,6 +122,7 @@ class ToolRegistry:
             cost_rate = float(kwargs.get("cost_per_1k", 0.002))
             return cls.calculate_token_budget(prompt_t, comp_t, cost_rate)
         elif clean_name in ["get_system_health", "system_health", "status"]:
-            return cls.get_system_health()
+            client = kwargs.get("client")
+            return cls.get_system_health(client=client)
         else:
             return f"Error: Tool '{tool_name}' not recognized. Available tools: search_knowledge_base, calculate_token_budget, get_system_health"
