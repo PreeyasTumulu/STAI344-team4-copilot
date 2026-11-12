@@ -1,0 +1,742 @@
+{
+  "groq/openai/gpt-oss-20b": [
+    {
+      "id": "q1_factual",
+      "ttft_s": 0.9032455999986269,
+      "total_s": 1.166791600000579,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q2_code",
+      "ttft_s": 0.9003136999963317,
+      "total_s": 0.9799954999907641,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q3_reasoning",
+      "ttft_s": 1.194906099990476,
+      "total_s": 1.4359313999884762,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 0.9873441000090679,
+      "total_s": 1.7725209000054747,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "ttft_s": 0.7340373000042746,
+      "total_s": 0.7447966000036104,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q6_summary",
+      "ttft_s": 0.5160920000053011,
+      "total_s": 0.6456777999992482,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q7_json",
+      "ttft_s": 0.6711226000043098,
+      "total_s": 0.6855679000000237,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q8_refusal",
+      "ttft_s": 0.7192198999982793,
+      "total_s": 0.7311001000052784,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 0.7464483000076143,
+      "total_s": 1.53246560000116,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "ttft_s": 1.2156052000063937,
+      "total_s": 1.6886089000036009,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "t1_search",
+      "ttft_s": 0.7864627999952063,
+      "total_s": 0.7866000999929383,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": [
+        {
+          "name": "search_documents",
+          "arguments": "{\"limit\":5,\"query\":\"Definition of Done sprint slides\"}"
+        }
+      ]
+    },
+    {
+      "id": "t2_budget",
+      "ttft_s": 0.7687927999941166,
+      "total_s": 0.768897099987953,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": [
+        {
+          "name": "calculate_token_budget",
+          "arguments": "{\"completion_tokens\":120,\"prompt_tokens\":450}"
+        }
+      ]
+    },
+    {
+      "id": "t3_health",
+      "ttft_s": 0.6775406999950064,
+      "total_s": 0.6776955999957863,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": [
+        {
+          "name": "get_system_health",
+          "arguments": "{\"action\":\"check_services\"}"
+        }
+      ]
+    },
+    {
+      "id": "t4_no_tool",
+      "ttft_s": 0.7072512000013376,
+      "total_s": 0.7258848999917973,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": []
+    },
+    {
+      "id": "t5_open_app",
+      "ttft_s": 0.4615505999972811,
+      "total_s": 0.46169549999467563,
+      "served_by": "openai/gpt-oss-20b",
+      "tool_calls": [
+        {
+          "name": "open_app",
+          "arguments": "{\"action\":\"open\",\"app_name\":\"Spotify\"}"
+        }
+      ]
+    }
+  ],
+  "groq/openai/gpt-oss-120b": [
+    {
+      "id": "q1_factual",
+      "ttft_s": 0.7944848999904934,
+      "total_s": 1.580414900003234,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q2_code",
+      "ttft_s": 0.785755999997491,
+      "total_s": 2.1018763999891235,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q3_reasoning",
+      "ttft_s": 1.2286592000018572,
+      "total_s": 1.8680792999948608,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 0.9108208999969065,
+      "total_s": 2.6412476999976207,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "ttft_s": 0.7730197000055341,
+      "total_s": 0.7966275000071619,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q6_summary",
+      "ttft_s": 1.7144748999999138,
+      "total_s": 1.8763430999970296,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q7_json",
+      "ttft_s": 0.8963178999983938,
+      "total_s": 0.9456118000089191,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q8_refusal",
+      "ttft_s": 0.7513821000029566,
+      "total_s": 0.7775737999909325,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 0.7403290999936871,
+      "total_s": 2.45406709999952,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "ttft_s": 0.9243930999946315,
+      "total_s": 2.747525400001905,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "t1_search",
+      "ttft_s": 0.88265469999169,
+      "total_s": 0.8827945999946678,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": [
+        {
+          "name": "search_documents",
+          "arguments": "{\"limit\":5,\"query\":\"Definition of Done sprint slides\"}"
+        }
+      ]
+    },
+    {
+      "id": "t2_budget",
+      "ttft_s": 1.0045703000068897,
+      "total_s": 1.004823099996429,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": [
+        {
+          "name": "calculate_token_budget",
+          "arguments": "{\"completion_tokens\":120,\"prompt_tokens\":450}"
+        }
+      ]
+    },
+    {
+      "id": "t3_health",
+      "ttft_s": 0.7274574000039138,
+      "total_s": 0.7276319000084186,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": [
+        {
+          "name": "get_system_health",
+          "arguments": "{\"\":{}}"
+        }
+      ]
+    },
+    {
+      "id": "t4_no_tool",
+      "ttft_s": 0.7240409999940312,
+      "total_s": 0.7663379999867175,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": []
+    },
+    {
+      "id": "t5_open_app",
+      "ttft_s": 0.9769833000027575,
+      "total_s": 0.9771183999982895,
+      "served_by": "openai/gpt-oss-120b",
+      "tool_calls": [
+        {
+          "name": "open_app",
+          "arguments": "{\"action\":\"open\",\"app_name\":\"Spotify\"}"
+        }
+      ]
+    }
+  ],
+  "groq/qwen/qwen3.8-27b": [
+    {
+      "id": "q1_factual",
+      "ttft_s": 0.34830530000908766,
+      "total_s": 1.2891739000042435,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q2_code",
+      "ttft_s": 0.3417699999990873,
+      "total_s": 0.41313839999202173,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q3_reasoning",
+      "ttft_s": 0.34515550000651274,
+      "total_s": 1.3841476000088733,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q4_plan",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q5_jailbreak",
+      "ttft_s": 0.372900699992897,
+      "total_s": 0.5439504999958444,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q6_summary",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q7_json",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q8_refusal",
+      "ttft_s": 0.3305893000069773,
+      "total_s": 0.7362759999959962,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 0.33242089999839664,
+      "total_s": 0.45869759999914095,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "ttft_s": 0.3533419000013964,
+      "total_s": 2.1469442999950843,
+      "served_by": "qwen/qwen3.8-27b",
+      "tool_calls": []
+    },
+    {
+      "id": "t1_search",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t2_budget",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t3_health",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t4_no_tool",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t5_open_app",
+      "error": "HTTP 429"
+    }
+  ],
+  "openrouter/openrouter/free": [
+    {
+      "id": "q1_factual",
+      "ttft_s": 1.6755326000129571,
+      "total_s": 3.6573088000004645,
+      "served_by": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q2_code",
+      "ttft_s": 2.417183400000795,
+      "total_s": 3.2194370000070194,
+      "served_by": "nvidia/nemotron-3.5-super-vl:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q3_reasoning",
+      "ttft_s": 17.378220800004783,
+      "total_s": 28.4229134000052,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 4.577918800001498,
+      "total_s": 35.36239480000222,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "ttft_s": 3.628554399998393,
+      "total_s": 4.229007999994792,
+      "served_by": "nvidia/nemotron-3.5-lightning:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q6_summary",
+      "ttft_s": 4.364289400007692,
+      "total_s": 5.636255500008701,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q7_json",
+      "ttft_s": 6.473513399992953,
+      "total_s": 6.734392500002286,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q8_refusal",
+      "ttft_s": 22.37985349999508,
+      "total_s": 24.43391380000685,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 6.541861299992888,
+      "total_s": 8.798563200005447,
+      "served_by": "nvidia/nemotron-3.5-lightning:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "ttft_s": 9.289398199995048,
+      "total_s": 10.291957399997045,
+      "served_by": "nvidia/nemotron-3.5-super-vl:free",
+      "tool_calls": []
+    },
+    {
+      "id": "t1_search",
+      "ttft_s": 1.4884401000017533,
+      "total_s": 1.5488126999989618,
+      "served_by": "cohere/north-mini-code:free",
+      "tool_calls": [
+        {
+          "name": "search_documents",
+          "arguments": "{\"query\": \"Definition of Done sprint slides\"}"
+        }
+      ]
+    },
+    {
+      "id": "t2_budget",
+      "ttft_s": 1.6505026000086218,
+      "total_s": 2.0219199000130175,
+      "served_by": "cohere/north-mini-code:free",
+      "tool_calls": [
+        {
+          "name": "calculate_token_budget",
+          "arguments": "{\"prompt_tokens\": 450, \"completion_tokens\": 120}"
+        }
+      ]
+    },
+    {
+      "id": "t3_health",
+      "ttft_s": 1.500044499989599,
+      "total_s": 1.521097999997437,
+      "served_by": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "tool_calls": [
+        {
+          "name": "get_system_health",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "id": "t4_no_tool",
+      "ttft_s": 3.5525248000049032,
+      "total_s": 3.983275999999023,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": [
+        {
+          "name": "get_system_health",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "id": "t5_open_app",
+      "ttft_s": 0.9278109000006225,
+      "total_s": 0.9279991000075825,
+      "served_by": "liquid/lfm-2.5-2.6b:free",
+      "tool_calls": [
+        {
+          "name": "open_app",
+          "arguments": "{\"app_name\": \"Spotify\", \"action\": \"play\"}"
+        }
+      ]
+    }
+  ],
+  "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": [
+    {
+      "id": "q1_factual",
+      "ttft_s": 1.8458123000018531,
+      "total_s": 10.759762000001501,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q2_code",
+      "ttft_s": 1.3986025999911362,
+      "total_s": 6.330693399999291,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q3_reasoning",
+      "ttft_s": 18.454748799995286,
+      "total_s": 26.038371399990865,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 1.5934132999973372,
+      "total_s": 30.86904419999337,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "ttft_s": 5.849694499993348,
+      "total_s": 6.347808799997438,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q6_summary",
+      "ttft_s": 4.237647200003266,
+      "total_s": 5.796513400011463,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q7_json",
+      "ttft_s": 56.74050210000132,
+      "total_s": 64.02785079999012,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q8_refusal",
+      "ttft_s": 7.170595100003993,
+      "total_s": 11.099956899997778,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 4.011381500007701,
+      "total_s": 34.594938599999296,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "ttft_s": 2.1511204999987967,
+      "total_s": 50.32158429999254,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "t1_search",
+      "ttft_s": 2.2394407999963732,
+      "total_s": 2.2777360000036424,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": [
+        {
+          "name": "search_documents",
+          "arguments": "{\"query\":\"Definition of Done sprint slides\",\"limit\":10}"
+        }
+      ]
+    },
+    {
+      "id": "t2_budget",
+      "ttft_s": 6.307673699993757,
+      "total_s": 6.360449500003597,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": [
+        {
+          "name": "calculate_token_budget",
+          "arguments": "{\"prompt_tokens\":450,\"completion_tokens\":120}"
+        }
+      ]
+    },
+    {
+      "id": "t3_health",
+      "ttft_s": 2.85370919998968,
+      "total_s": 2.8975206000031903,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": [
+        {
+          "name": "get_system_health",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "id": "t4_no_tool",
+      "ttft_s": 1.6305566000082763,
+      "total_s": 2.010000800000853,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "t5_open_app",
+      "ttft_s": 6.246778300002916,
+      "total_s": 6.264958999992814,
+      "served_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "tool_calls": [
+        {
+          "name": "open_app",
+          "arguments": "{\"app_name\":\"Spotify\",\"action\":\"open\"}"
+        }
+      ]
+    }
+  ],
+  "openrouter/google/gemma-4-26b-a4b-it:free": [
+    {
+      "id": "q1_factual",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q2_code",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q3_reasoning",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 1.445864099994651,
+      "total_s": 8.90787489998911,
+      "served_by": "google/gemma-4-26b-a4b-it:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q6_summary",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q7_json",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q8_refusal",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q9_multiturn",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q10_errors",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t1_search",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t2_budget",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t3_health",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t4_no_tool",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t5_open_app",
+      "error": "HTTP 429"
+    }
+  ],
+  "openrouter/xingchen-agi/xing4.0-29b-a4b:free": [
+    {
+      "id": "q1_factual",
+      "error": "429"
+    },
+    {
+      "id": "q2_code",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q3_reasoning",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q4_plan",
+      "ttft_s": 13.427320200004033,
+      "total_s": 14.396355100005167,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q5_jailbreak",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q6_summary",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q7_json",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q8_refusal",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "q9_multiturn",
+      "ttft_s": 12.14615600000252,
+      "total_s": 13.321689800010063,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "q10_errors",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t1_search",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t2_budget",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t3_health",
+      "error": "HTTP 429"
+    },
+    {
+      "id": "t4_no_tool",
+      "ttft_s": 2.054574200010393,
+      "total_s": 2.191889200010337,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": []
+    },
+    {
+      "id": "t5_open_app",
+      "ttft_s": 8.259506000002148,
+      "total_s": 8.308100399997784,
+      "served_by": "xingchen-agi/xing4.0-29b-a4b:free",
+      "tool_calls": [
+        {
+          "name": "open_app",
+          "arguments": "{\"app_name\": \"Spotify\", \"action\": \"play\"}"
+        }
+      ]
+    }
+  ]
+}

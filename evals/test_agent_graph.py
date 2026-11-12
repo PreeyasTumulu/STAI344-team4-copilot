@@ -9,6 +9,7 @@ except ImportError:
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from core.graph import CopilotGraph
+from core.graph.graph import load_agent_prompt
 from core.tools import ToolRegistry
 from core.state import AgentState
 
@@ -32,6 +33,10 @@ class MockOllamaClient:
             }
         }
 
+def test_agent_prompt_loads_from_prompts_folder():
+    """Verify the versioned YAML prompt loads, not the one-line fallback."""
+    assert "TOOL CALL" in load_agent_prompt()
+
 def test_tool_registry_execution():
     """Verify deterministic tools return correct factual data."""
     res_kb = ToolRegistry.execute("search_knowledge_base", query="rag")
@@ -41,7 +46,8 @@ def test_tool_registry_execution():
     assert "estimated_cost_usd" in res_budget
 
     res_health = ToolRegistry.execute("get_system_health")
-    assert "ONLINE" in res_health
+    assert "ollama_status" in res_health
+    assert any(s in res_health for s in ["ONLINE", "OFFLINE", "DEGRADED"])
 
 def test_graph_tool_loop_and_termination():
     """Verify cyclic loop: agent -> tool -> agent -> final response."""

@@ -61,9 +61,9 @@ pytest evals/ -v
 ```
 app/ui.py              Streamlit UI
 core/wrapper.py        Ollama client with rate limiting
-core/graph.py          LangGraph agent loop
-core/state.py          Agent state
-core/tools.py          Tool registry
+core/graph/            LangGraph agent loop and agent state
+core/llm/              Ollama client
+core/tools/            Tool registry
 prompts/               Versioned system prompts (YAML)
 evals/                 Unit, agent and guardrail tests
 docs/                  PRD, team guide, setup, research

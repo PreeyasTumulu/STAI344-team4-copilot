@@ -2,12 +2,11 @@ import requests
 import time
 
 class CappedOllamaClient:
-    def __init__(self, model_name="llama3", max_calls_per_minute=5, timeout_seconds=60):
+    def __init__(self, model_name="llama3", max_calls_per_minute=5):
         self.url = "http://localhost:11434/api/generate"
         self.model = model_name
         self.call_history = []
         self.rate_limit = max_calls_per_minute
-        self.timeout = timeout_seconds
 
     def _check_rate_limit(self):
         # Clean up history older than 60 seconds
@@ -30,9 +29,7 @@ class CappedOllamaClient:
         }
         
         try:
-            response = requests.post(self.url, json=payload, timeout=self.timeout)
-            if response.status_code == 404:
-                return {"error": f"Model '{self.model}' is not available in Ollama. Run `ollama pull {self.model}`."}
+            response = requests.post(self.url, json=payload)
             response.raise_for_status()
             data = response.json()
             
@@ -50,7 +47,3 @@ class CappedOllamaClient:
             }
         except requests.exceptions.ConnectionError:
             return {"error": "Failed to connect to local Ollama. Is it running?"}
-        except requests.exceptions.Timeout:
-            return {"error": f"Ollama did not respond within {self.timeout} seconds."}
-        except requests.exceptions.HTTPError as e:
-            return {"error": f"Ollama returned an error: {e}"}

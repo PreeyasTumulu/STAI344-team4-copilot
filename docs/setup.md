@@ -87,8 +87,26 @@ cp .env.example .env
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | Max wait for one model response |
 | `RATE_LIMIT_PER_MINUTE` | `5` | Max LLM calls per minute |
 | `MAX_AGENT_STEPS` | `3` | Max agent and tool loop steps |
+| `CLOUD_ENABLED` | `false` | Turns on the Groq and OpenRouter providers |
+| `GROQ_API_KEY` | empty | Groq key, from [console.groq.com/keys](https://console.groq.com/keys) |
+| `OPENROUTER_API_KEY` | empty | OpenRouter key, from [openrouter.ai/keys](https://openrouter.ai/keys) |
 
 > Note: the current code still uses hard coded values. These variables will be read by the code once the Ollama client (COP-9) is updated. `.env` is in `.gitignore`, never commit it.
+
+### Cloud models (optional)
+
+The copilot runs on the local model unless you turn cloud on. To use Groq or OpenRouter:
+
+1. Put your keys in `.env` and set `CLOUD_ENABLED=true`. Keys go in `.env` only, never in `config/models.yaml` or code.
+2. The models come from R5 and live under `cloud:` in `config/models.yaml`: Groq `openai/gpt-oss-20b`, and OpenRouter `nvidia/nemotron-3-ultra-550b-a55b:free` with `openrouter/free` as its backup.
+3. In code, `get_client("groq")` or `get_client("openrouter")` from `core.llm` returns a client with the same `generate()` and result as `OllamaClient`.
+
+Privacy settings to turn on before you send personal documents (R5, section 6):
+
+- **Groq:** turn on zero data retention in Data Controls.
+- **OpenRouter:** turn on the training opt-out in your privacy settings. Free routes have no zero-retention guarantee.
+
+Answers from cloud models leave your computer and need an internet connection.
 
 ## 8. Run the app
 

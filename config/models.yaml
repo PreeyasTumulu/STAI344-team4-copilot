@@ -15,3 +15,25 @@ roles:
     model: "nomic-embed-text"
     embedding_dim: 768
     context_window: 8192
+
+# Cloud providers (F6-01, COP-38), chosen in R5 (docs/research/R5-cloud-providers.md).
+# Off by default. CLOUD_ENABLED in .env overrides `enabled` here.
+# API keys come from .env only (GROQ_API_KEY, OPENROUTER_API_KEY), never from this file.
+cloud:
+  enabled: false
+  providers:
+    groq:
+      base_url: "https://api.groq.com/openai/v1"
+      model: "openai/gpt-oss-20b"
+      first_token_timeout_seconds: 10
+      timeout_seconds: 60
+      max_tokens: 1000
+    openrouter:
+      base_url: "https://openrouter.ai/api/v1"
+      model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+      # Tried in order by OpenRouter (`models` parameter) when the main model fails.
+      fallback_models:
+        - "openrouter/free"
+      first_token_timeout_seconds: 10
+      timeout_seconds: 60
+      max_tokens: 1000
