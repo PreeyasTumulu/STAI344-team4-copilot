@@ -18,6 +18,8 @@ numpy>=1.24.0
 # Agent orchestration
 langgraph>=1.2,<2
 langchain-core>=1.6,<2
+# Typed agent node with native tool calls (R3, COP-32); OpenAI-compatible API for Ollama, Groq and OpenRouter
+pydantic-ai-slim[openai]==2.62.0
 
 # Testing
 pytest==8.1.1
