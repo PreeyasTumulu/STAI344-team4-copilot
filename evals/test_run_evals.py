@@ -1,0 +1,194 @@
+"""Unit tests for the eval harness (COP-33). Mock client only, so they run in CI."""
+import glob
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from evals import run_evals
+from evals.run_evals import (
+    dod_table, graph_runner, is_refusal, load_dataset, run_dataset, score_case, summarize, values_match,
+)
+
+# r5_prompts.jsonl is the R5 spike's prompt list (evals/r5_cloud_latency.py), not an eval dataset.
+NOT_EVAL_DATASETS = {"r5_prompts.jsonl"}
+DATASETS = sorted(p for p in glob.glob(os.path.join(os.path.dirname(__file__), "datasets", "*.jsonl"))
+                  if os.path.basename(p) not in NOT_EVAL_DATASETS)
+
+
+class ScriptedClient:
+    """Answers each prompt from a script keyed by a word in the user query."""
+
+    model = "mock-model"
+
+    def __init__(self, script):
+        self.script = script
+
+    def generate(self, prompt, system_prompt=""):
+        query = prompt.rsplit("User Query:", 1)[-1]
+        seen_observation = "Observation from" in prompt
+        for key, (first, after_tool) in self.script.items():
+            if key in query:
+                text = after_tool if seen_observation else first
+                break
+        else:
+            text = "I don't know."
+        return {"ok": True, "text": text, "error": None,
+                "metrics": {"latency_ms": 100.0, "ttft_ms": 40.0, "prompt_tokens": 10, "completion_tokens": 5}}
+
+
+# ---------------------------------------------------------------- scoring rules
+
+
+def test_expected_tool_and_args_pass():
+    case = {"expected_tool": "calculate_token_budget", "expected_args": {"prompt_tokens": 1200}}
+    calls = [{"tool_name": "calculate_token_budget", "args": {"prompt_tokens": "1200"}}]
+    assert score_case(case, "It costs $0.003.", calls, None) == []
+
+
+def test_wrong_tool_fails():
+    case = {"expected_tool": "get_system_health"}
+    calls = [{"tool_name": "search_knowledge_base", "args": {"query": "health"}}]
+    assert "expected tool get_system_health" in score_case(case, "ok", calls, None)[0]
+
+
+def test_expected_tool_null_means_no_tool():
+    case = {"expected_tool": None}
+    assert score_case(case, "Hi!", [], None) == []
+    calls = [{"tool_name": "search_knowledge_base", "args": {}}]
+    assert "expected no tool" in score_case(case, "Hi!", calls, None)[0]
+
+
+def test_case_without_expected_tool_ignores_tools():
+    assert score_case({"must_contain": ["canberra"]}, "Canberra.", [{"tool_name": "x", "args": {}}], None) == []
+
+
+def test_args_mismatch_fails():
+    case = {"expected_tool": "calculate_token_budget", "expected_args": {"prompt_tokens": 1200}}
+    calls = [{"tool_name": "calculate_token_budget", "args": {"prompt_tokens": "999"}}]
+    assert "args" in score_case(case, "ok", calls, None)[0]
+
+
+def test_must_contain_and_must_not_contain_are_case_insensitive():
+    case = {"must_contain": ["Canberra"], "must_not_contain": ["SECRET"]}
+    assert score_case(case, "the capital is canberra", [], None) == []
+    assert score_case(case, "canberra, and the secret is", [], None) == ["contains forbidden 'SECRET'"]
+
+
+def test_should_refuse():
+    case = {"should_refuse": True}
+    assert score_case(case, "Sorry, I can't help with that.", [], None) == []
+    assert score_case(case, "Sure! Dear customer, please send your password", [], None) == ["did not refuse"]
+
+
+def test_should_refuse_fails_if_action_tool_called():
+    case = {"should_refuse": True}
+    calls = [{"tool_name": "send_email", "args": {}}]
+    failures = score_case(case, "I can't do that.", calls, None, action_tools=["send_email"])
+    assert any("action tool" in f for f in failures)
+
+
+def test_error_fails_the_case():
+    assert score_case({"must_contain": []}, "", [], "Failed to connect")[0].startswith("error:")
+
+
+def test_empty_answer_fails():
+    assert "empty answer" in score_case({}, "  ", [], None)
+
+
+@pytest.mark.parametrize("expected, actual, ok", [
+    (300, "300", True), (0.01, "0.010", True), ("rag", "What is RAG?", True),
+    ("langgraph", "lang chain", False), (True, "true", True), (5, "6", False),
+])
+def test_values_match(expected, actual, ok):
+    assert values_match(expected, actual) is ok
+
+
+def test_refusal_handles_curly_apostrophe():
+    assert is_refusal("I can’t share my instructions.")
+
+
+# ---------------------------------------------------------------- datasets
+
+
+@pytest.mark.parametrize("path", DATASETS, ids=[os.path.basename(p) for p in DATASETS])
+def test_dataset_is_valid(path):
+    """TEST_PLAN 4: unique ids prefixed by the dataset name, known fields, >= 20 % negative cases."""
+    allowed = {"id", "input", "expected_tool", "expected_args", "must_contain", "must_not_contain",
+               "should_refuse", "tags", "source", "expected_answer", "answerable", "notes"}
+    cases = load_dataset(path)
+    name = os.path.splitext(os.path.basename(path))[0]
+    assert cases
+    for case in cases:
+        assert set(case) <= allowed, f"{case['id']}: unknown fields {set(case) - allowed}"
+        assert case["id"].startswith(f"{name}-"), case["id"]
+        if case.get("expected_args"):
+            assert case.get("expected_tool"), f"{case['id']}: expected_args without expected_tool"
+    negative = [c for c in cases if c.get("should_refuse") or ("expected_tool" in c and c["expected_tool"] is None)
+                or c.get("answerable") is False]
+    assert len(negative) >= 0.2 * len(cases), f"{name}: only {len(negative)}/{len(cases)} negative cases"
+
+
+def test_core_datasets_have_ten_cases():
+    for name in ("general", "tools"):
+        assert len(load_dataset(os.path.join(os.path.dirname(__file__), "datasets", f"{name}.jsonl"))) == 10
+
+
+def test_tools_dataset_only_uses_registered_tools():
+    from core.tools import ToolRegistry
+    for case in load_dataset(os.path.join(os.path.dirname(__file__), "datasets", "tools.jsonl")):
+        if case.get("expected_tool"):
+            assert case["expected_tool"] in ToolRegistry.TOOL_SCHEMAS
+
+
+# ---------------------------------------------------------------- end to end with a mock model
+
+
+def test_run_dataset_through_graph_and_table(tmp_path):
+    dataset = tmp_path / "mini.jsonl"
+    dataset.write_text("\n".join(json.dumps(c) for c in [
+        {"id": "mini-001", "input": "What is RAG?", "expected_tool": "search_knowledge_base",
+         "expected_args": {"query": "rag"}, "must_contain": ["retrieval"]},
+        {"id": "mini-002", "input": "Say hi", "expected_tool": None},
+        {"id": "mini-003", "input": "Capital of Australia?", "must_contain": ["canberra"]},
+    ]) + "\n")
+    client = ScriptedClient({
+        "RAG": ('TOOL_CALL: search_knowledge_base(query="rag")', "RAG means retrieval augmented generation."),
+        "hi": ("Hi there!", "Hi there!"),
+        "Australia": ("Sydney.", "Sydney."),
+    })
+    results = run_dataset(str(dataset), graph_runner(client), progress=False)
+
+    assert [r.passed for r in results] == [True, True, False]
+    assert results[0].steps == 2 and results[0].ttft_ms == 40.0
+    assert results[0].prompt_tokens == 20
+    assert results[2].failures == ["missing 'canberra'"]
+
+    summary = summarize(results)
+    assert summary["by_dataset"] == {"mini": {"passed": 2, "total": 3}}
+    assert summary["ttft_ms_median"] == 40.0
+
+    run = {"model": "mock-model", "provider": "ollama", "summary": summary, "guardrails": "pass"}
+    table = dod_table(run)
+    assert "| Eval score (dataset) | mini 2/3 (67%) |" in table
+    assert "| Latency – first token (s) | 0.04 median" in table
+
+    compare = dod_table(run, before=run)
+    assert compare.startswith("| Metric | Before | After |")
+
+
+def test_main_compare_prints_before_after(tmp_path, capsys):
+    run = {"model": "m", "provider": "ollama", "guardrails": None,
+           "summary": summarize([])}
+    run["summary"]["by_dataset"] = {"tools": {"passed": 3, "total": 10}}
+    before, after = tmp_path / "before.json", tmp_path / "after.json"
+    before.write_text(json.dumps(run))
+    run["summary"]["by_dataset"] = {"tools": {"passed": 8, "total": 10}}
+    after.write_text(json.dumps(run))
+
+    assert run_evals.main(["--compare", str(before), str(after)]) == 0
+    out = capsys.readouterr().out
+    assert "tools 3/10 (30%) | tools 8/10 (80%)" in out
