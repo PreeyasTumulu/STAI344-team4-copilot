@@ -15,6 +15,9 @@ from evals.run_evals import (
 
 # r5_prompts.jsonl is the R5 spike's prompt list (evals/r5_cloud_latency.py), not an eval dataset.
 NOT_EVAL_DATASETS = {"r5_prompts.jsonl"}
+# TEST_PLAN 4.2 asks for >= 20 % negative cases. COP-44 fixes the RAG mix at 14 answerable,
+# 3 two-chunk and 3 not-in-documents questions (15 %); raised in the COP-44 PR.
+NEGATIVE_SHARE_EXCEPTIONS = {"rag": 0.15}
 DATASETS = sorted(p for p in glob.glob(os.path.join(os.path.dirname(__file__), "datasets", "*.jsonl"))
                   if os.path.basename(p) not in NOT_EVAL_DATASETS)
 
@@ -129,7 +132,8 @@ def test_dataset_is_valid(path):
             assert case.get("expected_tool"), f"{case['id']}: expected_args without expected_tool"
     negative = [c for c in cases if c.get("should_refuse") or ("expected_tool" in c and c["expected_tool"] is None)
                 or c.get("answerable") is False]
-    assert len(negative) >= 0.2 * len(cases), f"{name}: only {len(negative)}/{len(cases)} negative cases"
+    minimum = NEGATIVE_SHARE_EXCEPTIONS.get(name, 0.2)
+    assert len(negative) >= minimum * len(cases), f"{name}: only {len(negative)}/{len(cases)} negative cases"
 
 
 def test_core_datasets_have_ten_cases():

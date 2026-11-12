@@ -102,6 +102,11 @@ python evals/run_evals.py --compare runs/main.json runs/branch.json
 ```
 The harness raises the rate limit to 120 calls/min for the run (`--rate-limit`), since the app's limit of 5 would stall a 20-case run.
 
+RAG eval (COP-44): indexes the PDFs in `evals/datasets/rag_docs/` with the real pipeline (needs `nomic-embed-text`), then answers `rag.jsonl` from the top-4 chunks and prints retrieval hit rate, answer correctness, citation rate and latency:
+```bash
+python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl
+```
+
 ---
 
 ## 4. Eval datasets
@@ -175,3 +180,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 | 0.1 | 26 Oct 2026 | COP-20 | First version |
 | 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
 | 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
+| 0.6 | 13 Nov 2026 | COP-44 | RAG eval set `rag.jsonl` (20 questions over 3 project PDFs) and `--runner rag` |
