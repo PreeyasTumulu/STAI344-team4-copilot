@@ -104,6 +104,8 @@ def _render_turn(turn: dict) -> None:
         _render_error(turn["error"])
         return
     st.markdown(turn["content"])
+    if turn.get("cloud_notice"):
+        st.info(turn["cloud_notice"])
     _render_sources(turn.get("sources", []))
     if turn.get("metrics_line"):
         st.caption(turn["metrics_line"])
@@ -162,6 +164,11 @@ if prompt:
             else:
                 answer = state.get("final_response") or "(no response)"
                 record["content"] = st.write_stream(_typewriter(answer))
+                # PRD F6: answers from a cloud model, including fallbacks, say so (COP-7).
+                notice = (state.get("metrics") or {}).get("cloud_notice")
+                if notice:
+                    st.info(notice)
+                    record["cloud_notice"] = notice
                 tool_results = list(state.get("tool_results") or [])
                 if demo_sources:
                     tool_results.append(STUB_SEARCH_RESULT)

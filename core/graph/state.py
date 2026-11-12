@@ -19,5 +19,7 @@ class AgentState(TypedDict):
     final_response: Optional[str]
     step_count: int
     max_steps: int
+    # Position in the model chain (0 = local model; higher = cloud fallback, COP-7).
+    model_index: int
     metrics: Dict[str, Any]
     error: Optional[str]

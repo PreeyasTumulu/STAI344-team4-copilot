@@ -14,14 +14,20 @@ import httpx
 from openai import AsyncOpenAI
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, ModelTimeoutError
 from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.settings import ModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
 LABELS = {"ollama": "Ollama", "groq": "Groq", "openrouter": "OpenRouter"}
 
 
-def build_agent_model(client: Any, http_client: Optional[httpx.AsyncClient] = None) -> OpenAIChatModel:
+def build_agent_model(
+    client: Any, http_client: Optional[httpx.AsyncClient] = None, first_token_timeout: Optional[float] = None
+) -> OpenAIChatModel:
     """Returns the Pydantic AI model for `client`. Raises ValueError if the provider can't be used
-    (cloud turned off, or no API key), with a message for the user."""
+    (cloud turned off, or no API key), with a message for the user.
+
+    `first_token_timeout` caps the wait for the first streamed bytes (and any later silence), so a
+    local model that is too slow fails fast and the graph can fall back to the cloud (COP-7)."""
     provider = getattr(client, "provider", "ollama")
     if provider == "ollama":
         base_url, api_key = f"{client.base_url}/v1", "ollama"
@@ -36,10 +42,16 @@ def build_agent_model(client: Any, http_client: Optional[httpx.AsyncClient] = No
         if not api_key:
             raise ValueError(f"{client.key_env} is not set. Add it to .env to use {label}.")
         base_url = client.config.base_url
+    timeout = httpx.Timeout(client.timeout, read=first_token_timeout or client.timeout)
     openai_client = AsyncOpenAI(
-        base_url=base_url, api_key=api_key, timeout=client.timeout, max_retries=0, http_client=http_client
+        base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0, http_client=http_client
     )
-    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client))
+    settings = None
+    backups = getattr(getattr(client, "config", None), "fallback_models", None)
+    if provider == "openrouter" and backups:
+        # OpenRouter tries these in order if the main model is down or rate-limited (R5).
+        settings = ModelSettings(extra_body={"models": [client.model, *backups]})
+    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client), settings=settings)
 
 
 def describe_model_error(exc: Exception, client: Any) -> str:
