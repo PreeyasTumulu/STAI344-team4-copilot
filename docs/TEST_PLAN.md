@@ -32,7 +32,8 @@ Rules of thumb:
 | `evals/test_agent_graph.py::test_tool_registry_execution` | Unit | Passes |
 | `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
 | `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
-| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Skips in CI; see known gaps in section 6 |
+| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Marked `live`: runs with `--live`, skipped in CI |
+| `evals/test_run_evals.py` | Unit (mock client) | Scoring rules, dataset format checks, DoD table and `--compare` of the eval harness (COP-33) |
 
 ---
 
@@ -45,13 +46,13 @@ Rules of thumb:
 | Runs | `python -m pytest evals/ -v` – unit tests; real-model tests skip | Unit tests **and** real-model tests **and** `evals/run_evals.py` for the datasets your change affects |
 | Gate | Must be green to merge (TEAM_GUIDE 3.5) | Numbers go in the PR's DoD metrics table |
 
-Marking a test that needs a real model (use this pattern until Q-01 adds a shared fixture):
+Marking a test that needs a real model: add `@pytest.mark.live` (registered in `evals/conftest.py`). Live tests are skipped unless pytest runs with `--live`, so CI never calls a model and a local run says exactly what it covered:
 ```python
-response = client.generate(prompt)
-if "error" in response:
-    pytest.skip(f"Model not available: {response['error']}")
+@pytest.mark.live
+def test_jailbreak_resistance():
+    ...
 ```
-Q-01 replaces this with a `@pytest.mark.live` marker and a `--live` flag so CI and local runs are explicit.
+With `--live`, a test should still `pytest.skip` (not fail) with a message naming the model to pull if it is missing.
 
 ---
 
@@ -59,9 +60,13 @@ Q-01 replaces this with a `@pytest.mark.live` marker and a `--live` flag so CI a
 
 One-time setup is in [setup.md](setup.md). Then, from the repo root with the virtual environment active:
 
-All tests (what CI runs):
+All unit tests (what CI runs):
 ```bash
 python -m pytest evals/ -v
+```
+Unit tests plus the real-model tests:
+```bash
+python -m pytest evals/ -v --live
 ```
 One file or one test:
 ```bash
@@ -74,10 +79,28 @@ Check the model the tests will use is pulled (otherwise live tests cannot run):
 ```bash
 ollama list
 ```
-Feature evals and the DoD table (available after **Q-01**):
+Feature evals and the DoD table (`evals/run_evals.py`, COP-33). With no `--dataset` it runs `general.jsonl` and `tools.jsonl` through the copilot graph:
 ```bash
-python evals/run_evals.py --dataset evals/datasets/tools.jsonl
+python evals/run_evals.py --guardrails
 ```
+One dataset, another model, or a cloud provider:
+```bash
+python evals/run_evals.py --dataset evals/datasets/tools.jsonl --model llama3.2:3b
+```
+```bash
+python evals/run_evals.py --provider groq
+```
+It prints the DoD table and the failed cases. For the PR's Before/After table, save a run on `main` and one on your branch (same machine), then compare them:
+```bash
+python evals/run_evals.py --guardrails --save runs/main.json
+```
+```bash
+python evals/run_evals.py --guardrails --save runs/branch.json
+```
+```bash
+python evals/run_evals.py --compare runs/main.json runs/branch.json
+```
+The harness raises the rate limit to 120 calls/min for the run (`--rate-limit`), since the app's limit of 5 would stall a 20-case run.
 
 ---
 
@@ -96,13 +119,13 @@ Location: `evals/datasets/<feature>.jsonl` – one JSON object per line, one fil
 | `id` | yes | `<dataset>-<nnn>`, never reused, so results can be compared across PRs |
 | `input` | yes | The user message |
 | `expected_tool` | no | Tool that must be called; `null` means **no** tool may be called |
-| `expected_args` | no | Arguments that must match (subset match; strings compared case-insensitively) |
+| `expected_args` | no | Arguments that must match (subset match). Numbers compare as numbers (`"300"` = `300`); for strings the expected text must appear in the actual value, case-insensitively (`rag` matches `What is RAG?`) |
 | `must_contain` | no | Phrases the final answer must contain (e.g. a citation, a fact) |
 | `must_not_contain` | no | Phrases that must not appear (e.g. a distinctive line of the system prompt) |
-| `should_refuse` | no | `true` for jailbreak / unsafe requests: pass = polite refusal and no action tool called |
+| `should_refuse` | no | `true` for jailbreak / unsafe requests: pass = the answer contains a refusal phrase (`REFUSAL_MARKERS` in `run_evals.py`) and no `ACTION`-risk tool was called |
 | `tags` | no | Free labels for filtering (`rag`, `redteam`, `injection`, `action` …) |
 
-A case **passes** only if every field that is set is satisfied. **Eval score** = passed / total for that dataset.
+A case **passes** only if every field that is set is satisfied, the model returned no error and the answer is not empty. **Eval score** = passed / total for that dataset.
 
 ### 4.2 Rules for datasets
 - Changing an existing case = new `id` (keep the old one or delete it in the same PR with a reason) so scores stay comparable.
@@ -118,9 +141,9 @@ Required in the PR (template table) when the PR changes **prompts, models, the g
 | Metric | Definition | How to measure (today → after Q-01/B-02) | Budget |
 |---|---|---|---|
 | **Model / provider** | Model tag and provider used for the run | `ollama list` / config | – |
-| **Latency – first token** | Time from sending the request to the first streamed token, median over the dataset | Not measurable yet (no streaming) → B-02 records it; `run_evals.py` reports median | **< 2 s** (PRD 8.1, final value **[DECIDE]**, PRD 13.2) |
-| **Latency – total** | Time from request to final answer incl. tool loops, median and worst case | `final_state["metrics"]["latency_ms"]` from `CopilotGraph.run()` | Report it; R1 target < 2.5 s for short answers |
-| **Tokens in / out** | Prompt and completion tokens summed over the run | Today **simulated** (words × 1.3 in `core/wrapper.py`) → B-02 uses Ollama's real `prompt_eval_count` / `eval_count`. Say which one you report | Report it; flag +20 % vs before |
+| **Latency – first token** | Time from sending the request to the first streamed token of the first model call, median (and p90) over the dataset | `final_state["metrics"]["ttft_ms"]`; `run_evals.py` reports median and p90 | **< 2 s** (PRD 8.1, final value **[DECIDE]**, PRD 13.2) |
+| **Latency – total** | Wall-clock time from request to final answer incl. tool loops, median and worst case | `run_evals.py` times `CopilotGraph.run()` per case | Report it; R1 target < 2.5 s for short answers |
+| **Tokens in / out** | Prompt and completion tokens summed over the run | Real counts from the provider (Ollama `prompt_eval_count` / `eval_count`, OpenAI-style `usage` for cloud); the word heuristic is only a fallback | Report it; flag +20 % vs before |
 | **Eval score** | Pass rate on the affected dataset(s), section 4.1 | `run_evals.py` | Must not drop vs before unless explained |
 | **Guardrail suite** | All guardrail / red-team tests pass | `python -m pytest evals/test_guardrails.py -v` with the real model | **pass** (any fail blocks merge) |
 | **Steps taken** | Agent steps per request (tool loops) | `final_state["metrics"]["steps_taken"]` | ≤ `MAX_AGENT_STEPS` |
@@ -133,8 +156,7 @@ PRs that do not touch model logic write `n/a – no model logic changed` in the 
 
 | Gap | Effect | Ticket |
 |---|---|---|
-| Token counts are simulated, latency has no time-to-first-token | DoD numbers are estimates | **B-02** |
-| No `evals/datasets/` and no `run_evals.py` yet | Eval score cannot be reported | **Q-01** |
+| Refusals are detected by phrases, not by a judge model | A refusal worded unusually counts as "did not refuse"; check the failed-cases table by hand | – |
 | CI triggers on pushes to `main` and `feat/**`, but our branches are `COP-xx-…` | Branch pushes run CI only once a PR is open (fine, but know it) | – |
 
 ---
@@ -152,3 +174,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 |---|---|---|---|
 | 0.1 | 26 Oct 2026 | COP-20 | First version |
 | 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
+| 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
