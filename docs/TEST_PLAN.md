@@ -33,6 +33,7 @@ Rules of thumb:
 | `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
 | `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
 | `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Skips in CI; see known gaps in section 6 |
+| `evals/test_ollama_errors.py` (6 tests) | Unit (mocked HTTP) | Passes – HTTP 500, timeout reaches `requests`, and the graph sets `state["error"]` for Ollama down / model not pulled / timeout / server error (COP-13) |
 
 ---
 
@@ -152,3 +153,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 |---|---|---|---|
 | 0.1 | 26 Oct 2026 | COP-20 | First version |
 | 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
+| 0.3 | 13 Nov 2026 | COP-13 | Added `evals/test_ollama_errors.py` to the test list |
