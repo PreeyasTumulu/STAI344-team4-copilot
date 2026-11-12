@@ -102,6 +102,8 @@ python evals/run_evals.py --compare runs/main.json runs/branch.json
 ```
 The harness raises the rate limit to 120 calls/min for the run (`--rate-limit`), since the app's limit of 5 would stall a 20-case run.
 
+If a scoring rule changes, score a saved run again from its stored answers (no model calls): `python evals/run_evals.py --rescore runs/branch.json`.
+
 RAG eval (COP-44): indexes the PDFs in `evals/datasets/rag_docs/` with the real pipeline (needs `nomic-embed-text`), then answers `rag.jsonl` from the top-4 chunks and prints retrieval hit rate, answer correctness, citation rate and latency:
 ```bash
 python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl
