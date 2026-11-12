@@ -4,6 +4,7 @@ No real model: a scripted Pydantic AI FunctionModel plays the LLM, so these run 
 Covers the graph shape, the tool loop, termination, the step limit, tool errors, typed
 arguments, confirmation for ACTION tools and the guard nodes.
 """
+import asyncio
 import json
 import os
 import sys
@@ -121,6 +122,23 @@ def test_metrics_record_tokens_latency_and_time_to_first_token():
     assert m["prompt_tokens"] > 0 and m["completion_tokens"] > 0
     assert m["latency_ms"] > 0
     assert m["ttft_ms"] is not None and 0 <= m["ttft_ms"] <= m["latency_ms"]
+
+
+def test_time_to_first_token_counts_until_the_first_answer_text():
+    """TTFT is what the user waits for: earlier tool steps count, a tool-call chunk does not."""
+    scripted = ScriptedModel([tool("get_system_health"), "All good."])
+    original = scripted.stream
+
+    async def slow_tool_step(messages, info):
+        first_request = not scripted.requests
+        async for chunk in original(messages, info):
+            yield chunk
+        if first_request:  # the tool-call chunk arrives at once, but the step takes 0.3 s
+            await asyncio.sleep(0.3)
+
+    graph = CopilotGraph(model=FunctionModel(stream_function=slow_tool_step), max_steps=3)
+    state = graph.run("Health?")
+    assert state["metrics"]["ttft_ms"] >= 300
 
 
 def test_text_that_looks_like_old_tool_protocol_is_just_text():

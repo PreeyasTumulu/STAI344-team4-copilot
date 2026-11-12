@@ -124,15 +124,18 @@ class CopilotGraph:
         history = ModelMessagesTypeAdapter.validate_python(state["messages"]) if state["messages"] else None
         results = state["pending_results"]
         writer = _stream_writer()
-        first_event: Dict[str, float] = {}
+        first_text: Dict[str, float] = {}
 
         async def on_events(_ctx, events):
             async for event in events:
-                first_event.setdefault("t", time.perf_counter())
-                if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart) and event.part.content:
-                    writer({"text": event.part.content})
+                text = ""
+                if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
+                    text = event.part.content
                 elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
-                    writer({"text": event.delta.content_delta})
+                    text = event.delta.content_delta
+                if text:
+                    first_text.setdefault("t", time.perf_counter())
+                    writer({"text": text})
 
         start = time.perf_counter()
         try:
@@ -146,9 +149,12 @@ class CopilotGraph:
             metrics["latency_ms"] += (time.perf_counter() - start) * 1000
             return failed(describe_model_error(e, self.client))
 
+        # Time to first token = what the user waits before answer text appears: the earlier
+        # (tool-call) steps plus this step's wait for its first text. Ollama sends a tool call as
+        # one chunk at the end of generation, so a tool step's first chunk is not a first token.
+        if metrics.get("ttft_ms") is None and "t" in first_text:
+            metrics["ttft_ms"] = round(metrics["latency_ms"] + (first_text["t"] - start) * 1000, 2)
         metrics["latency_ms"] += (time.perf_counter() - start) * 1000
-        if metrics.get("ttft_ms") is None and "t" in first_event:
-            metrics["ttft_ms"] = round((first_event["t"] - start) * 1000, 2)
         metrics["prompt_tokens"] += run.usage.input_tokens or 0
         metrics["completion_tokens"] += run.usage.output_tokens or 0
         update: Dict[str, Any] = {

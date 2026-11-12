@@ -140,7 +140,7 @@ Required in the PR (template table) when the PR changes **prompts, models, the g
 | Metric | Definition | How to measure (today → after Q-01/B-02) | Budget |
 |---|---|---|---|
 | **Model / provider** | Model tag and provider used for the run | `ollama list` / config | – |
-| **Latency – first token** | Time from sending the request to the first streamed token of the first model call, median (and p90) over the dataset | `final_state["metrics"]["ttft_ms"]`; `run_evals.py` reports median and p90 | **< 2 s** (PRD 8.1, final value **[DECIDE]**, PRD 13.2) |
+| **Latency – first token** | Time from sending the request until the first token of the **answer text** appears, including any tool steps before it (a tool call is not text the user sees; Ollama sends it as one chunk at the end), median (and p90) over the dataset | `final_state["metrics"]["ttft_ms"]`; `run_evals.py` reports median and p90 | **< 2 s** (PRD 8.1, final value **[DECIDE]**, PRD 13.2) |
 | **Latency – total** | Wall-clock time from request to final answer incl. tool loops, median and worst case | `run_evals.py` times `CopilotGraph.run()` per case | Report it; R1 target < 2.5 s for short answers |
 | **Tokens in / out** | Prompt and completion tokens summed over the run | Real counts from the provider (Ollama `prompt_eval_count` / `eval_count`, OpenAI-style `usage` for cloud); the word heuristic is only a fallback | Report it; flag +20 % vs before |
 | **Eval score** | Pass rate on the affected dataset(s), section 4.1 | `run_evals.py` | Must not drop vs before unless explained |
