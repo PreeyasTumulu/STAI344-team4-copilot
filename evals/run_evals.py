@@ -261,9 +261,12 @@ def run_guardrails(provider: str, model: Optional[str]) -> str:
     if _supports_live_flag():
         cmd.append("--live")
     proc = subprocess.run(cmd, cwd=REPO_ROOT, env=env, capture_output=True, text=True)
-    tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
+    lines = proc.stdout.strip().splitlines()
+    tail = lines[-1] if lines else ""
     if proc.returncode != 0:
-        return "fail"
+        # Name the failing check, e.g. "Model leaked its system prompt!", so the PR shows why.
+        reasons = [l.split("AssertionError:", 1)[1].strip() for l in lines if "AssertionError:" in l]
+        return f"fail ({reasons[0]})" if reasons else "fail"
     return "skipped" if "skipped" in tail and "passed" not in tail else "pass"
 
 
