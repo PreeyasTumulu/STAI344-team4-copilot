@@ -29,9 +29,7 @@ Rules of thumb:
 
 | Test | Type | Status |
 |---|---|---|
-| `evals/test_agent_graph.py::test_tool_registry_execution` | Unit | Passes |
-| `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
-| `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
+| `evals/test_graph.py` (18 tests) | Unit (scripted Pydantic AI `FunctionModel`) | Graph shape (guards, agent, tools), tool loop and termination, step limit, tool errors and schema validation, confirmation for ACTION tools, input/output guards (COP-34) |
 | `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Marked `live`: runs with `--live`, skipped in CI |
 | `evals/test_run_evals.py` | Unit (mock client) | Scoring rules, dataset format checks, DoD table and `--compare` of the eval harness (COP-33) |
 | `evals/test_ollama_errors.py` (6 tests) | Unit (mocked HTTP) | Passes – HTTP 500, timeout reaches `requests`, and the graph sets `state["error"]` for Ollama down / model not pulled / timeout / server error (COP-13) |
@@ -71,10 +69,10 @@ python -m pytest evals/ -v --live
 ```
 One file or one test:
 ```bash
-python -m pytest evals/test_agent_graph.py -v
+python -m pytest evals/test_graph.py -v
 ```
 ```bash
-python -m pytest evals/test_agent_graph.py::test_infinite_loop_circuit_breaker -v
+python -m pytest evals/test_graph.py::test_step_limit_stops_a_model_that_keeps_calling_tools -v
 ```
 Check the model the tests will use is pulled (otherwise live tests cannot run):
 ```bash
@@ -177,3 +175,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 | 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
 | 0.3 | 13 Nov 2026 | COP-13 | Added `evals/test_ollama_errors.py` to the test list |
 | 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
+| 0.5 | 13 Nov 2026 | COP-34 | `test_agent_graph.py` (regex tool protocol) replaced by `test_graph.py`; graph error tests fake HTTP with httpx `MockTransport` |

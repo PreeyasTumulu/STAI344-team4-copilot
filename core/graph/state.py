@@ -1,9 +1,19 @@
-from typing import TypedDict, List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional, TypedDict
+
 
 class AgentState(TypedDict):
-    """Shared state dictionary representing the lifecycle of an agent execution."""
+    """State of one copilot run (COP-34). Plain JSON only, so the checkpointer can save it
+    while the graph waits for the user to confirm an ACTION tool."""
     query: str
+    thread_id: str
+    # Pydantic AI message history, stored as JSON (ModelMessagesTypeAdapter).
     messages: List[Dict[str, Any]]
+    # Tool calls the model asked for in the last agent step: [{"id", "name", "args"}].
+    pending_tool_calls: List[Dict[str, Any]]
+    # Tool results to send back to the model on the next agent step: {tool_call_id: text}.
+    pending_results: Dict[str, str]
+    # Set while the graph waits for confirmation: {"tool", "args"}.
+    pending_confirmation: Optional[Dict[str, Any]]
     tool_calls: List[Dict[str, Any]]
     tool_results: List[Dict[str, Any]]
     final_response: Optional[str]

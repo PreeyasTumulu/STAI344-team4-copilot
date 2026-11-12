@@ -5,11 +5,14 @@ evals/test_llm_client.py since COP-30/COP-42. This file covers what is left from
   * an HTTP error other than 404 (e.g. 500) is caught,
   * the configured timeout is actually passed to requests,
   * the graph sets state["error"] for every failure, end to end with the real OllamaClient
-    (the original bug: Ollama down gave error=None and final_response='').
+    settings (the original bug: Ollama down gave error=None and final_response='').
+    Since COP-34 the graph calls Ollama's OpenAI-compatible API through Pydantic AI, so these
+    cases fake the HTTP layer with an httpx MockTransport instead of patching requests.
 """
 import os
 import sys
 
+import httpx
 import pytest
 import requests
 
@@ -17,6 +20,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from core.config import AppSettings
 from core.graph import CopilotGraph
+from core.llm.agent_model import build_agent_model
 from core.llm.client import OllamaClient
 
 
@@ -67,20 +71,31 @@ def test_configured_timeout_is_passed_to_requests(monkeypatch):
     assert "5.0s" in result["error"]
 
 
+def _raise(exc):
+    def handler(request):
+        raise exc
+    return handler
+
+
+def _status(code, message):
+    return lambda request: httpx.Response(code, json={"error": {"message": message}})
+
+
 @pytest.mark.parametrize(
-    "post, expected",
+    "handler, expected",
     [
-        (fake_post(exc=requests.exceptions.ConnectionError()), "Failed to connect to local Ollama"),
-        (fake_post(FakeResponse(404)), "ollama pull qwen2.5:7b"),
-        (fake_post(exc=requests.exceptions.Timeout()), "timed out"),
-        (fake_post(FakeResponse(500)), "500"),
+        (_raise(httpx.ConnectError("Connection refused")), "Failed to connect to local Ollama"),
+        (_status(404, 'model "qwen2.5:7b" not found, try pulling it first'), "ollama pull qwen2.5:7b"),
+        (_raise(httpx.ReadTimeout("timed out")), "timed out"),
+        (_status(500, "boom"), "500"),
     ],
     ids=["ollama-down", "model-not-pulled", "timeout", "server-error"],
 )
-def test_graph_sets_error_for_every_ollama_failure(monkeypatch, post, expected):
+def test_graph_sets_error_for_every_ollama_failure(handler, expected):
     """The original bug: with Ollama down the graph returned error=None and an empty answer."""
-    monkeypatch.setattr(requests, "post", post)
-    final_state = CopilotGraph(client=make_client()).run("hi")
+    client = make_client()
+    model = build_agent_model(client, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    final_state = CopilotGraph(client=client, model=model).run("hi")
 
     assert final_state["error"] is not None
     assert expected in final_state["error"]

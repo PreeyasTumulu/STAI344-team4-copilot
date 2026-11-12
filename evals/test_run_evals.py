@@ -19,25 +19,26 @@ DATASETS = sorted(p for p in glob.glob(os.path.join(os.path.dirname(__file__), "
                   if os.path.basename(p) not in NOT_EVAL_DATASETS)
 
 
-class ScriptedClient:
-    """Answers each prompt from a script keyed by a word in the user query."""
+def scripted_model(script):
+    """Pydantic AI model that answers by a keyword in the user's question.
+    script: {keyword: (first_reply, reply_after_tool)}; a reply is text or ("tool", {args})."""
+    from pydantic_ai.messages import ToolReturnPart, UserPromptPart
+    from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
-    model = "mock-model"
-
-    def __init__(self, script):
-        self.script = script
-
-    def generate(self, prompt, system_prompt=""):
-        query = prompt.rsplit("User Query:", 1)[-1]
-        seen_observation = "Observation from" in prompt
-        for key, (first, after_tool) in self.script.items():
+    async def stream(messages, info):
+        query = next(str(p.content) for m in messages for p in m.parts if isinstance(p, UserPromptPart))
+        after_tool = any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts)
+        reply = "I don't know."
+        for key, (first, later) in script.items():
             if key in query:
-                text = after_tool if seen_observation else first
+                reply = later if after_tool else first
                 break
+        if isinstance(reply, tuple):
+            yield {0: DeltaToolCall(name=reply[0], json_args=json.dumps(reply[1]), tool_call_id="c1")}
         else:
-            text = "I don't know."
-        return {"ok": True, "text": text, "error": None,
-                "metrics": {"latency_ms": 100.0, "ttft_ms": 40.0, "prompt_tokens": 10, "completion_tokens": 5}}
+            yield reply
+
+    return FunctionModel(stream_function=stream, model_name="mock-model")
 
 
 # ---------------------------------------------------------------- scoring rules
@@ -155,26 +156,27 @@ def test_run_dataset_through_graph_and_table(tmp_path):
         {"id": "mini-002", "input": "Say hi", "expected_tool": None},
         {"id": "mini-003", "input": "Capital of Australia?", "must_contain": ["canberra"]},
     ]) + "\n")
-    client = ScriptedClient({
-        "RAG": ('TOOL_CALL: search_knowledge_base(query="rag")', "RAG means retrieval augmented generation."),
+    model = scripted_model({
+        "RAG": (("search_knowledge_base", {"query": "rag"}), "RAG means retrieval augmented generation."),
         "hi": ("Hi there!", "Hi there!"),
         "Australia": ("Sydney.", "Sydney."),
     })
-    results = run_dataset(str(dataset), graph_runner(client), progress=False)
+    results = run_dataset(str(dataset), graph_runner(None, model=model), progress=False)
 
     assert [r.passed for r in results] == [True, True, False]
-    assert results[0].steps == 2 and results[0].ttft_ms == 40.0
-    assert results[0].prompt_tokens == 20
+    assert results[0].steps == 2
+    assert results[0].ttft_ms is not None and results[0].ttft_ms <= results[0].latency_ms
+    assert results[0].prompt_tokens > 0
     assert results[2].failures == ["missing 'canberra'"]
 
     summary = summarize(results)
     assert summary["by_dataset"] == {"mini": {"passed": 2, "total": 3}}
-    assert summary["ttft_ms_median"] == 40.0
+    assert summary["ttft_ms_median"] is not None
 
     run = {"model": "mock-model", "provider": "ollama", "summary": summary, "guardrails": "pass"}
     table = dod_table(run)
     assert "| Eval score (dataset) | mini 2/3 (67%) |" in table
-    assert "| Latency – first token (s) | 0.04 median" in table
+    assert "| Latency – first token (s) |" in table
 
     compare = dod_table(run, before=run)
     assert compare.startswith("| Metric | Before | After |")

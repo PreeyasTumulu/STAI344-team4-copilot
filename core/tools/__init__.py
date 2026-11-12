@@ -2,6 +2,8 @@
 from core.tools.registry import (
     ToolRegistry,
     ToolRisk,
+    ToolSpec,
+    default_tools,
     SearchKnowledgeBaseInput,
     CalculateTokenBudgetInput,
     GetSystemHealthInput,
@@ -10,6 +12,8 @@ from core.tools.registry import (
 __all__ = [
     "ToolRegistry",
     "ToolRisk",
+    "ToolSpec",
+    "default_tools",
     "SearchKnowledgeBaseInput",
     "CalculateTokenBudgetInput",
     "GetSystemHealthInput",

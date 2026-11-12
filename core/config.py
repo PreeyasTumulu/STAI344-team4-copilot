@@ -107,7 +107,7 @@ if HAS_PYDANTIC_SETTINGS:
         max_agent_steps: int = Field(default=3, alias="MAX_AGENT_STEPS")
 
         # Versioned prompt paths
-        prompt_agent_path: str = "prompts/agent_v1.yaml"
+        prompt_agent_path: str = "prompts/agent_v2.yaml"
         prompt_system_path: str = "prompts/v1_system.yaml"
 
         model_config = SettingsConfigDict(
@@ -153,7 +153,7 @@ else:
         rate_limit_per_minute: int = Field(default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_MINUTE", "5")))
         max_agent_steps: int = Field(default_factory=lambda: int(os.getenv("MAX_AGENT_STEPS", "3")))
 
-        prompt_agent_path: str = "prompts/agent_v1.yaml"
+        prompt_agent_path: str = "prompts/agent_v2.yaml"
         prompt_system_path: str = "prompts/v1_system.yaml"
 
         @classmethod

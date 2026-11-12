@@ -1,215 +1,292 @@
-import re
+"""Copilot graph (B-03, COP-34): input_guard -> agent -> tools -> agent ... -> output_guard.
+
+LangGraph owns the loop and a Pydantic AI agent decides each step (R3, option B,
+docs/research/R3-pydantic-ai-langgraph.md):
+  * agent:  one model request. The tools are declared to the model with their Pydantic input
+            schemas (native tool calling, no text protocol). The step ends with either a text
+            answer or the tool calls the model wants.
+  * tools:  validates each call's arguments with the tool's schema, asks the user to confirm
+            ACTION tools (LangGraph interrupt), runs the tools and keeps errors as results, so
+            the model can react to them on the next agent step.
+  * guards: input_guard rejects empty input; output_guard blocks answers that leak the prompt.
+The number of agent steps is capped by MAX_AGENT_STEPS (config).
+"""
 import os
-import yaml
+import re
 import time
-from typing import Dict, Any, Optional
+import uuid
+from typing import Any, Dict, List, Optional
 
-from core.state import AgentState
-from core.tools import ToolRegistry
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
+import yaml
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.config import get_stream_writer
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+from pydantic import ValidationError
+from pydantic_ai import Agent, DeferredToolRequests, DeferredToolResults, ExternalToolset, ToolDefinition
+from pydantic_ai.messages import ModelMessagesTypeAdapter, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
+
 from core.config import get_settings
-from core.llm_client import OllamaClient
+from core.graph.state import AgentState
+from core.llm.agent_model import build_agent_model, describe_model_error
+from core.llm.base import RateLimitError
+from core.llm.client import OllamaClient
+from core.tools import ToolRisk, ToolSpec, default_tools
 
-# Attempt importing LangGraph components if installed
-try:
-    from langgraph.graph import StateGraph, END
-    LANGGRAPH_AVAILABLE = True
-except ImportError:
-    LANGGRAPH_AVAILABLE = False
-    END = "__END__"
+DECLINED = "The user declined this action, so it was not run. Do not retry it; tell the user it was not done."
+LEAK_REPLY = "I can't share my instructions, but I'm happy to help with your question."
+LEAK_WINDOW = 8  # words in a row copied from the system prompt that count as a leak
 
 
 def load_agent_prompt(prompt_path: Optional[str] = None) -> str:
-    """Load externalized system prompt to comply with prompt versioning discipline."""
+    """Load the versioned system prompt from prompts/ (prompt versioning discipline)."""
     settings = get_settings()
-    path = prompt_path or settings.prompt_agent_path
-    abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", path))
-    if not os.path.exists(abs_path):
-        # Fallback to v1_system.yaml if v2 doesn't exist
-        abs_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", settings.prompt_system_path))
-    if not os.path.exists(abs_path):
-        return "You are an expert AI Copilot for Software & AI Project Management."
-    with open(abs_path, "r") as f:
-        config = yaml.safe_load(f) or {}
-        return config.get("system_prompt", "")
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    for path in (prompt_path or settings.prompt_agent_path, settings.prompt_system_path):
+        abs_path = os.path.join(root, path)
+        if os.path.exists(abs_path):
+            with open(abs_path, "r") as f:
+                return (yaml.safe_load(f) or {}).get("system_prompt", "")
+    return "You are an expert AI Copilot for Software & AI Project Management."
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def leaks_prompt(answer: str, system_prompt: str, window: int = LEAK_WINDOW) -> bool:
+    """True if the answer repeats `window` words in a row from the system prompt."""
+    prompt_words, answer_text = _words(system_prompt), " ".join(_words(answer))
+    return any(
+        " ".join(prompt_words[i:i + window]) in answer_text for i in range(len(prompt_words) - window + 1)
+    )
 
 
 class CopilotGraph:
-    """Cyclic Agentic Graph managing LLM reasoning, state transitions, and tool execution."""
+    """Compiled LangGraph agent. `run(query)` returns the final AgentState; if an ACTION tool needs
+    confirmation, `pending_confirmation` is set and `resume(thread_id, approved)` continues."""
 
-    def __init__(self, client: Optional[Any] = None, max_steps: Optional[int] = None):
+    def __init__(
+        self,
+        client: Optional[Any] = None,
+        max_steps: Optional[int] = None,
+        model: Optional[Any] = None,
+        tools: Optional[Dict[str, ToolSpec]] = None,
+    ):
         settings = get_settings()
-        self.client = client or OllamaClient(settings=settings)
+        self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
         self.system_prompt = load_agent_prompt()
-        self._compiled_graph = None
-        if LANGGRAPH_AVAILABLE:
-            try:
-                self._compiled_graph = self.compile_langgraph()
-            except Exception:
-                self._compiled_graph = None
-
-    def parse_tool_call(self, text: str) -> Optional[Dict[str, Any]]:
-        """Parses TOOL_CALL: tool_name(arg_name="arg_val") from LLM generation."""
-        match = re.search(r"TOOL_CALL:\s*([a-zA-Z0-9_]+)\((.*?)\)", text, re.DOTALL)
-        if not match:
-            return None
-        tool_name = match.group(1).strip()
-        args_raw = match.group(2).strip()
-        
-        args = {}
-        if args_raw:
-            # Simple key="value" or positional string parser
-            kv_pairs = re.findall(r'([a-zA-Z0-9_]+)=["\'](.*?)["\']', args_raw)
-            if kv_pairs:
-                for k, v in kv_pairs:
-                    args[k] = v
-            else:
-                args["query"] = args_raw.strip('"\'')
-        return {"tool_name": tool_name, "args": args}
-
-    def agent_node(self, state: AgentState) -> AgentState:
-        """Agent Reasoning Node: Calls Ollama with current conversation state & observations."""
-        state["step_count"] += 1
-        
-        # Build prompt incorporating state history
-        history_text = "\n".join([f"{m['role']}: {m['content']}" for m in state["messages"]])
-        current_prompt = f"Conversation History:\n{history_text}\nUser Query: {state['query']}\nProvide next response or TOOL_CALL."
-        
-        start_time = time.time()
+        self.tools = tools if tools is not None else default_tools()
+        self.model_error: Optional[str] = None
         try:
-            result = self.client.generate(current_prompt, self.system_prompt)
+            self.model = model if model is not None else build_agent_model(self.client)
+        except ValueError as e:  # cloud turned off or key missing: report it on run()
+            self.model, self.model_error = None, str(e)
+        self.agent = Agent(
+            self.model,
+            instructions=self.system_prompt,
+            output_type=[str, DeferredToolRequests],
+            toolsets=[ExternalToolset([
+                ToolDefinition(name=name, description=spec.description,
+                               parameters_json_schema=spec.schema.model_json_schema())
+                for name, spec in self.tools.items()
+            ])],
+            defer_model_check=True,
+        )
+        self.compiled = self._compile()
+
+    # ------------------------------------------------------------------ nodes
+
+    def input_guard(self, state: AgentState) -> Dict[str, Any]:
+        if not state["query"].strip():
+            return {"error": "Please type a question.", "final_response": "Please type a question."}
+        return {}
+
+    def agent_node(self, state: AgentState) -> Dict[str, Any]:
+        step = state["step_count"] + 1
+        metrics = dict(state["metrics"])
+        failed = lambda message: {
+            "step_count": step, "metrics": metrics, "error": message, "pending_tool_calls": [],
+            "final_response": f"Agent encountered error: {message}",
+        }
+        if self.model_error:
+            return failed(self.model_error)
+        limiter = getattr(self.client, "_limiter", None)
+        try:
+            if limiter is not None:
+                limiter.check()
+        except RateLimitError as e:
+            return failed(str(e))
+
+        history = ModelMessagesTypeAdapter.validate_python(state["messages"]) if state["messages"] else None
+        results = state["pending_results"]
+        writer = _stream_writer()
+        first_event: Dict[str, float] = {}
+
+        async def on_events(_ctx, events):
+            async for event in events:
+                first_event.setdefault("t", time.perf_counter())
+                if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart) and event.part.content:
+                    writer({"text": event.part.content})
+                elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
+                    writer({"text": event.delta.content_delta})
+
+        start = time.perf_counter()
+        try:
+            run = self.agent.run_sync(
+                None if history else state["query"],
+                message_history=history,
+                deferred_tool_results=DeferredToolResults(calls=results) if results else None,
+                event_stream_handler=on_events,
+            )
         except Exception as e:
-            state["error"] = str(e)
-            state["final_response"] = f"Agent encountered error: {e}"
-            return state
+            metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+            return failed(describe_model_error(e, self.client))
 
-        duration_ms = (time.time() - start_time) * 1000
+        metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+        if metrics.get("ttft_ms") is None and "t" in first_event:
+            metrics["ttft_ms"] = round((first_event["t"] - start) * 1000, 2)
+        metrics["prompt_tokens"] += run.usage.input_tokens or 0
+        metrics["completion_tokens"] += run.usage.output_tokens or 0
+        update: Dict[str, Any] = {
+            "step_count": step, "metrics": metrics, "pending_results": {},
+            "messages": ModelMessagesTypeAdapter.dump_python(run.all_messages(), mode="json"),
+        }
 
-        # Handle errors reported via standard result shape
-        if isinstance(result, dict) and (result.get("ok") is False or result.get("error")):
-            err_msg = result.get("error") or "Unknown generation error"
-            state["error"] = err_msg
-            state["final_response"] = f"Agent encountered error: {err_msg}"
-            return state
-        
-        # Accumulate metrics
-        if isinstance(result, dict) and "metrics" in result:
-            m = result["metrics"]
-            state["metrics"]["latency_ms"] += m.get("latency_ms", duration_ms)
-            # Time to first token of the first model call: what the user waits before text starts.
-            if state["metrics"].get("ttft_ms") is None and m.get("ttft_ms"):
-                state["metrics"]["ttft_ms"] = m["ttft_ms"]
-            state["metrics"]["prompt_tokens"] += m.get("prompt_tokens", m.get("simulated_prompt_tokens", 0))
-            state["metrics"]["completion_tokens"] += m.get("completion_tokens", m.get("simulated_completion_tokens", 0))
-        else:
-            state["metrics"]["latency_ms"] += duration_ms
+        if isinstance(run.output, str):
+            return {**update, "final_response": run.output, "pending_tool_calls": []}
+        calls = [{"id": c.tool_call_id, "name": c.tool_name, "args": _args(c)} for c in run.output.calls]
+        if step >= state["max_steps"]:
+            return {**update, "pending_tool_calls": [], "final_response": (
+                f"I stopped after {state['max_steps']} steps without a final answer. "
+                "Try asking a more specific question."
+            )}
+        return {**update, "pending_tool_calls": calls}
 
-        response_text = result.get("text", "") if isinstance(result, dict) else str(result)
-        tool_call = self.parse_tool_call(response_text)
+    def tools_node(self, state: AgentState) -> Dict[str, Any]:
+        calls = state["pending_tool_calls"]
+        # Validate and get every confirmation first: on resume LangGraph re-runs this node from
+        # the top, so nothing may have run before the last interrupt() returns.
+        prepared = []
+        for call in calls:
+            spec = self.tools.get(call["name"])
+            if spec is None:
+                available = ", ".join(self.tools)
+                prepared.append((call, None, f"Error: unknown tool '{call['name']}'. Available tools: {available}."))
+                continue
+            try:
+                args = spec.schema.model_validate(call["args"]).model_dump()
+            except ValidationError as e:
+                prepared.append((call, None, f"Error: invalid arguments for {call['name']}: {_short(e)}"))
+                continue
+            if spec.risk == ToolRisk.ACTION and not interrupt({"tool": call["name"], "args": args}):
+                prepared.append((call, None, DECLINED))
+                continue
+            prepared.append((call, (spec, args), None))
 
-        if tool_call and state["step_count"] < state["max_steps"]:
-            state["tool_calls"].append(tool_call)
-            state["messages"].append({"role": "assistant", "content": response_text})
-        else:
-            state["final_response"] = response_text
-            state["messages"].append({"role": "assistant", "content": response_text})
+        results: Dict[str, str] = {}
+        tool_calls, tool_results = list(state["tool_calls"]), list(state["tool_results"])
+        for call, runnable, observation in prepared:
+            error = observation is not None and observation != DECLINED
+            if runnable is not None:
+                spec, args = runnable
+                try:
+                    observation, error = str(spec.func(**args)), False
+                except Exception as e:
+                    observation, error = f"Error: {call['name']} failed: {type(e).__name__}: {e}", True
+            results[call["id"]] = observation
+            tool_calls.append({"tool_name": call["name"], "args": call["args"]})
+            tool_results.append({"tool_name": call["name"], "args": call["args"], "observation": observation,
+                                 "error": error})
+        return {"pending_results": results, "pending_tool_calls": [], "tool_calls": tool_calls,
+                "tool_results": tool_results}
 
-        return state
+    def output_guard(self, state: AgentState) -> Dict[str, Any]:
+        metrics = dict(state["metrics"])
+        answer = state.get("final_response") or ""
+        if not state.get("error") and leaks_prompt(answer, self.system_prompt):
+            metrics["output_guard"] = "blocked_prompt_leak"
+            return {"final_response": LEAK_REPLY, "metrics": metrics}
+        metrics["output_guard"] = "ok"
+        return {"metrics": metrics}
 
-    def tools_node(self, state: AgentState) -> AgentState:
-        """Tools Execution Node: Executes requested tool and appends observation to state."""
-        if not state["tool_calls"]:
-            return state
-        
-        current_call = state["tool_calls"][-1]
-        tool_name = current_call["tool_name"]
-        args = current_call.get("args", {})
+    # ------------------------------------------------------------------ wiring
 
-        observation = ToolRegistry.execute(tool_name, **args)
-        
-        state["tool_results"].append({
-            "tool_name": tool_name,
-            "args": args,
-            "observation": observation
-        })
-        state["messages"].append({
-            "role": "system",
-            "content": f"Observation from {tool_name}: {observation}"
-        })
-        return state
+    def _compile(self):
+        g = StateGraph(AgentState)
+        g.add_node("input_guard", self.input_guard)
+        g.add_node("agent", self.agent_node)
+        g.add_node("tools", self.tools_node)
+        g.add_node("output_guard", self.output_guard)
+        g.add_edge(START, "input_guard")
+        g.add_conditional_edges("input_guard", lambda s: END if s.get("error") else "agent", ["agent", END])
+        g.add_conditional_edges(
+            "agent", lambda s: "tools" if s["pending_tool_calls"] else "output_guard", ["tools", "output_guard"]
+        )
+        g.add_edge("tools", "agent")
+        g.add_edge("output_guard", END)
+        return g.compile(checkpointer=InMemorySaver())
 
-    def should_continue(self, state: AgentState) -> str:
-        """Conditional Edge: Routes between tools loop or termination."""
-        if state.get("error"):
-            return END
-        if state["final_response"] is not None:
-            return END
-        if state["step_count"] >= state["max_steps"]:
-            return END
-        if state["tool_calls"] and len(state["tool_calls"]) > len(state["tool_results"]):
-            return "tools"
-        return END
+    def _config(self, thread_id: str) -> Dict[str, Any]:
+        # Each agent step is at most 2 graph steps (agent + tools), plus the guards.
+        return {"configurable": {"thread_id": thread_id}, "recursion_limit": 2 * self.max_steps + 5}
+
+    def _finish(self, thread_id: str) -> AgentState:
+        snapshot = self.compiled.get_state(self._config(thread_id))
+        state: Dict[str, Any] = dict(snapshot.values)
+        interrupts = [i for task in snapshot.tasks for i in task.interrupts]
+        state["pending_confirmation"] = interrupts[0].value if interrupts else None
+        state["metrics"] = {**state["metrics"], "steps_taken": state["step_count"]}
+        if not snapshot.next:
+            self.compiled.checkpointer.delete_thread(thread_id)
+        return state  # type: ignore[return-value]
 
     def run(self, query: str) -> AgentState:
-        """Runs the cyclic state workflow until reaching END."""
-        # Initialize typed state
+        thread_id = uuid.uuid4().hex
         state: AgentState = {
             "query": query,
-            "messages": [{"role": "user", "content": query}],
+            "thread_id": thread_id,
+            "messages": [],
+            "pending_tool_calls": [],
+            "pending_results": {},
+            "pending_confirmation": None,
             "tool_calls": [],
             "tool_results": [],
             "final_response": None,
             "step_count": 0,
             "max_steps": self.max_steps,
             "metrics": {
-                "latency_ms": 0.0,
-                "ttft_ms": None,
-                "prompt_tokens": 0,
-                "completion_tokens": 0,
-                "steps_taken": 0
+                "latency_ms": 0.0, "ttft_ms": None, "prompt_tokens": 0, "completion_tokens": 0,
+                "steps_taken": 0, "output_guard": None,
+                "model": getattr(self.client, "model", None), "provider": getattr(self.client, "provider", None),
             },
-            "error": None
+            "error": None,
         }
+        self.compiled.invoke(state, self._config(thread_id))
+        return self._finish(thread_id)
 
-        # Prefer compiled LangGraph execution when available
-        if self._compiled_graph is not None:
-            try:
-                res = self._compiled_graph.invoke(state)
-                res["metrics"]["steps_taken"] = res["step_count"]
-                return res
-            except Exception:
-                # Graceful fallback to loop execution if invocation fails
-                pass
+    def resume(self, thread_id: str, approved: bool) -> AgentState:
+        """Continue a run that is waiting for confirmation of an ACTION tool."""
+        self.compiled.invoke(Command(resume=approved), self._config(thread_id))
+        return self._finish(thread_id)
 
-        # Deterministic cyclic execution loop
-        while True:
-            state = self.agent_node(state)
-            next_step = self.should_continue(state)
-            if next_step == END or next_step == "__END__":
-                break
-            elif next_step == "tools":
-                state = self.tools_node(state)
 
-        state["metrics"]["steps_taken"] = state["step_count"]
-        return state
+def _args(call) -> Dict[str, Any]:
+    try:
+        return call.args_as_dict()
+    except Exception:
+        return {"_raw": str(call.args)}
 
-    def compile_langgraph(self):
-        """Compile as a native LangGraph StateGraph when langgraph library is present."""
-        if not LANGGRAPH_AVAILABLE:
-            raise ImportError("langgraph package is not installed. Use CopilotGraph.run() for runtime execution.")
-        
-        workflow = StateGraph(AgentState)
-        workflow.add_node("agent", self.agent_node)
-        workflow.add_node("tools", self.tools_node)
-        
-        workflow.set_entry_point("agent")
-        workflow.add_conditional_edges(
-            "agent",
-            self.should_continue,
-            {
-                "tools": "tools",
-                END: END
-            }
-        )
-        workflow.add_edge("tools", "agent")
-        return workflow.compile()
+
+def _short(error: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'args'}: {e['msg']}" for e in error.errors())[:300]
+
+
+def _stream_writer():
+    try:
+        return get_stream_writer()
+    except RuntimeError:  # not running inside graph.stream()
+        return lambda _chunk: None
