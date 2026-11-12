@@ -94,6 +94,7 @@ With native tool calls, `llama3.2:3b` always picked the right tool when one was 
 | Plain-text final output (`output_type=[str, DeferredToolRequests]`) on `llama3.2:3b`, 3 runs | **2/3** correct answers in 2 steps. 1 run wrote the tool call as JSON text. |
 | Scripted model (`FunctionModel`, no Ollama) | 2 steps: tool call → `ToolReturnPart` reaches the model → answer. Confirms the graph wiring, so the loops above are model behaviour. |
 | Structured final output on `qwen2.5:7b`, 3 runs | **0/3:** same as `llama3.2:3b`, it called the tool again until the step limit (4). |
+| Plain-text final output on `qwen2.5:7b`, 3 runs (the prototype's default) | **3/3:** "I've set a reminder for you to submit the sprint retro in 30 minutes." in 2 steps each time. |
 
 **Finding:** on our local models, use a **plain-text final answer** and keep the typing in the tools (Pydantic input schemas). Structured final output, meaning one more "output tool", is what made `llama3.2:3b` loop.
 
