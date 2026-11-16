@@ -35,7 +35,15 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 Needs Python 3.10+ and [Ollama](https://ollama.com/download) running. Full steps in [docs/setup.md](docs/setup.md).
 
 ```bash
-ollama pull llama3
+ollama pull qwen2.5:7b
+```
+
+```bash
+ollama pull llama3.2:3b
+```
+
+```bash
+ollama pull nomic-embed-text
 ```
 
 ```bash
