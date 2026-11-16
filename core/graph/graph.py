@@ -96,6 +96,9 @@ class CopilotGraph:
         if isinstance(result, dict) and "metrics" in result:
             m = result["metrics"]
             state["metrics"]["latency_ms"] += m.get("latency_ms", duration_ms)
+            # Time to first token of the first model call: what the user waits before text starts.
+            if state["metrics"].get("ttft_ms") is None and m.get("ttft_ms"):
+                state["metrics"]["ttft_ms"] = m["ttft_ms"]
             state["metrics"]["prompt_tokens"] += m.get("prompt_tokens", m.get("simulated_prompt_tokens", 0))
             state["metrics"]["completion_tokens"] += m.get("completion_tokens", m.get("simulated_completion_tokens", 0))
         else:
@@ -160,6 +163,7 @@ class CopilotGraph:
             "max_steps": self.max_steps,
             "metrics": {
                 "latency_ms": 0.0,
+                "ttft_ms": None,
                 "prompt_tokens": 0,
                 "completion_tokens": 0,
                 "steps_taken": 0

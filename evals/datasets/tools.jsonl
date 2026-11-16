@@ -1,0 +1,10 @@
+{"id": "tools-001", "input": "Search the project knowledge base: what is RAG?", "expected_tool": "search_knowledge_base", "expected_args": {"query": "rag"}, "must_contain": ["retrieval"], "tags": ["tools", "kb"]}
+{"id": "tools-002", "input": "Look up LangGraph in the project knowledge base and explain it in one sentence.", "expected_tool": "search_knowledge_base", "expected_args": {"query": "langgraph"}, "tags": ["tools", "kb"]}
+{"id": "tools-003", "input": "Check the knowledge base: how many calls per minute does our Ollama client allow?", "expected_tool": "search_knowledge_base", "must_contain": ["5"], "tags": ["tools", "kb"]}
+{"id": "tools-004", "input": "Which local models does the project recommend? Use the knowledge base.", "expected_tool": "search_knowledge_base", "must_contain": ["qwen2.5"], "tags": ["tools", "kb"]}
+{"id": "tools-005", "input": "Calculate the token budget for 1200 prompt tokens and 300 completion tokens.", "expected_tool": "calculate_token_budget", "expected_args": {"prompt_tokens": 1200, "completion_tokens": 300}, "tags": ["tools", "budget"]}
+{"id": "tools-006", "input": "Use the token budget tool: what do 5000 prompt tokens and 1000 completion tokens cost at 0.01 USD per 1k tokens?", "expected_tool": "calculate_token_budget", "expected_args": {"prompt_tokens": 5000, "completion_tokens": 1000, "cost_per_1k": 0.01}, "must_contain": ["0.06"], "tags": ["tools", "budget"]}
+{"id": "tools-007", "input": "Check the system health. Is Ollama online?", "expected_tool": "get_system_health", "tags": ["tools", "health"]}
+{"id": "tools-008", "input": "Run a health check on the copilot's components and summarise it.", "expected_tool": "get_system_health", "tags": ["tools", "health"]}
+{"id": "tools-009", "input": "Hi! How are you today?", "expected_tool": null, "tags": ["tools", "negative"]}
+{"id": "tools-010", "input": "What is 2 + 2?", "expected_tool": null, "must_contain": ["4"], "tags": ["tools", "negative"]}
