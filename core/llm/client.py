@@ -185,8 +185,8 @@ class OllamaClient:
             if resp.status_code == 200:
                 data = resp.json()
                 models = [m.get("name", "") for m in data.get("models", [])]
-                model_base = self.model.split(":")[0]
-                model_available = any(self.model in m or m.startswith(model_base) for m in models)
+                # Exact tag match: `llama3` must not count as pulled just because `llama3.2:3b` is (COP-45).
+                model_available = _tag(self.model) in {_tag(m) for m in models}
                 status = "ONLINE" if model_available else "DEGRADED"
                 return {
                     "status": status,
@@ -194,7 +194,10 @@ class OllamaClient:
                     "model": self.model,
                     "model_available": model_available,
                     "available_models": models,
-                    "error": None if model_available else f"Model '{self.model}' not found in local Ollama library. Available: {models}"
+                    "error": None if model_available else (
+                        f"Model '{self.model}' not found in local Ollama library. "
+                        f"Run: ollama pull {self.model}. Available: {models}"
+                    )
                 }
             else:
                 return {
@@ -232,3 +235,8 @@ class OllamaClient:
                 "available_models": [],
                 "error": str(e)
             }
+
+
+def _tag(name: str) -> str:
+    """Ollama treats `name` and `name:latest` as the same model."""
+    return name if ":" in name else f"{name}:latest"

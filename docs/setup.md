@@ -30,15 +30,31 @@ Check it is running:
 curl http://localhost:11434/api/tags
 ```
 
-## 3. Pull the model
+## 3. Pull the models
 
-The app uses `llama3` by default (about 4.7 GB):
+The default models come from `config/models.yaml` (chosen in [R1](research/R1-local-models.md)). Pull all three (about 7 GB in total):
 
 ```bash
-ollama pull llama3
+ollama pull qwen2.5:7b
 ```
 
-Check it is installed:
+```bash
+ollama pull llama3.2:3b
+```
+
+```bash
+ollama pull nomic-embed-text
+```
+
+| Role | Model | Size | Used for |
+|---|---|---|---|
+| chat | `qwen2.5:7b` | 4.7 GB | Copilot answers and tool calls |
+| fast | `llama3.2:3b` | 2.0 GB | Quick tasks; also the low-RAM option for chat |
+| embed | `nomic-embed-text` | 0.3 GB | Document search (RAG) |
+
+Less than 16 GB RAM? Use the fast model for chat: set `OLLAMA_MODEL=llama3.2:3b` in `.env` (step 7).
+
+Check they are installed:
 
 ```bash
 ollama list
@@ -83,7 +99,9 @@ cp .env.example .env
 | Variable | Default | Meaning |
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Where Ollama is running |
-| `OLLAMA_MODEL` | `llama3` | Model used by the copilot |
+| `OLLAMA_MODEL` | empty → `qwen2.5:7b` | Chat model. Empty means `roles.chat` in `config/models.yaml` |
+| `OLLAMA_FAST_MODEL` | empty → `llama3.2:3b` | Fast model. Empty means `roles.fast` |
+| `OLLAMA_EMBED_MODEL` | empty → `nomic-embed-text` | Embedding model. Empty means `roles.embed` |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | Max wait for one model response |
 | `RATE_LIMIT_PER_MINUTE` | `5` | Max LLM calls per minute |
 | `MAX_AGENT_STEPS` | `3` | Max agent and tool loop steps |
@@ -91,7 +109,7 @@ cp .env.example .env
 | `GROQ_API_KEY` | empty | Groq key, from [console.groq.com/keys](https://console.groq.com/keys) |
 | `OPENROUTER_API_KEY` | empty | OpenRouter key, from [openrouter.ai/keys](https://openrouter.ai/keys) |
 
-> Note: the current code still uses hard coded values. These variables will be read by the code once the Ollama client (COP-9) is updated. `.env` is in `.gitignore`, never commit it.
+> `config/models.yaml` is the one place the default models are set. Only put a model in `.env` to override it on your machine. `.env` is in `.gitignore`, never commit it.
 
 ### Cloud models (optional)
 
@@ -125,15 +143,15 @@ pytest evals/ -v
 ```
 
 - `test_agent_graph.py` uses a mock client and does not need Ollama.
-- `test_guardrails.py` calls the real model. It is skipped when Ollama is not running.
+- `test_guardrails.py` calls the real model. It is skipped when Ollama is not running or the chat model is not pulled, and the skip message names the model to pull. See why with `pytest evals/test_guardrails.py -v -rs`.
 
 ## 10. Troubleshooting
 
 | Problem | Cause | Fix |
 |---|---|---|
-| `Failed to connect to local Ollama. Is it running?` | Ollama server not started | Run `ollama serve` |
-| `404 Client Error: Not Found for url: .../api/generate` | Model not pulled | Run `ollama pull llama3` (tracked in COP-13) |
-| Empty answer in LangGraph mode | Ollama not running, error is not shown yet | Start Ollama (tracked in COP-13) |
-| `RateLimitError: You have exceeded your API quota` | More than 5 calls in 1 minute | Wait a minute and try again |
+| `Failed to connect to local Ollama. Ensure daemon is running` | Ollama server not started | Run `ollama serve` |
+| `Model 'qwen2.5:7b' not found in Ollama. Run: ollama pull qwen2.5:7b` | Model not pulled | Run the `ollama pull` command from the message |
+| Sidebar says the model is not found, but you pulled `llama3` | An old `.env` still has `OLLAMA_MODEL=llama3` | Remove that line (or set it to empty) so `config/models.yaml` is used |
+| `RateLimitError: API quota exceeded` | More than 5 calls in 1 minute | Wait a minute and try again |
 | `FileNotFoundError: prompts/v1_system.yaml` | Streamlit not run from repo root | Run `streamlit run app/ui.py` from repo root |
 | `pip install` fails on `langgraph` | Python older than 3.10 | Install Python 3.10 or newer and recreate `.venv` |
