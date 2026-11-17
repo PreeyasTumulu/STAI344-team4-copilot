@@ -24,6 +24,14 @@ from core.llm import GroqClient, OllamaClient, OpenRouterClient
 from core.llm.agent_model import build_agent_model
 
 
+@pytest.fixture(autouse=True)
+def no_real_cloud_env(monkeypatch):
+    """core.config runs load_dotenv() on import, so a developer's real keys in .env end up in
+    os.environ and override what each test sets. Clear them so every test only sees its own."""
+    for name in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUD_ENABLED"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def settings(**env):
     return AppSettings(_env_file=None, **{"RATE_LIMIT_PER_MINUTE": 100, **env})
 
