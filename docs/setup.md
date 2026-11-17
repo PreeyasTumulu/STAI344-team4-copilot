@@ -131,10 +131,10 @@ Answers from cloud models leave your computer and need an internet connection.
 Run from the repository root:
 
 ```bash
-streamlit run app/ui.py
+streamlit run app/main.py
 ```
 
-Open http://localhost:8501 in the browser.
+Open http://localhost:8501 in the browser. Use the sidebar to switch between the Chat, Today, Documents and Settings pages.
 
 ## 9. Run the tests
 
@@ -153,5 +153,5 @@ pytest evals/ -v
 | `Model 'qwen2.5:7b' not found in Ollama. Run: ollama pull qwen2.5:7b` | Model not pulled | Run the `ollama pull` command from the message |
 | Sidebar says the model is not found, but you pulled `llama3` | An old `.env` still has `OLLAMA_MODEL=llama3` | Remove that line (or set it to empty) so `config/models.yaml` is used |
 | `RateLimitError: API quota exceeded` | More than 5 calls in 1 minute | Wait a minute and try again |
-| `FileNotFoundError: prompts/v1_system.yaml` | Streamlit not run from repo root | Run `streamlit run app/ui.py` from repo root |
+| `FileNotFoundError: prompts/v1_system.yaml` | Streamlit not run from repo root | Run `streamlit run app/main.py` from repo root |
 | `pip install` fails on `langgraph` | Python older than 3.10 | Install Python 3.10 or newer and recreate `.venv` |
