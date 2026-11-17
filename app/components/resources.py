@@ -33,26 +33,47 @@ PAGES = [
 ]
 
 
+def selected_model() -> str:
+    """The chat model in effect: the Settings-page session choice, else the configured default."""
+    return st.session_state.get("selected_model") or get_settings().ollama_model
+
+
+def cloud_on() -> bool:
+    """Whether the Settings-page session cloud toggle is on (session only; .env is authoritative)."""
+    return bool(st.session_state.get("cloud_enabled_session", False))
+
+
 @st.cache_resource(show_spinner=False)
+def _client_for(model: str) -> OllamaClient:
+    """One OllamaClient per distinct model, so switching models in Settings rebuilds it once
+    and the rate-limit window stays stable across reruns."""
+    return OllamaClient(model_name=model)
+
+
 def get_client() -> OllamaClient:
-    """One OllamaClient per session, so the rate-limit window stays stable across reruns."""
-    return OllamaClient()
+    """Cached OllamaClient for the currently selected model."""
+    return _client_for(selected_model())
 
 
 @st.cache_resource(show_spinner=False)
+def _graph_for(model: str) -> CopilotGraph:
+    return CopilotGraph(client=_client_for(model))
+
+
 def get_graph() -> CopilotGraph:
-    """One compiled CopilotGraph per session, reusing the cached client."""
-    return CopilotGraph(client=get_client())
+    """Cached CopilotGraph for the currently selected model, reusing its cached client."""
+    return _graph_for(selected_model())
 
 
 def render_sidebar_status() -> None:
     """Model name + live Ollama status. Rendered on every page, below Streamlit's auto nav."""
-    settings = get_settings()
     with st.sidebar:
         st.markdown(f"### {APP_ICON} {APP_TITLE}")
         st.caption("Private, local-first desktop copilot — Team 4444")
         st.divider()
-        st.markdown(f"**Model** · `{settings.ollama_model}`")
+        st.markdown(f"**Model** · `{selected_model()}`")
+        if cloud_on():
+            st.caption("☁️ Cloud models ON (session) — prompts may leave this machine")
         try:
             health = get_client().check_health()
             status = health.get("status")
