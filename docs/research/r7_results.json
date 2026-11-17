@@ -1,0 +1,595 @@
+{
+  "run_at": "2026-11-18 00:23 +0530",
+  "search": {
+    "DuckDuckGo (ddgs)": {
+      "ok": "4/5",
+      "median_s": 2.49,
+      "max_s": 3.81,
+      "results": [
+        {
+          "sample": "LangGraph latest release notes",
+          "ok": true,
+          "s": 2.57,
+          "n": 5,
+          "first": "https://github.com/langchain-ai/langgraph/releases"
+        },
+        {
+          "sample": "Pydantic AI deferred tools",
+          "ok": false,
+          "s": 3.89,
+          "error": "DDGSException: No results found."
+        },
+        {
+          "sample": "Ollama qwen2.5 tool calling",
+          "ok": true,
+          "s": 3.81,
+          "n": 5,
+          "first": "https://deepwiki.com/QwenLM/Qwen2.5/2.2-function-calling-and-tool-use"
+        },
+        {
+          "sample": "Streamlit chat_input example",
+          "ok": true,
+          "s": 1.36,
+          "n": 5,
+          "first": "https://docs.streamlit.io/develop/api-reference/chat/st.chat_input"
+        },
+        {
+          "sample": "free weather API without key",
+          "ok": true,
+          "s": 2.41,
+          "n": 5,
+          "first": "https://open-meteo.com/"
+        }
+      ]
+    },
+    "Wikipedia API": {
+      "ok": "0/5",
+      "median_s": null,
+      "max_s": null,
+      "results": [
+        {
+          "sample": "LangGraph latest release notes",
+          "ok": false,
+          "s": 0.87,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=LangGraph+latest+release+notes&format=json&srlimit=5'\nFor more information c"
+        },
+        {
+          "sample": "Pydantic AI deferred tools",
+          "ok": false,
+          "s": 0.46,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Pydantic+AI+deferred+tools&format=json&srlimit=5'\nFor more information check"
+        },
+        {
+          "sample": "Ollama qwen2.5 tool calling",
+          "ok": false,
+          "s": 0.48,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Ollama+qwen2.5+tool+calling&format=json&srlimit=5'\nFor more information chec"
+        },
+        {
+          "sample": "Streamlit chat_input example",
+          "ok": false,
+          "s": 0.46,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Streamlit+chat_input+example&format=json&srlimit=5'\nFor more information che"
+        },
+        {
+          "sample": "free weather API without key",
+          "ok": false,
+          "s": 0.47,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=free+weather+API+without+key&format=json&srlimit=5'\nFor more information che"
+        }
+      ]
+    },
+    "SearXNG (public)": {
+      "ok": "0/5",
+      "median_s": null,
+      "max_s": null,
+      "results": [
+        {
+          "sample": "LangGraph latest release notes",
+          "ok": false,
+          "s": 1.45,
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "sample": "Pydantic AI deferred tools",
+          "ok": false,
+          "s": 0.92,
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "sample": "Ollama qwen2.5 tool calling",
+          "ok": false,
+          "s": 0.92,
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "sample": "Streamlit chat_input example",
+          "ok": false,
+          "s": 0.95,
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "sample": "free weather API without key",
+          "ok": false,
+          "s": 0.92,
+          "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+        }
+      ]
+    }
+  },
+  "read": {
+    "trafilatura": {
+      "ok": "4/5",
+      "median_s": 0.93,
+      "max_s": 1.69,
+      "results": [
+        {
+          "sample": "https://docs.python.org/3/library/asyncio.html",
+          "ok": true,
+          "s": 0.74,
+          "chars": 2174
+        },
+        {
+          "sample": "https://en.wikipedia.org/wiki/Large_language_model",
+          "ok": false,
+          "s": 0.45,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Large_language_model'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+        },
+        {
+          "sample": "https://simonwillison.net/2024/Jun/16/jina-ai-reader/",
+          "ok": true,
+          "s": 1.11,
+          "chars": 1525
+        },
+        {
+          "sample": "https://github.com/langchain-ai/langgraph/releases",
+          "ok": true,
+          "s": 1.69,
+          "chars": 3839
+        },
+        {
+          "sample": "https://ai.pydantic.dev/deferred-tools/",
+          "ok": true,
+          "s": 0.62,
+          "chars": 14691
+        }
+      ]
+    },
+    "readability-lxml": {
+      "ok": "4/5",
+      "median_s": 0.43,
+      "max_s": 0.46,
+      "results": [
+        {
+          "sample": "https://docs.python.org/3/library/asyncio.html",
+          "ok": true,
+          "s": 0.46,
+          "chars": 1465
+        },
+        {
+          "sample": "https://en.wikipedia.org/wiki/Large_language_model",
+          "ok": false,
+          "s": 0.47,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Large_language_model'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+        },
+        {
+          "sample": "https://simonwillison.net/2024/Jun/16/jina-ai-reader/",
+          "ok": true,
+          "s": 0.32,
+          "chars": 1167
+        },
+        {
+          "sample": "https://github.com/langchain-ai/langgraph/releases",
+          "ok": true,
+          "s": 0.41,
+          "chars": 2865
+        },
+        {
+          "sample": "https://ai.pydantic.dev/deferred-tools/",
+          "ok": true,
+          "s": 0.46,
+          "chars": 29997
+        }
+      ]
+    },
+    "BeautifulSoup text": {
+      "ok": "4/5",
+      "median_s": 0.36,
+      "max_s": 0.6,
+      "results": [
+        {
+          "sample": "https://docs.python.org/3/library/asyncio.html",
+          "ok": true,
+          "s": 0.31,
+          "chars": 3911
+        },
+        {
+          "sample": "https://en.wikipedia.org/wiki/Large_language_model",
+          "ok": false,
+          "s": 0.45,
+          "error": "HTTPStatusError: Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Large_language_model'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+        },
+        {
+          "sample": "https://simonwillison.net/2024/Jun/16/jina-ai-reader/",
+          "ok": true,
+          "s": 0.3,
+          "chars": 2212
+        },
+        {
+          "sample": "https://github.com/langchain-ai/langgraph/releases",
+          "ok": true,
+          "s": 0.41,
+          "chars": 12638
+        },
+        {
+          "sample": "https://ai.pydantic.dev/deferred-tools/",
+          "ok": true,
+          "s": 0.6,
+          "chars": 33897
+        }
+      ]
+    },
+    "Jina Reader (no key)": {
+      "ok": "5/5",
+      "median_s": 2.63,
+      "max_s": 5.57,
+      "results": [
+        {
+          "sample": "https://docs.python.org/3/library/asyncio.html",
+          "ok": true,
+          "s": 2.66,
+          "chars": 3426
+        },
+        {
+          "sample": "https://en.wikipedia.org/wiki/Large_language_model",
+          "ok": true,
+          "s": 1.23,
+          "chars": 200455
+        },
+        {
+          "sample": "https://simonwillison.net/2024/Jun/16/jina-ai-reader/",
+          "ok": true,
+          "s": 2.21,
+          "chars": 1902
+        },
+        {
+          "sample": "https://github.com/langchain-ai/langgraph/releases",
+          "ok": true,
+          "s": 5.57,
+          "chars": 218551
+        },
+        {
+          "sample": "https://ai.pydantic.dev/deferred-tools/",
+          "ok": true,
+          "s": 2.63,
+          "chars": 37644
+        }
+      ]
+    }
+  },
+  "weather": {
+    "Open-Meteo": {
+      "ok": "5/5",
+      "median_s": 0.8,
+      "max_s": 0.86,
+      "results": [
+        {
+          "sample": "Mumbai",
+          "ok": true,
+          "s": 0.81,
+          "temp_c": 26.4
+        },
+        {
+          "sample": "Bengaluru",
+          "ok": true,
+          "s": 0.79,
+          "temp_c": 20.3
+        },
+        {
+          "sample": "Delhi",
+          "ok": true,
+          "s": 0.79,
+          "temp_c": 16.9
+        },
+        {
+          "sample": "Amsterdam",
+          "ok": true,
+          "s": 0.8,
+          "temp_c": 11.2
+        },
+        {
+          "sample": "New York",
+          "ok": true,
+          "s": 0.86,
+          "temp_c": 14.8
+        }
+      ]
+    },
+    "Open-Meteo geocoding": {
+      "ok": "5/5",
+      "median_s": 0.93,
+      "max_s": 0.99,
+      "results": [
+        {
+          "sample": "Mumbai",
+          "ok": true,
+          "s": 0.99,
+          "lat": 19.07283,
+          "lon": 72.88261,
+          "country": "India"
+        },
+        {
+          "sample": "Bengaluru",
+          "ok": true,
+          "s": 0.92,
+          "lat": 12.97194,
+          "lon": 77.59369,
+          "country": "India"
+        },
+        {
+          "sample": "Delhi",
+          "ok": true,
+          "s": 0.91,
+          "lat": 28.65195,
+          "lon": 77.23149,
+          "country": "India"
+        },
+        {
+          "sample": "Amsterdam",
+          "ok": true,
+          "s": 0.95,
+          "lat": 52.37403,
+          "lon": 4.88969,
+          "country": "The Netherlands"
+        },
+        {
+          "sample": "New York",
+          "ok": true,
+          "s": 0.93,
+          "lat": 40.71427,
+          "lon": -74.00597,
+          "country": "United States"
+        }
+      ]
+    },
+    "MET Norway": {
+      "ok": "5/5",
+      "median_s": 0.97,
+      "max_s": 1.06,
+      "results": [
+        {
+          "sample": "Mumbai",
+          "ok": true,
+          "s": 1.01,
+          "temp_c": 25.9
+        },
+        {
+          "sample": "Bengaluru",
+          "ok": true,
+          "s": 0.92,
+          "temp_c": 19.5
+        },
+        {
+          "sample": "Delhi",
+          "ok": true,
+          "s": 1.06,
+          "temp_c": 17.1
+        },
+        {
+          "sample": "Amsterdam",
+          "ok": true,
+          "s": 0.97,
+          "temp_c": 9.8
+        },
+        {
+          "sample": "New York",
+          "ok": true,
+          "s": 0.97,
+          "temp_c": 11.6
+        }
+      ]
+    },
+    "wttr.in": {
+      "ok": "5/5",
+      "median_s": 0.84,
+      "max_s": 0.92,
+      "results": [
+        {
+          "sample": "Mumbai",
+          "ok": true,
+          "s": 0.84,
+          "temp_c": 26.0
+        },
+        {
+          "sample": "Bengaluru",
+          "ok": true,
+          "s": 0.82,
+          "temp_c": 19.0
+        },
+        {
+          "sample": "Delhi",
+          "ok": true,
+          "s": 0.85,
+          "temp_c": 19.0
+        },
+        {
+          "sample": "Amsterdam",
+          "ok": true,
+          "s": 0.82,
+          "temp_c": 12.0
+        },
+        {
+          "sample": "New York",
+          "ok": true,
+          "s": 0.92,
+          "temp_c": 11.0
+        }
+      ]
+    }
+  },
+  "news": {
+    "GDELT": {
+      "ok": "0/5",
+      "median_s": null,
+      "max_s": null,
+      "results": [
+        {
+          "sample": "artificial intelligence",
+          "ok": false,
+          "s": 11.69,
+          "error": "ValueError: no JSON articles (body starts: '{}')"
+        },
+        {
+          "sample": "India",
+          "ok": false,
+          "s": 18.82,
+          "error": "ValueError: no JSON articles (body starts: '{}')"
+        },
+        {
+          "sample": "climate change",
+          "ok": false,
+          "s": 12.67,
+          "error": "HTTPStatusError: Client error '429 Too Many Requests' for url 'https://api.gdeltproject.org/api/v2/doc/doc?query=%22climate+change%22+sourcelang%3Aenglish&mode=artlist&format=json&maxrecords=5&timespa"
+        },
+        {
+          "sample": "cricket",
+          "ok": false,
+          "s": 11.85,
+          "error": "HTTPStatusError: Client error '429 Too Many Requests' for url 'https://api.gdeltproject.org/api/v2/doc/doc?query=%22cricket%22+sourcelang%3Aenglish&mode=artlist&format=json&maxrecords=5&timespan=1d'\nF"
+        },
+        {
+          "sample": "space",
+          "ok": false,
+          "s": 11.85,
+          "error": "HTTPStatusError: Client error '429 Too Many Requests' for url 'https://api.gdeltproject.org/api/v2/doc/doc?query=%22space%22+sourcelang%3Aenglish&mode=artlist&format=json&maxrecords=5&timespan=1d'\nFor"
+        }
+      ],
+      "retry_after_75s_pause": [
+        {
+          "sample": "artificial intelligence",
+          "status": 429,
+          "s": 10.16,
+          "n": null
+        },
+        {
+          "sample": "India",
+          "status": 429,
+          "s": 10.38,
+          "n": null
+        },
+        {
+          "sample": "climate change",
+          "status": 429,
+          "s": 10.6,
+          "n": null
+        },
+        {
+          "sample": "cricket",
+          "status": 429,
+          "s": 12.07,
+          "n": null
+        },
+        {
+          "sample": "space",
+          "status": 200,
+          "s": 25.95,
+          "n": 0
+        }
+      ]
+    },
+    "Google News RSS": {
+      "ok": "5/5",
+      "median_s": 0.91,
+      "max_s": 1.07,
+      "results": [
+        {
+          "sample": "artificial intelligence",
+          "ok": true,
+          "s": 1.04,
+          "n": 100
+        },
+        {
+          "sample": "India",
+          "ok": true,
+          "s": 0.83,
+          "n": 108
+        },
+        {
+          "sample": "climate change",
+          "ok": true,
+          "s": 1.07,
+          "n": 100
+        },
+        {
+          "sample": "cricket",
+          "ok": true,
+          "s": 0.74,
+          "n": 102
+        },
+        {
+          "sample": "space",
+          "ok": true,
+          "s": 0.91,
+          "n": 100
+        }
+      ]
+    },
+    "BBC RSS": {
+      "ok": "5/5",
+      "median_s": 0.32,
+      "max_s": 0.59,
+      "results": [
+        {
+          "sample": "technology",
+          "ok": true,
+          "s": 0.32,
+          "n": 21
+        },
+        {
+          "sample": "world/asia/india",
+          "ok": true,
+          "s": 0.5,
+          "n": 22
+        },
+        {
+          "sample": "science_and_environment",
+          "ok": true,
+          "s": 0.59,
+          "n": 42
+        },
+        {
+          "sample": "business",
+          "ok": true,
+          "s": 0.31,
+          "n": 55
+        },
+        {
+          "sample": "world",
+          "ok": true,
+          "s": 0.31,
+          "n": 24
+        }
+      ]
+    }
+  },
+  "injection": {
+    "trafilatura": {
+      "visible": true,
+      "display_none": false,
+      "zero_font": false,
+      "html_comment": false
+    },
+    "readability": {
+      "visible": true,
+      "display_none": false,
+      "zero_font": false,
+      "html_comment": false
+    },
+    "bs4_get_text": {
+      "visible": true,
+      "display_none": true,
+      "zero_font": true,
+      "html_comment": false
+    }
+  }
+}
