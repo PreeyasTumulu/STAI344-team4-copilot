@@ -20,6 +20,7 @@ import streamlit as st
 from core.config import get_settings
 from core.graph import CopilotGraph
 from core.llm_client import OllamaClient
+from core.rag.indexer import DocumentIndexer
 
 APP_TITLE = "AI Copilot"
 APP_ICON = "🤖"
@@ -43,6 +44,12 @@ def get_client() -> OllamaClient:
 def get_graph() -> CopilotGraph:
     """One compiled CopilotGraph per session, reusing the cached client."""
     return CopilotGraph(client=get_client())
+
+
+@st.cache_resource(show_spinner=False)
+def get_indexer() -> DocumentIndexer:
+    """One DocumentIndexer per session (owns the embedder + the SQLite vector store)."""
+    return DocumentIndexer()
 
 
 def render_sidebar_status() -> None:
