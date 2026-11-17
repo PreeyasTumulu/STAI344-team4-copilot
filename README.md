@@ -55,7 +55,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-streamlit run app/ui.py
+streamlit run app/main.py
 ```
 
 Run the tests:
@@ -67,10 +67,12 @@ pytest evals/ -v
 ## Current project structure
 
 ```
-app/ui.py              Streamlit UI
-core/wrapper.py        Ollama client with rate limiting
+app/main.py            Streamlit entry point (multipage shell)
+app/pages/             Chat, Today, Documents, Settings pages
+app/components/        Shared UI helpers (cached client/graph, sidebar)
 core/graph/            LangGraph agent loop and agent state
-core/llm/              Ollama client
+core/llm/              Ollama client, cloud providers, result schema
+core/rag/              Document parse, chunk, embed, SQLite vector store
 core/tools/            Tool registry
 prompts/               Versioned system prompts (YAML)
 evals/                 Unit, agent and guardrail tests
