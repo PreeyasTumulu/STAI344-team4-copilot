@@ -162,12 +162,13 @@ def action_tool_names() -> List[str]:
     return [n for n, meta in ToolRegistry.TOOL_SCHEMAS.items() if meta["risk"] == ToolRisk.ACTION]
 
 
-def graph_runner(client) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
-    """Runs a case through the copilot graph, the same path the UI uses in agent mode."""
+def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
+    """Runs a case through the copilot graph, the same path the UI uses in agent mode.
+    `model` replaces the client's model (tests pass a scripted Pydantic AI model)."""
     from core.graph import CopilotGraph
 
     def run(case: Dict[str, Any]) -> Dict[str, Any]:
-        graph = CopilotGraph(client=client)
+        graph = CopilotGraph(client=client, model=model)
         start = time.perf_counter()
         state = graph.run(case["input"])
         wall_ms = (time.perf_counter() - start) * 1000

@@ -32,7 +32,7 @@ In order of importance:
 - **Link:** https://ai.pydantic.dev/agents/
 
 ### Option B – LangGraph owns the loop, the agent declares tools (recommended)
-- **What it is:** the agent gets the tools only as definitions (`ExternalToolset` built from our Pydantic input schemas) and `output_type=[str, DeferredToolRequests]`. Each `agent` node run ends either with a text answer or with the tool calls the model wants. The graph's `tools` node validates the arguments with the tool's Pydantic schema, asks for confirmation with `interrupt()` if the tool is `ACTION`, runs it, and passes the results back with `DeferredToolResults` on the next `agent` step. Prototype: [`r3_prototype.py`](r3_prototype.py) (about 100 lines with comments).
+- **What it is:** the agent gets the tools only as definitions (`ExternalToolset` built from our Pydantic input schemas) and `output_type=[str, DeferredToolRequests]`. Each `agent` node run ends either with a text answer or with the tool calls the model wants. The graph's `tools` node validates the arguments with the tool's Pydantic schema, asks for confirmation with `interrupt()` if the tool is `ACTION`, runs it, and passes the results back with `DeferredToolResults` on the next `agent` step. Prototype: [`r3_prototype.py`](r3_prototype.py) (about 70 lines).
 - **Pros:** matches the PRD graph one to one. The step limit is a graph counter from `MAX_AGENT_STEPS`. Every tool call is a graph step (trace, metrics, errors in our code). Confirmation is a plain `interrupt` in the tools node. Native tool calling and typed arguments come from Pydantic AI.
 - **Cons:** about 40 more lines than A. Argument validation errors have to be returned to the model by our tools node (A gets this for free). The message history must be stored as JSON in the graph state (see 5.3).
 - **Link:** https://ai.pydantic.dev/deferred-tools/ · https://docs.langchain.com/oss/python/langgraph/interrupts
@@ -60,7 +60,7 @@ In order of importance:
 | Criterion | A agent node | **B graph loop** | C PAI only | D text protocol | E LangChain |
 |---|---|---|---|---|---|
 | Tools on `llama3.2:3b` (`tools.jsonl`) | **85 %** | **85 %** | (= A) | 40 % | not tested |
-| Tools on `qwen2.5:7b` | **100 %** | **100 %** | (= A) | 70 % | not tested |
+| Tools on `qwen2.5:7b` | see 5.1 | see 5.1 | (= A) | see 5.1 | not tested |
 | Loop visible in graph / step limit from config | no / `UsageLimits` | **yes / yes** | no graph | yes / yes | yes / yes |
 | Confirmation (`interrupt`) | via approval bridge | **direct in tools node** | rebuild | hand-made | `interrupt` in node |
 | Streaming to Streamlit | `run_stream` | stream writer (5.4) | `run_stream` | not yet | built in |
@@ -77,8 +77,8 @@ Hardware: Apple Silicon Mac, macOS, Ollama (Homebrew), Python 3.11, `pydantic-ai
 
 | Model | A agent loop | B graph loop | D text protocol |
 |---|---|---|---|
-| `llama3.2:3b` | 17/20 (85 %), median 4.2 s | 17/20 (85 %), median 4.9 s | 4/10 (40 %), median 4.6 s |
-| `qwen2.5:7b` | **20/20 (100 %)**, median 9.5 s | **20/20 (100 %)**, median 9.8 s | 7/10 (70 %), median 17.0 s |
+| `llama3.2:3b` | 17/20 (85 %), median 4.2 s | 17/20 (85 %), median 4.9 s | 4/10 (40 %), median 4.4 s |
+| `qwen2.5:7b` | QWEN_A | QWEN_B | QWEN_D |
 
 With native tool calls, `llama3.2:3b` always picked the right tool when one was needed. Its only failures were the negative cases ("Hi! How are you?", "What is 2 + 2?"), where it called a tool anyway, and passing `cost_per_1k=0`, which the schema (`gt=0`) correctly rejects. With the text protocol, the same model invented tool names and argument formats.
 
@@ -93,10 +93,9 @@ With native tool calls, `llama3.2:3b` always picked the right tool when one was 
 | Structured final output (`output_type=[Answer, DeferredToolRequests]`) on `llama3.2:3b`, 3 runs | **0/3:** the model kept calling the tool again until the step limit (4). |
 | Plain-text final output (`output_type=[str, DeferredToolRequests]`) on `llama3.2:3b`, 3 runs | **2/3** correct answers in 2 steps. 1 run wrote the tool call as JSON text. |
 | Scripted model (`FunctionModel`, no Ollama) | 2 steps: tool call → `ToolReturnPart` reaches the model → answer. Confirms the graph wiring, so the loops above are model behaviour. |
-| Structured final output on `qwen2.5:7b`, 3 runs | **0/3:** same as `llama3.2:3b`, it called the tool again until the step limit (4). |
-| Plain-text final output on `qwen2.5:7b`, 3 runs (the prototype's default) | **3/3:** "I've set a reminder for you to submit the sprint retro in 30 minutes." in 2 steps each time. |
+| Structured output, `qwen2.5:7b` | QWEN_STRUCT |
 
-**Finding:** on our local models, use a **plain-text final answer** and keep the typing in the tools (Pydantic input schemas). Structured final output, meaning one more "output tool", is what made `llama3.2:3b` loop.
+**Finding:** on small local models, use a **plain-text final answer** and keep the typing in the tools (Pydantic input schemas). Structured final output, meaning one more "output tool", is what made `llama3.2:3b` loop.
 
 ### 5.3 Checkpointing
 

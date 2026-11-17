@@ -1,6 +1,8 @@
 import json
+from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, Any, Optional
+from typing import Any, Callable, Dict, Optional, Type
+
 from pydantic import BaseModel, Field
 
 
@@ -126,3 +128,29 @@ class ToolRegistry:
             return cls.get_system_health(client=client)
         else:
             return f"Error: Tool '{tool_name}' not recognized. Available tools: search_knowledge_base, calculate_token_budget, get_system_health"
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool the agent can call: typed input, risk level, description for the model, function.
+
+    The graph validates the model's arguments with `schema` before calling `func(**args)`, and an
+    ACTION tool waits for the user's confirmation first (PRD 4.3).
+    """
+    schema: Type[BaseModel]
+    risk: ToolRisk
+    description: str
+    func: Callable[..., str]
+
+
+def default_tools() -> Dict[str, ToolSpec]:
+    """The tools the copilot graph offers the model, built from ToolRegistry.TOOL_SCHEMAS."""
+    funcs = {
+        "search_knowledge_base": ToolRegistry.search_knowledge_base,
+        "calculate_token_budget": ToolRegistry.calculate_token_budget,
+        "get_system_health": lambda: ToolRegistry.get_system_health(),
+    }
+    return {
+        name: ToolSpec(meta["schema"], meta["risk"], meta["description"], funcs[name])
+        for name, meta in ToolRegistry.TOOL_SCHEMAS.items()
+    }

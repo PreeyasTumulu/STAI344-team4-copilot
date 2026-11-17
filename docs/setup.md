@@ -142,7 +142,7 @@ Open http://localhost:8501 in the browser. Use the sidebar to switch between the
 pytest evals/ -v
 ```
 
-- `test_agent_graph.py` uses a mock client and does not need Ollama.
+- `test_graph.py` uses a scripted model and does not need Ollama.
 - `test_guardrails.py` calls the real model. It is skipped when Ollama is not running or the chat model is not pulled, and the skip message names the model to pull. See why with `pytest evals/test_guardrails.py -v -rs`.
 
 ## 10. Troubleshooting
