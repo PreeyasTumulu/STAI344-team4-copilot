@@ -27,6 +27,8 @@ Rules of thumb:
 
 ### 1.1 What exists today (Sprint 2 baseline)
 
+| Test | Type | Status |
+|---|---|---|
 | `evals/test_graph.py` (18 tests) | Unit (scripted Pydantic AI `FunctionModel`) | Graph shape (guards, agent, tools), tool loop and termination, step limit, tool errors and schema validation, confirmation for ACTION tools, input/output guards (COP-34) |
 | `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Marked `live`: runs with `--live`, skipped in CI |
 | `evals/test_run_evals.py` | Unit (mock client) | Scoring rules, dataset format checks, DoD table and `--compare` of the eval harness (COP-33) |
