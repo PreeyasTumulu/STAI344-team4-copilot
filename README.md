@@ -35,7 +35,15 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 Needs Python 3.10+ and [Ollama](https://ollama.com/download) running. Full steps in [docs/setup.md](docs/setup.md).
 
 ```bash
-ollama pull llama3
+ollama pull qwen2.5:7b
+```
+
+```bash
+ollama pull llama3.2:3b
+```
+
+```bash
+ollama pull nomic-embed-text
 ```
 
 ```bash
@@ -47,7 +55,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-streamlit run app/ui.py
+streamlit run app/main.py
 ```
 
 Run the tests:
@@ -59,10 +67,12 @@ pytest evals/ -v
 ## Current project structure
 
 ```
-app/ui.py              Streamlit UI
-core/wrapper.py        Ollama client with rate limiting
+app/main.py            Streamlit entry point (multipage shell)
+app/pages/             Chat, Today, Documents, Settings pages
+app/components/        Shared UI helpers (cached client/graph, sidebar)
 core/graph/            LangGraph agent loop and agent state
-core/llm/              Ollama client
+core/llm/              Ollama client, cloud providers, result schema
+core/rag/              Document parse, chunk, embed, SQLite vector store
 core/tools/            Tool registry
 prompts/               Versioned system prompts (YAML)
 evals/                 Unit, agent and guardrail tests

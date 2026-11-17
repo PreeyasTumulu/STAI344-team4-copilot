@@ -187,8 +187,16 @@ def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any
     return run
 
 
-# Runners by name. A feature with its own pipeline (e.g. RAG) registers one here.
-RUNNERS: Dict[str, Callable[[Any], Callable[[Dict[str, Any]], Dict[str, Any]]]] = {"graph": graph_runner}
+def _rag_runner(client):
+    from evals.rag_eval import rag_runner
+    return rag_runner(client)
+
+
+# Runners by name. A feature with its own pipeline registers one here.
+RUNNERS: Dict[str, Callable[[Any], Callable[[Dict[str, Any]], Dict[str, Any]]]] = {
+    "graph": graph_runner,
+    "rag": _rag_runner,  # COP-44: retrieval + answer over evals/datasets/rag_docs/
+}
 
 
 def run_dataset(path: str, run_case: Callable[[Dict[str, Any]], Dict[str, Any]],
@@ -418,6 +426,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     }
 
     print(dod_table(run))
+    if args.runner == "rag":
+        from evals.rag_eval import rag_table, summarize_rag
+        run["rag"] = summarize_rag(run["results"])
+        print()
+        print(rag_table(run["results"], top_k=4))
     print()
     print(failures_table(run["results"]))
     if args.save:

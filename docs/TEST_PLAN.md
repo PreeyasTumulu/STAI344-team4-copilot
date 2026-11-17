@@ -27,8 +27,6 @@ Rules of thumb:
 
 ### 1.1 What exists today (Sprint 2 baseline)
 
-| Test | Type | Status |
-|---|---|---|
 | `evals/test_graph.py` (18 tests) | Unit (scripted Pydantic AI `FunctionModel`) | Graph shape (guards, agent, tools), tool loop and termination, step limit, tool errors and schema validation, confirmation for ACTION tools, input/output guards (COP-34) |
 | `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Marked `live`: runs with `--live`, skipped in CI |
 | `evals/test_run_evals.py` | Unit (mock client) | Scoring rules, dataset format checks, DoD table and `--compare` of the eval harness (COP-33) |
@@ -102,6 +100,11 @@ python evals/run_evals.py --compare runs/main.json runs/branch.json
 The harness raises the rate limit to 120 calls/min for the run (`--rate-limit`), since the app's limit of 5 would stall a 20-case run.
 
 If a scoring rule changes, score a saved run again from its stored answers (no model calls): `python evals/run_evals.py --rescore runs/branch.json`.
+
+RAG eval (COP-44): indexes the PDFs in `evals/datasets/rag_docs/` with the real pipeline (needs `nomic-embed-text`), then answers `rag.jsonl` from the top-4 chunks and prints retrieval hit rate, answer correctness, citation rate and latency:
+```bash
+python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl
+```
 
 ---
 
@@ -178,3 +181,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 | 0.3 | 13 Nov 2026 | COP-13 | Added `evals/test_ollama_errors.py` to the test list |
 | 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
 | 0.5 | 13 Nov 2026 | COP-34 | `test_agent_graph.py` (regex tool protocol) replaced by `test_graph.py`; graph error tests fake HTTP with httpx `MockTransport` |
+| 0.6 | 13 Nov 2026 | COP-44 | RAG eval set `rag.jsonl` (20 questions over 3 project PDFs) and `--runner rag` |

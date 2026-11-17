@@ -169,6 +169,29 @@ def test_health_check_degraded_model_missing():
         assert "not found in local Ollama library" in health["error"]
 
 
+def test_health_check_needs_exact_tag():
+    """COP-45: `llama3` is not available just because `llama3.2:3b` is pulled."""
+    client = OllamaClient(model_name="llama3")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"models": [{"name": "llama3.2:3b"}, {"name": "qwen2.5:7b"}]}
+
+    with patch("requests.get", return_value=mock_resp):
+        health = client.check_health()
+        assert health["status"] == "DEGRADED"
+        assert "ollama pull llama3" in health["error"]
+
+
+def test_health_check_untagged_name_matches_latest():
+    client = OllamaClient(model_name="nomic-embed-text")
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"models": [{"name": "nomic-embed-text:latest"}]}
+
+    with patch("requests.get", return_value=mock_resp):
+        assert client.check_health()["status"] == "ONLINE"
+
+
 def test_health_check_offline():
     """Verify real health check detects OFFLINE status when daemon is down."""
     import requests

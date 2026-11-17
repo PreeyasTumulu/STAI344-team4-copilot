@@ -14,7 +14,7 @@ try:
 except ImportError:
     HAS_PYDANTIC_SETTINGS = False
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 
 class ModelRoleConfig(BaseModel):
@@ -24,6 +24,32 @@ class ModelRoleConfig(BaseModel):
     temperature: float = 0.2
     supports_tools: bool = True
     embedding_dim: Optional[int] = None
+
+
+_DEFAULT_ROLES = {
+    "chat": {"model": "qwen2.5:7b"},
+    "fast": {"model": "llama3.2:3b"},
+    "embed": {"model": "nomic-embed-text", "embedding_dim": 768},
+}
+
+
+def load_model_roles(config_path: str = "config/models.yaml") -> Dict[str, ModelRoleConfig]:
+    """Model roles from config/models.yaml, the single source of truth for default models (COP-45)."""
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    yaml_path = os.path.join(base_dir, config_path)
+    roles_data: Dict[str, Any] = {}
+    if os.path.exists(yaml_path):
+        with open(yaml_path, "r") as f:
+            roles_data = (yaml.safe_load(f) or {}).get("roles") or {}
+    if not roles_data:
+        roles_data = _DEFAULT_ROLES
+    return {name: ModelRoleConfig(**cfg) for name, cfg in roles_data.items()}
+
+
+def role_model(role: str) -> str:
+    """Default model for a role. OLLAMA_MODEL / OLLAMA_FAST_MODEL / OLLAMA_EMBED_MODEL in .env override it."""
+    roles = load_model_roles()
+    return roles[role].model if role in roles else _DEFAULT_ROLES[role]["model"]
 
 
 class CloudProviderConfig(BaseModel):
@@ -91,9 +117,10 @@ if HAS_PYDANTIC_SETTINGS:
 
         # Ollama provider settings
         ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
-        ollama_model: str = Field(default="qwen2.5:7b", alias="OLLAMA_MODEL")
-        ollama_fast_model: str = Field(default="llama3.2:3b", alias="OLLAMA_FAST_MODEL")
-        ollama_embed_model: str = Field(default="nomic-embed-text", alias="OLLAMA_EMBED_MODEL")
+        # Defaults come from `roles:` in config/models.yaml; set these in .env only to override.
+        ollama_model: str = Field(default_factory=lambda: role_model("chat"), alias="OLLAMA_MODEL")
+        ollama_fast_model: str = Field(default_factory=lambda: role_model("fast"), alias="OLLAMA_FAST_MODEL")
+        ollama_embed_model: str = Field(default_factory=lambda: role_model("embed"), alias="OLLAMA_EMBED_MODEL")
         ollama_timeout_seconds: float = Field(default=60.0, alias="OLLAMA_TIMEOUT_SECONDS")
 
         # Cloud providers (F6-01). Keys are read from .env only and kept as SecretStr,
@@ -110,6 +137,14 @@ if HAS_PYDANTIC_SETTINGS:
         prompt_agent_path: str = "prompts/agent_v2.yaml"
         prompt_system_path: str = "prompts/v1_system.yaml"
 
+        @field_validator("ollama_model", "ollama_fast_model", "ollama_embed_model", mode="before")
+        @classmethod
+        def _empty_model_means_default(cls, value: Any, info: Any) -> Any:
+            if isinstance(value, str) and not value.strip():
+                role = {"ollama_model": "chat", "ollama_fast_model": "fast", "ollama_embed_model": "embed"}
+                return role_model(role[info.field_name])
+            return value
+
         model_config = SettingsConfigDict(
             env_file=".env",
             env_file_encoding="utf-8",
@@ -120,30 +155,16 @@ if HAS_PYDANTIC_SETTINGS:
         @classmethod
         def load_model_roles(cls, config_path: str = "config/models.yaml") -> Dict[str, ModelRoleConfig]:
             """Loads and parses model roles from YAML."""
-            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-            yaml_path = os.path.join(base_dir, config_path)
-            if not os.path.exists(yaml_path):
-                return {
-                    "chat": ModelRoleConfig(model="qwen2.5:7b"),
-                    "fast": ModelRoleConfig(model="llama3.2:3b"),
-                    "embed": ModelRoleConfig(model="nomic-embed-text", embedding_dim=768)
-                }
-            with open(yaml_path, "r") as f:
-                data = yaml.safe_load(f) or {}
-                roles_data = data.get("roles", {})
-                return {
-                    role_name: ModelRoleConfig(**cfg)
-                    for role_name, cfg in roles_data.items()
-                }
+            return load_model_roles(config_path)
 
 else:
     class AppSettings(BaseModel):
         """Fallback AppSettings using standard BaseModel and os.environ."""
 
         ollama_base_url: str = Field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"))
-        ollama_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "qwen2.5:7b"))
-        ollama_fast_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_FAST_MODEL", "llama3.2:3b"))
-        ollama_embed_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text"))
+        ollama_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_MODEL") or role_model("chat"))
+        ollama_fast_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_FAST_MODEL") or role_model("fast"))
+        ollama_embed_model: str = Field(default_factory=lambda: os.getenv("OLLAMA_EMBED_MODEL") or role_model("embed"))
         ollama_timeout_seconds: float = Field(default_factory=lambda: float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "60.0")))
 
         cloud_enabled: Optional[bool] = Field(default_factory=lambda: _env_bool("CLOUD_ENABLED"))
@@ -158,21 +179,8 @@ else:
 
         @classmethod
         def load_model_roles(cls, config_path: str = "config/models.yaml") -> Dict[str, ModelRoleConfig]:
-            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-            yaml_path = os.path.join(base_dir, config_path)
-            if not os.path.exists(yaml_path):
-                return {
-                    "chat": ModelRoleConfig(model="qwen2.5:7b"),
-                    "fast": ModelRoleConfig(model="llama3.2:3b"),
-                    "embed": ModelRoleConfig(model="nomic-embed-text", embedding_dim=768)
-                }
-            with open(yaml_path, "r") as f:
-                data = yaml.safe_load(f) or {}
-                roles_data = data.get("roles", {})
-                return {
-                    role_name: ModelRoleConfig(**cfg)
-                    for role_name, cfg in roles_data.items()
-                }
+            """Loads and parses model roles from YAML."""
+            return load_model_roles(config_path)
 
 
 # Singleton accessor
