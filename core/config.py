@@ -66,6 +66,10 @@ class CloudConfig(BaseModel):
     """The `cloud:` block of config/models.yaml. Cloud is off unless turned on."""
     enabled: bool = False
     providers: Dict[str, CloudProviderConfig] = Field(default_factory=dict)
+    # F6-02 (COP-7): providers tried in this order when the local model fails or is too slow.
+    fallback_order: List[str] = Field(default_factory=lambda: ["groq", "openrouter"])
+    # With cloud on, the local model falls back if no first token arrives within this time.
+    local_first_token_timeout_seconds: float = 10.0
 
 
 _DEFAULT_CLOUD = CloudConfig(providers={
@@ -89,7 +93,8 @@ def load_cloud_config(config_path: str = "config/models.yaml") -> CloudConfig:
     providers = dict(_DEFAULT_CLOUD.providers)
     for name, cfg in (data.get("providers") or {}).items():
         providers[name] = CloudProviderConfig(**cfg)
-    return CloudConfig(enabled=bool(data.get("enabled", False)), providers=providers)
+    extra = {k: data[k] for k in ("fallback_order", "local_first_token_timeout_seconds") if k in data}
+    return CloudConfig(enabled=bool(data.get("enabled", False)), providers=providers, **extra)
 
 
 def cloud_enabled(settings: "AppSettings", cloud: Optional[CloudConfig] = None) -> bool:

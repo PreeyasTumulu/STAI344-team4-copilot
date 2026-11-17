@@ -35,16 +35,19 @@ def classify_error(message: Optional[str]) -> Tuple[str, str, str]:
 
 
 def format_metrics_line(metrics: Optional[Dict[str, Any]], model: Optional[str] = None) -> str:
-    """One-line footer: model · TTFT · total · tokens. Tolerates missing/None values."""
+    """One-line footer: model · TTFT · total · tokens. Tolerates missing/None values.
+    After a cloud fallback (COP-7) the model also shows its provider and what it fell back from."""
     m = metrics or {}
     name = m.get("model") or model or "model"
+    fallbacks = m.get("fallbacks") or []
+    suffix = f" ({m.get('provider') or '?'}, fallback from {fallbacks[0]['from']})" if fallbacks else ""
     ttft = m.get("ttft_ms")
     total = m.get("latency_ms") or 0
     tokens_in = m.get("prompt_tokens") or 0
     tokens_out = m.get("completion_tokens") or 0
     ttft_str = f"{ttft:.0f} ms" if ttft else "—"
     return (
-        f"`{name}` · TTFT {ttft_str} · {total:.0f} ms total · "
+        f"`{name}`{suffix} · TTFT {ttft_str} · {total:.0f} ms total · "
         f"{tokens_in} in / {tokens_out} out"
     )
 

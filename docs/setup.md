@@ -118,6 +118,7 @@ The copilot runs on the local model unless you turn cloud on. To use Groq or Ope
 1. Put your keys in `.env` and set `CLOUD_ENABLED=true`. Keys go in `.env` only, never in `config/models.yaml` or code.
 2. The models come from R5 and live under `cloud:` in `config/models.yaml`: Groq `openai/gpt-oss-20b`, and OpenRouter `nvidia/nemotron-3-ultra-550b-a55b:free` with `openrouter/free` as its backup.
 3. In code, `get_client("groq")` or `get_client("openrouter")` from `core.llm` returns a client with the same `generate()` and result as `OllamaClient`.
+4. **Automatic fallback (COP-7):** with cloud on, the copilot answers with the local model first. If it fails (Ollama down, model not pulled, HTTP error) or sends no first token within `local_first_token_timeout_seconds` (10 s), it retries on the providers in `fallback_order` (Groq, then OpenRouter), skipping any without a key. The answer then shows the cloud notice, the metrics line says which model answered and what it fell back from, and the switch is logged as a warning.
 
 Privacy settings to turn on before you send personal documents (R5, section 6):
 

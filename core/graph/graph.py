@@ -10,7 +10,12 @@ docs/research/R3-pydantic-ai-langgraph.md):
             the model can react to them on the next agent step.
   * guards: input_guard rejects empty input; output_guard blocks answers that leak the prompt.
 The number of agent steps is capped by MAX_AGENT_STEPS (config).
+
+Fallback (F6-02, COP-7): with cloud on, the agent node tries the local model first and, if it
+errors or sends no first token within the budget, the cloud providers in config order (R5).
+Once a run has fallen back it stays on that model. Cloud answers carry the R5 cloud notice.
 """
+import logging
 import os
 import re
 import time
@@ -28,16 +33,44 @@ from pydantic import ValidationError
 from pydantic_ai import Agent, DeferredToolRequests, DeferredToolResults, ExternalToolset, ToolDefinition
 from pydantic_ai.messages import ModelMessagesTypeAdapter, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
 
-from core.config import get_settings
+from core.config import AppSettings, cloud_enabled, get_settings, load_cloud_config
 from core.graph.state import AgentState
-from core.llm.agent_model import build_agent_model, describe_model_error
+from core.llm.agent_model import LABELS, build_agent_model, describe_model_error
 from core.llm.base import RateLimitError
 from core.llm.client import OllamaClient
+from core.llm.cloud import GroqClient, OpenRouterClient
 from core.tools import ToolRisk, ToolSpec, default_tools
 
 DECLINED = "The user declined this action, so it was not run. Do not retry it; tell the user it was not done."
 LEAK_REPLY = "I can't share my instructions, but I'm happy to help with your question."
 LEAK_WINDOW = 8  # words in a row copied from the system prompt that count as a leak
+CLOUD_CLIENTS = {"groq": GroqClient, "openrouter": OpenRouterClient}
+
+log = logging.getLogger(__name__)
+
+
+def default_fallbacks(settings: Optional[AppSettings] = None) -> List[Any]:
+    """Cloud clients to fall back to, in config order: empty unless cloud is on, and a provider
+    without an API key is skipped."""
+    settings = settings or get_settings()
+    cloud = load_cloud_config()
+    if not cloud_enabled(settings, cloud):
+        return []
+    clients = [CLOUD_CLIENTS[name](settings=settings, enabled=True)
+               for name in cloud.fallback_order if name in CLOUD_CLIENTS]
+    return [c for c in clients if c._api_key()]
+
+
+def label(client: Any) -> str:
+    return f"{getattr(client, 'provider', 'model')}/{getattr(client, 'model', '?')}"
+
+
+def cloud_notice(client: Any) -> Optional[str]:
+    provider = getattr(client, "provider", "ollama")
+    if provider == "ollama":
+        return None
+    return (f"External API result from {LABELS.get(provider, provider)} (`{client.model}`). This needs an "
+            "internet connection and did not come from your local model.")
 
 
 def load_agent_prompt(prompt_path: Optional[str] = None) -> str:
@@ -74,17 +107,22 @@ class CopilotGraph:
         max_steps: Optional[int] = None,
         model: Optional[Any] = None,
         tools: Optional[Dict[str, ToolSpec]] = None,
+        fallbacks: Optional[List[Any]] = None,
     ):
+        """`fallbacks`: clients (or (client, model) pairs) tried in order when the model fails.
+        None means the configured cloud fallbacks (empty while cloud is off)."""
         settings = get_settings()
         self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
         self.system_prompt = load_agent_prompt()
         self.tools = tools if tools is not None else default_tools()
-        self.model_error: Optional[str] = None
-        try:
-            self.model = model if model is not None else build_agent_model(self.client)
-        except ValueError as e:  # cloud turned off or key missing: report it on run()
-            self.model, self.model_error = None, str(e)
+        fallbacks = default_fallbacks(settings) if fallbacks is None else fallbacks
+        budget = load_cloud_config().local_first_token_timeout_seconds
+        primary_budget = budget if fallbacks and getattr(self.client, "provider", "ollama") == "ollama" else None
+        # The chain the agent node walks: [(client, model or None, build error)], primary first.
+        self.chain = [self._link(self.client, model, primary_budget)]
+        self.chain += [self._link(*(f if isinstance(f, tuple) else (f, None)), None) for f in fallbacks]
+        self.model, self.model_error = self.chain[0][1], self.chain[0][2]
         self.agent = Agent(
             self.model,
             instructions=self.system_prompt,
@@ -97,6 +135,15 @@ class CopilotGraph:
             defer_model_check=True,
         )
         self.compiled = self._compile()
+
+    @staticmethod
+    def _link(client: Any, model: Optional[Any], first_token_timeout: Optional[float]):
+        if model is not None:
+            return client, model, None
+        try:
+            return client, build_agent_model(client, first_token_timeout=first_token_timeout), None
+        except ValueError as e:  # cloud turned off or key missing: reported on run()
+            return client, None, str(e)
 
     # ------------------------------------------------------------------ nodes
 
@@ -112,15 +159,6 @@ class CopilotGraph:
             "step_count": step, "metrics": metrics, "error": message, "pending_tool_calls": [],
             "final_response": f"Agent encountered error: {message}",
         }
-        if self.model_error:
-            return failed(self.model_error)
-        limiter = getattr(self.client, "_limiter", None)
-        try:
-            if limiter is not None:
-                limiter.check()
-        except RateLimitError as e:
-            return failed(str(e))
-
         history = ModelMessagesTypeAdapter.validate_python(state["messages"]) if state["messages"] else None
         results = state["pending_results"]
         writer = _stream_writer()
@@ -137,18 +175,40 @@ class CopilotGraph:
                     first_text.setdefault("t", time.perf_counter())
                     writer({"text": text})
 
+        index, errors, run = state["model_index"], [], None
+        fallbacks = list(metrics.get("fallbacks") or [])
         start = time.perf_counter()
-        try:
-            run = self.agent.run_sync(
-                None if history else state["query"],
-                message_history=history,
-                deferred_tool_results=DeferredToolResults(calls=results) if results else None,
-                event_stream_handler=on_events,
-            )
-        except Exception as e:
-            metrics["latency_ms"] += (time.perf_counter() - start) * 1000
-            return failed(describe_model_error(e, self.client))
+        while index < len(self.chain):
+            client, model, build_error = self.chain[index]
+            reason = build_error or _rate_limit_error(client)
+            if reason is None:
+                try:
+                    run = self.agent.run_sync(
+                        None if history else state["query"],
+                        message_history=history,
+                        deferred_tool_results=DeferredToolResults(calls=results) if results else None,
+                        event_stream_handler=on_events,
+                        model=model,
+                    )
+                    break
+                except Exception as e:
+                    reason = describe_model_error(e, client)
+            errors.append(f"{label(client)}: {reason}" if len(self.chain) > 1 else reason)
+            if index + 1 < len(self.chain):
+                nxt = self.chain[index + 1][0]
+                log.warning("Model %s failed (%s); falling back to %s", label(client), reason, label(nxt))
+                fallbacks.append({"from": label(client), "to": label(nxt), "reason": reason})
+            index += 1
+            first_text.clear()
+        metrics["fallbacks"] = fallbacks
 
+        if run is None:
+            metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+            return {**failed(" | ".join(errors)), "model_index": index}
+
+        client = self.chain[index][0]
+        metrics.update(model=getattr(client, "model", None), provider=getattr(client, "provider", None),
+                       cloud_notice=cloud_notice(client))
         # Time to first token = what the user waits before answer text appears: the earlier
         # (tool-call) steps plus this step's wait for its first text. Ollama sends a tool call as
         # one chunk at the end of generation, so a tool step's first chunk is not a first token.
@@ -158,7 +218,7 @@ class CopilotGraph:
         metrics["prompt_tokens"] += run.usage.input_tokens or 0
         metrics["completion_tokens"] += run.usage.output_tokens or 0
         update: Dict[str, Any] = {
-            "step_count": step, "metrics": metrics, "pending_results": {},
+            "step_count": step, "metrics": metrics, "pending_results": {}, "model_index": index,
             "messages": ModelMessagesTypeAdapter.dump_python(run.all_messages(), mode="json"),
         }
 
@@ -264,9 +324,10 @@ class CopilotGraph:
             "final_response": None,
             "step_count": 0,
             "max_steps": self.max_steps,
+            "model_index": 0,
             "metrics": {
                 "latency_ms": 0.0, "ttft_ms": None, "prompt_tokens": 0, "completion_tokens": 0,
-                "steps_taken": 0, "output_guard": None,
+                "steps_taken": 0, "output_guard": None, "fallbacks": [], "cloud_notice": None,
                 "model": getattr(self.client, "model", None), "provider": getattr(self.client, "provider", None),
             },
             "error": None,
@@ -289,6 +350,16 @@ def _args(call) -> Dict[str, Any]:
 
 def _short(error: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'args'}: {e['msg']}" for e in error.errors())[:300]
+
+
+def _rate_limit_error(client: Any) -> Optional[str]:
+    limiter = getattr(client, "_limiter", None)
+    try:
+        if limiter is not None:
+            limiter.check()
+    except RateLimitError as e:
+        return str(e)
+    return None
 
 
 def _stream_writer():

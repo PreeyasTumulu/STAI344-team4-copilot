@@ -182,3 +182,4 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 | 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
 | 0.5 | 13 Nov 2026 | COP-34 | `test_agent_graph.py` (regex tool protocol) replaced by `test_graph.py`; graph error tests fake HTTP with httpx `MockTransport` |
 | 0.6 | 13 Nov 2026 | COP-44 | RAG eval set `rag.jsonl` (20 questions over 3 project PDFs) and `--runner rag` |
+| 0.7 | 13 Nov 2026 | COP-7 | `test_fallback.py` (cloud fallback, mocked providers) and `test_metrics_line.py` (fallback in `format_metrics_line`) |

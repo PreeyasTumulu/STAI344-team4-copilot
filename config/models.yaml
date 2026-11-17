@@ -21,6 +21,10 @@ roles:
 # API keys come from .env only (GROQ_API_KEY, OPENROUTER_API_KEY), never from this file.
 cloud:
   enabled: false
+  # F6-02 (COP-7): when cloud is on and the local model errors or sends no first token within
+  # local_first_token_timeout_seconds, the copilot retries on these providers in order (R5).
+  fallback_order: ["groq", "openrouter"]
+  local_first_token_timeout_seconds: 10
   providers:
     groq:
       base_url: "https://api.groq.com/openai/v1"
