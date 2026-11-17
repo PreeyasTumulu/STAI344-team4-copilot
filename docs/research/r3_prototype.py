@@ -2,9 +2,12 @@
 
     python docs/research/r3_prototype.py "Remind me to submit the retro in 30 minutes"
     python docs/research/r3_prototype.py --provider groq "..."     # needs GROQ_API_KEY
+    python docs/research/r3_prototype.py --structured "..."        # Answer model as final output
 
 Tools are typed (Pydantic) and declared to the model with ExternalToolset, so the agent stops at
 every tool call and the graph runs it. ACTION tools pause on interrupt() until the user confirms.
+The final answer is plain text (recommended, section 5.2 of R3); --structured makes it an `Answer`
+model instead, which looped to the step limit on both local models.
 """
 import os, sys
 from typing import Any, Optional, TypedDict
@@ -24,7 +27,7 @@ class Reminder(BaseModel):
     text: str = Field(description="What to remind the user about")
     minutes: int = Field(ge=1, le=1440, description="Minutes from now")
 
-class Answer(BaseModel):  # structured output
+class Answer(BaseModel):  # structured final output (--structured)
     answer: str
     used_tools: list[str] = []
 
@@ -47,19 +50,21 @@ class State(TypedDict):  # plain JSON only, so the checkpointer can save and res
     answer: Optional[dict]
     steps: int
 
-def build(provider="ollama", max_steps=4):
-    agent = Agent(make_model(provider), output_type=[Answer, DeferredToolRequests],
+def build(provider="ollama", max_steps=4, structured=False):
+    agent = Agent(make_model(provider), output_type=[Answer if structured else str, DeferredToolRequests],
                   toolsets=[ExternalToolset(TOOL_DEFS)], instructions="You are a study copilot. Use tools for actions.")
 
     def agent_node(s: State):
         history = Msgs.validate_python(s["messages"]) if s["messages"] else None
         run = agent.run_sync(None if history else s["query"], message_history=history,
                              deferred_tool_results=DeferredToolResults(calls=s["results"]) if s["results"] else None)
-        out, done = run.output, isinstance(run.output, Answer)
+        out = run.output
+        done = not isinstance(out, DeferredToolRequests)
         if done:
-            get_stream_writer()({"text": out.answer})  # UI: graph.stream(stream_mode="custom")
+            answer = out.model_dump() if isinstance(out, Answer) else {"answer": out}
+            get_stream_writer()({"text": answer["answer"]})  # UI: graph.stream(stream_mode="custom")
         return {"messages": Msgs.dump_python(run.all_messages(), mode="json"), "steps": s["steps"] + 1,
-                "results": {}, "answer": out.model_dump() if done else None,
+                "results": {}, "answer": answer if done else None,
                 "pending": [] if done else [{"id": c.tool_call_id, "name": c.tool_name, "args": c.args_as_dict()}
                                             for c in out.calls]}
 
@@ -84,7 +89,7 @@ def build(provider="ollama", max_steps=4):
 
 if __name__ == "__main__":
     provider = "groq" if "--provider" in sys.argv else "ollama"
-    graph, cfg = build(provider), {"configurable": {"thread_id": "demo"}}
+    graph, cfg = build(provider, structured="--structured" in sys.argv), {"configurable": {"thread_id": "demo"}}
     inp: Any = {"query": sys.argv[-1], "messages": [], "pending": [], "results": {}, "answer": None, "steps": 0}
     while True:
         for mode, chunk in graph.stream(inp, cfg, stream_mode=["custom", "updates"]):
