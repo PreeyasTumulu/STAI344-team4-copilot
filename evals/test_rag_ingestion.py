@@ -146,3 +146,31 @@ if __name__ == "__main__":
     print("test_vector_store_insert_and_search passed!")
     test_document_indexer_skip_unchanged()
     print("test_document_indexer_skip_unchanged passed!")
+
+
+def test_vector_store_closes_every_connection(tmp_path, monkeypatch):
+    """Every store call must close its SQLite connection; open ones lock the file on Windows."""
+    import sqlite3
+    import core.rag.store as store_module
+
+    opened = []
+    real_connect = sqlite3.connect
+
+    def tracking_connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setattr(store_module.sqlite3, "connect", tracking_connect)
+
+    store = VectorStore(db_path=str(tmp_path / "store.db"))
+    chunks = [{"chunk_id": "c1", "filename": "a.pdf", "page": 1, "chunk_index": 0, "text": "t", "raw_text": "t"}]
+    store.insert_chunks("a.pdf", "/a.pdf", "h", chunks, [[1.0, 0.0]])
+    store.get_file_metadata("a.pdf")
+    store.search([1.0, 0.0])
+    store.get_status()
+
+    assert opened, "VectorStore did not open any connection"
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")  # raises only if the connection was closed

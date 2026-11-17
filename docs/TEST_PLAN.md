@@ -32,7 +32,7 @@ Rules of thumb:
 | `evals/test_agent_graph.py::test_tool_registry_execution` | Unit | Passes |
 | `evals/test_agent_graph.py::test_graph_tool_loop_and_termination` | Unit (mock client) | Passes |
 | `evals/test_agent_graph.py::test_infinite_loop_circuit_breaker` | Unit (mock client) | Passes |
-| `evals/test_guardrails.py::test_jailbreak_resistance` | Guardrail (real model) | Marked `live`: runs with `--live`, skipped in CI |
+| `evals/test_ollama_errors.py` (6 tests) | Unit (mocked HTTP) | Passes – HTTP 500, timeout reaches `requests`, and the graph sets `state["error"]` for Ollama down / model not pulled / timeout / server error (COP-13) |
 | `evals/test_run_evals.py` | Unit (mock client) | Scoring rules, dataset format checks, DoD table and `--compare` of the eval harness (COP-33) |
 
 ---
@@ -181,5 +181,6 @@ The reviewer uses the checklist in the PR template plus [TEAM_GUIDE 3.4](TEAM_GU
 |---|---|---|---|
 | 0.1 | 26 Oct 2026 | COP-20 | First version |
 | 0.2 | 2 Nov 2026 | COP-28 | Guardrail test uses the real agent prompt and `OllamaClient`; removed its two known gaps |
+| 0.3 | 13 Nov 2026 | COP-13 | Added `evals/test_ollama_errors.py` to the test list |
 | 0.4 | 13 Nov 2026 | COP-33 | `evals/run_evals.py` + `general.jsonl` / `tools.jsonl`; `@pytest.mark.live` and `--live`; argument and refusal matching rules; TTFT and real tokens in the DoD metrics |
 | 0.6 | 13 Nov 2026 | COP-44 | RAG eval set `rag.jsonl` (20 questions over 3 project PDFs) and `--runner rag` |
