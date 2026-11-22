@@ -1,0 +1,676 @@
+<title>Bicholia Mock-ups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: page chrome (follows the viewer's theme) wraps one mock "app frame".
+   The frame has its own direction (A/B/C), light/dark mode and accent, so the team can compare
+   the same planner data across three visual directions. */
+:root {
+  --page-bg: #f6f6f3;
+  --page-card: #ffffff;
+  --page-fg: #1d1f24;
+  --page-muted: #5f636d;
+  --page-line: #dcdcd6;
+  --page-focus: #2f5bd3;
+  --font-ui: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "DM Sans", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page-bg: #15161a; --page-card: #1d1f24; --page-fg: #eceae4; --page-muted: #a3a29c;
+    --page-line: #33353b; --page-focus: #8fb0ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page-bg: #15161a; --page-card: #1d1f24; --page-fg: #eceae4; --page-muted: #a3a29c;
+  --page-line: #33353b; --page-focus: #8fb0ff; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--page-bg); color: var(--page-fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--page-focus); outline-offset: 2px; }
+
+/* ---------- page chrome ---------- */
+.intro { display: grid; gap: 10px; }
+.intro h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.01em; }
+.intro p { margin: 0; max-width: 70ch; color: var(--page-muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; padding: 14px 16px; background: var(--page-card); border: 1px solid var(--page-line); border-radius: 12px; }
+.ctl { display: grid; gap: 6px; min-width: 0; }
+.ctl-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--page-muted); font-weight: 700; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--page-line); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--page-fg); color: var(--page-bg); }
+.swatches { display: flex; gap: 8px; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--page-card); box-shadow: 0 0 0 1px var(--page-line); cursor: pointer; padding: 0; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--page-fg); }
+.dir-note { font-size: 13px; color: var(--page-muted); max-width: 70ch; margin: 0; }
+.dir-note b { color: var(--page-fg); }
+
+/* ---------- app frame tokens (light defaults) ---------- */
+.app {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --fg: #1b1e24; --muted: #646a75; --line: #dfe2e7;
+  --ok: #1f8a4c; --ok-soft: #e2f3e8; --warn: #a76100; --warn-soft: #fbeedb; --bad: #c0392b; --bad-soft: #f9e3e0;
+  --info: #2f5bd3; --info-soft: #e4ebfb;
+  --accent: #d98a00; --accent-ink: #1b1300;
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, var(--surface));
+  --radius: 10px; --radius-sm: 6px; --gap: 14px; --pad: 16px;
+  --f-body: "Plus Jakarta Sans", system-ui, sans-serif; --f-head: "Plus Jakarta Sans", system-ui, sans-serif; --f-num: "Plus Jakarta Sans", system-ui, sans-serif;
+  background: var(--bg); color: var(--fg); font-family: var(--f-body);
+  border: 1px solid var(--page-line); border-radius: 16px; overflow: hidden;
+  display: grid; min-height: 720px;
+}
+.app[data-mode="dark"] {
+  --bg: #121418; --surface: #1a1d23; --surface-2: #23272f; --fg: #e9eaee; --muted: #9aa1ad; --line: #2e333c;
+  --ok: #4cc27f; --ok-soft: #173326; --warn: #f0a640; --warn-soft: #3a2a12; --bad: #ff7b6b; --bad-soft: #3d1c19;
+  --info: #8fb0ff; --info-soft: #1d2a48;
+  color-scheme: dark;
+}
+/* Direction B – Atelier: warm, roomy, card-forward, top navigation */
+.app.dir-b { --bg: #f7f3f1; --surface: #ffffff; --surface-2: #f1ebe8; --line: #e8dfdb; --muted: #6e6460;
+  --radius: 20px; --radius-sm: 12px; --gap: 18px; --pad: 20px;
+  --f-body: "DM Sans", system-ui, sans-serif; --f-head: "Bricolage Grotesque", "DM Sans", sans-serif; --f-num: "Bricolage Grotesque", "DM Sans", sans-serif; }
+.app.dir-b[data-mode="dark"] { --bg: #171312; --surface: #211c1a; --surface-2: #2b2522; --line: #3a322e; --muted: #b0a49e; }
+/* Direction C – Control room: dense, technical, icon rail, mono numbers */
+.app.dir-c { --bg: #eceef1; --surface: #fbfbfc; --surface-2: #e4e7eb; --line: #d3d8de;
+  --radius: 4px; --radius-sm: 3px; --gap: 10px; --pad: 12px;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif; --f-head: "IBM Plex Sans", system-ui, sans-serif; --f-num: "IBM Plex Mono", ui-monospace, monospace; font-size: 13.5px; }
+.app.dir-c[data-mode="dark"] { --bg: #0d0f12; --surface: #15181d; --surface-2: #1d2128; --line: #2a2f37; }
+
+/* ---------- app frame layout per direction ---------- */
+.app.dir-a { grid-template-columns: 220px minmax(0, 1fr); }
+.app.dir-b { grid-template-rows: auto minmax(0, 1fr); }
+.app.dir-c { grid-template-columns: 64px minmax(0, 1fr); }
+.nav { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; font-family: var(--f-head); font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+.brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); border: 0; background: transparent; cursor: pointer; text-align: left; color: var(--muted); font-weight: 500; width: 100%; }
+.nav-item svg { flex: none; }
+.nav-item:hover { background: var(--surface-2); color: var(--fg); }
+.nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.nav-foot { margin-top: auto; display: grid; gap: 8px; padding: 12px 8px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 6px; }
+
+.app.dir-b .nav { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 20px; gap: 6px; }
+.app.dir-b .brand { padding: 0 16px 0 0; }
+.app.dir-b .nav-item { width: auto; border-radius: 999px; padding: 8px 14px; }
+.app.dir-b .nav-item[aria-current="page"] { background: var(--fg); color: var(--surface); }
+.app.dir-b .nav-foot { display: none; }
+
+.app.dir-c .nav { padding: 12px 8px; align-items: center; }
+.app.dir-c .brand { padding: 0 0 12px; }
+.app.dir-c .brand span, .app.dir-c .nav-item span, .app.dir-c .nav-foot { display: none; }
+.app.dir-c .nav-item { justify-content: center; padding: 10px; }
+.app.dir-c .nav-item[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+
+.main { min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px var(--pad); border-bottom: 1px solid var(--line); background: var(--surface); }
+.topbar h2 { font-family: var(--f-head); font-size: 18px; font-weight: 700; margin-right: auto; }
+.app.dir-b .topbar { background: transparent; border-bottom: 0; padding: 22px var(--pad) 4px; }
+.app.dir-b .topbar h2 { font-size: 28px; letter-spacing: -0.02em; }
+.event-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.event-switch select { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; color: var(--fg); max-width: 200px; }
+.privacy-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--ok-soft); color: var(--ok); border: 0; cursor: pointer; }
+.privacy-chip.ext { background: var(--warn-soft); color: var(--warn); }
+.content { padding: var(--pad); display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+
+/* ---------- shared components ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad); display: grid; gap: 10px; align-content: start; min-width: 0; }
+.app.dir-b .card { border-color: transparent; box-shadow: 0 1px 2px color-mix(in oklab, var(--fg) 8%, transparent); }
+.card-h { display: flex; align-items: center; gap: 8px; }
+.card-h h3 { font-family: var(--f-head); font-size: 14px; font-weight: 700; margin-right: auto; }
+.app.dir-b .card-h h3 { font-size: 17px; }
+.app.dir-c .card-h h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.src { font-size: 11px; color: var(--muted); }
+.list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.list li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.list li:first-child { border-top: 0; }
+.list .grow { flex: 1; min-width: 0; }
+.t-title { font-weight: 600; }
+.t-sub { font-size: 12px; color: var(--muted); }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time { font-family: var(--f-num); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; min-width: 44px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.chip.ev { background: var(--accent-soft); color: var(--fg); }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.st-Enquired { background: var(--surface-2); color: var(--muted); }
+.st-Quoted { background: var(--info-soft); color: var(--info); }
+.st-Booked { background: var(--accent-soft); color: var(--fg); }
+.st-Deposit { background: var(--warn-soft); color: var(--warn); }
+.st-Paid { background: var(--ok-soft); color: var(--ok); }
+.overdue { color: var(--bad); font-weight: 700; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-sm); padding: 7px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.sm { padding: 4px 8px; font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.metrics { font-family: var(--f-num); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+input.field, select.field { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; color: var(--fg); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); border-top: 0; font-weight: 600; }
+td.num, th.num { text-align: right; }
+
+/* ---------- Today widgets ---------- */
+.widgets { display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.app.dir-b .widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app.dir-c .widgets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.w-brief { grid-column: 1 / -1; }
+.app.dir-c .w-brief { grid-column: span 2; }
+.brief-text { margin: 0; max-width: 75ch; }
+.app.dir-b .brief-text { font-size: 17px; line-height: 1.55; }
+.countdowns { display: grid; gap: 8px; }
+.cd { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: center; }
+.cd-n { font-family: var(--f-num); font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.cd-n small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 3px; }
+.total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 13px; }
+.customizing .card.widget { outline: 2px dashed color-mix(in oklab, var(--accent) 60%, transparent); outline-offset: 2px; }
+.w-tools { display: none; gap: 4px; }
+.customizing .w-tools { display: flex; }
+.tray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px var(--pad); border: 1px dashed var(--line); border-radius: var(--radius); font-size: 13px; color: var(--muted); }
+.capture-saved { font-size: 12px; color: var(--ok); }
+.todo { display: flex; gap: 8px; align-items: baseline; }
+.todo input { accent-color: var(--accent); }
+.todo.done .t-title { text-decoration: line-through; color: var(--muted); }
+
+/* ---------- Event detail ---------- */
+.event-head { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.facts b { color: var(--fg); font-weight: 600; }
+.stages { display: flex; gap: 4px; }
+.stages i { width: 14px; height: 6px; border-radius: 3px; background: var(--surface-2); display: block; }
+.stages i.on { background: var(--accent); }
+.two { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.runshow li .time { min-width: 52px; }
+
+/* ---------- Vendors ---------- */
+.vendors { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.vcard { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; background: transparent; text-align: left; width: 100%; }
+.vcard:hover { background: var(--surface-2); }
+.vcard[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface-2); color: var(--fg); }
+.app.dir-c .avatar { border-radius: var(--radius-sm); }
+.stars { color: var(--accent); letter-spacing: 1px; font-size: 12px; }
+.kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 10px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Chat ---------- */
+.chat { display: grid; gap: 14px; max-width: 820px; width: 100%; }
+.msg { display: grid; gap: 6px; max-width: 100%; }
+.msg.user { justify-self: end; background: var(--surface-2); padding: 10px 14px; border-radius: var(--radius); max-width: 85%; }
+.msg.bot { padding-left: 38px; position: relative; }
+.msg.bot::before { content: "B"; position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 13px; font-family: var(--f-head); }
+.msg p { margin: 0; }
+.toolcard { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); display: grid; gap: 8px; }
+.toolcard code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.toolcard.done { border-left-color: var(--ok); }
+.toolcard.denied { border-left-color: var(--muted); opacity: 0.75; }
+.privacy { border: 1px solid color-mix(in oklab, var(--warn) 40%, var(--line)); background: var(--warn-soft); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.privacy h4 { margin: 0; font-size: 14px; color: var(--warn); display: flex; gap: 6px; align-items: center; }
+.privacy ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.composer { display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 6px 6px 12px; max-width: 820px; }
+.composer input { flex: 1; border: 0; background: transparent; padding: 6px 0; min-width: 0; outline: none; }
+
+/* ---------- Inbox ---------- */
+.mail { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mail:first-child { border-top: 0; }
+.extract { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+
+/* ---------- Settings ---------- */
+.settings { display: grid; gap: var(--gap); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.radio { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.radio:first-of-type { border-top: 0; }
+.radio input { margin-top: 4px; accent-color: var(--accent); }
+.conn { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.conn:first-of-type { border-top: 0; }
+
+/* ---------- Phone ---------- */
+.phone-stage { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; padding: 8px 0; }
+.phone { width: 340px; max-width: 100%; border-radius: 40px; border: 10px solid #23252b; background: var(--bg); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 680px; box-shadow: 0 20px 40px color-mix(in oklab, #000 18%, transparent); }
+.phone-top { padding: 12px 16px 8px; display: grid; gap: 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.phone-body { overflow-y: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
+.phone-tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding: 6px 4px 10px; }
+.phone-tabs span { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--muted); }
+.phone-tabs span.on { color: var(--fg); font-weight: 700; }
+.phone-notes { max-width: 360px; display: grid; gap: 10px; font-size: 14px; color: var(--page-muted); }
+.phone-notes h3 { color: var(--page-fg); font-family: var(--font-display); font-size: 18px; }
+.phone-notes ol { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 980px) {
+  .widgets, .app.dir-c .widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app.dir-c .w-brief { grid-column: 1 / -1; }
+  .two, .vendors, .event-head, .settings { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .app.dir-a, .app.dir-c { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .app.dir-a .nav, .app.dir-c .nav { order: 2; flex-direction: row; border-right: 0; border-top: 1px solid var(--line); padding: 6px; justify-content: space-around; }
+  .app .brand, .app .nav-foot { display: none; }
+  .app.dir-b .brand { display: flex; }
+  .app.dir-a .nav-item, .app.dir-c .nav-item { flex-direction: column; gap: 2px; font-size: 10px; padding: 6px 4px; justify-content: center; align-items: center; }
+  .app.dir-c .nav-item span { display: inline; }
+  .app.dir-a .nav-item span, .app.dir-c .nav-item span { font-size: 10px; }
+  .widgets, .app.dir-b .widgets, .app.dir-c .widgets { grid-template-columns: minmax(0, 1fr); }
+  .app { min-height: 0; }
+  .kv { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card, .nav-item, .btn, .vcard { transition: background-color .15s ease, border-color .15s ease, outline-color .15s ease; }
+}
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Bicholia mock-ups</h1>
+    <p>Three directions for the Streamlit redesign (COP-70, vote in COP-66), all showing the same planner, Riya, on Monday 23 November with four events on the go. Switch the direction, try each screen, then vote in the team channel by Wednesday 25 November. Widgets reorder with arrows rather than drag-and-drop so every direction can be built in Streamlit. Everything here is example data.</p>
+  </header>
+
+  <section class="controls" aria-label="Mock-up controls">
+    <div class="ctl">
+      <span class="ctl-label" id="lbl-dir">Direction</span>
+      <div class="seg" role="group" aria-labelledby="lbl-dir" id="ctl-dir"></div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="lbl-screen">Screen</span>
+      <div class="seg" role="group" aria-labelledby="lbl-screen" id="ctl-screen"></div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="lbl-mode">Mode</span>
+      <div class="seg" role="group" aria-labelledby="lbl-mode" id="ctl-mode"></div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label" id="lbl-accent">Accent</span>
+      <div class="swatches" role="group" aria-labelledby="lbl-accent" id="ctl-accent"></div>
+    </div>
+  </section>
+  <p class="dir-note" id="dir-note"></p>
+
+  <div class="app" id="app" data-mode="light">
+    <nav class="nav" id="nav" aria-label="Bicholia navigation"></nav>
+    <div class="main">
+      <div class="topbar" id="topbar"></div>
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ---------- example data (Riya's workspace, Mon 23 Nov 2026) ----------
+  var TODAY = new Date(2026, 10, 23);
+  var INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+  var money = function (n) { return INR.format(n); };
+  var STAGES = ["Enquired", "Quoted", "Booked", "Deposit", "Paid"];
+  var STAGE_LABEL = { Enquired: "Enquired", Quoted: "Quoted", Booked: "Booked", Deposit: "Deposit paid", Paid: "Paid in full" };
+
+  var events = [
+    { id: "mehta", name: "Mehta wedding", type: "Wedding", date: new Date(2026, 11, 5), venue: "Ritz Lawns, Pune", guests: 450, budget: 1800000, status: "Planning", client: "Anjali & Dev Mehta" },
+    { id: "kapoor", name: "Kapoor 40th birthday", type: "Birthday", date: new Date(2026, 11, 12), venue: "The Terrace, Koregaon Park", guests: 80, budget: 350000, status: "Planning", client: "Nikhil Kapoor" },
+    { id: "nimbus", name: "Nimbus product launch", type: "Corporate", date: new Date(2026, 11, 18), venue: "Hyatt Ballroom, Viman Nagar", guests: 220, budget: 900000, status: "Booked", client: "Nimbus Tech, events team" },
+    { id: "reunion", name: "Class of 2016 reunion", type: "Reunion", date: new Date(2027, 0, 9), venue: "Venue not chosen", guests: 120, budget: 250000, status: "Inquiry", client: "Alumni committee" }
+  ];
+  var vendors = [
+    { id: "saffron", name: "Saffron Kitchen", cat: "Catering", rating: 5, phone: "+91 90000 10001", email: "events@saffron.example.com", fields: { "Per plate (veg)": "₹1,450", "Per plate (non-veg)": "₹1,750", "Live counters": "Chaat, dosa" }, note: "Needs final count 7 days before." },
+    { id: "rosa", name: "Rosa Florals", cat: "Decor & flowers", rating: 5, phone: "+91 90000 10002", email: "hello@rosaflorals.example.com", fields: { "Style": "Marigold and rose, pastel", "Setup time": "6 hours" }, note: "Prefers WhatsApp for quick changes." },
+    { id: "lumen", name: "Lumen Lights", cat: "Lighting & sound", rating: 4, phone: "+91 90000 10003", email: "book@lumen.example.com", fields: { "Generator": "Yes, 62.5 kVA", "Stage wash": "RGBW par cans" }, note: "Quotes change with load-in time." },
+    { id: "arjun", name: "DJ Arjun", cat: "Music", rating: 4, phone: "+91 90000 10004", email: "djarjun@example.com", fields: { "Equipment": "2 tops, 2 subs, wireless mics", "Sound check": "2 hours before" }, note: "" },
+    { id: "frame", name: "Frame & Co", cat: "Photography", rating: 5, phone: "+91 90000 10005", email: "studio@frameco.example.com", fields: { "Team": "2 photo, 1 video", "Album delivery": "8 weeks" }, note: "" },
+    { id: "zoya", name: "Mehendi by Zoya", cat: "Mehendi", rating: 4, phone: "+91 90000 10006", email: "zoya.mehendi@example.com", fields: { "Artists": "Up to 6", "Rate": "₹400 per hand (guests)" }, note: "" },
+    { id: "shree", name: "Shree Tent House", cat: "Tents & furniture", rating: 3, phone: "+91 90000 10007", email: "shreetent@example.com", fields: { "Hangar sizes": "40×60, 60×100 ft" }, note: "Confirm in writing, not by phone." },
+    { id: "sparkle", name: "Sparkle Cakes", cat: "Bakery", rating: 4, phone: "+91 90000 10008", email: "orders@sparkle.example.com", fields: { "Eggless": "Yes" }, note: "" }
+  ];
+  var assignments = [
+    { ev: "mehta", v: "saffron", role: "Catering, 450 guests", amount: 650000, status: "Deposit" },
+    { ev: "mehta", v: "rosa", role: "Mandap and stage decor", amount: 320000, status: "Booked" },
+    { ev: "mehta", v: "lumen", role: "Stage lighting", amount: 180000, status: "Quoted" },
+    { ev: "mehta", v: "arjun", role: "Sangeet and reception DJ", amount: 85000, status: "Booked" },
+    { ev: "mehta", v: "frame", role: "Photo and video, 2 days", amount: 160000, status: "Deposit" },
+    { ev: "mehta", v: "zoya", role: "Mehendi, bride + guests", amount: 45000, status: "Enquired" },
+    { ev: "kapoor", v: "sparkle", role: "Cake, 3 tier", amount: 16000, status: "Deposit" },
+    { ev: "kapoor", v: "arjun", role: "DJ, 4 hours", amount: 40000, status: "Booked" },
+    { ev: "kapoor", v: "rosa", role: "Terrace florals", amount: 70000, status: "Paid" },
+    { ev: "nimbus", v: "lumen", role: "AV and stage", amount: 240000, status: "Booked" },
+    { ev: "nimbus", v: "shree", role: "Registration tent", amount: 90000, status: "Quoted" },
+    { ev: "nimbus", v: "frame", role: "Event photography", amount: 60000, status: "Booked" }
+  ];
+  var payments = [
+    { ev: "kapoor", v: "sparkle", what: "Balance", amount: 8000, due: new Date(2026, 10, 20) },
+    { ev: "mehta", v: "rosa", what: "Deposit (30%)", amount: 96000, due: new Date(2026, 10, 25) },
+    { ev: "mehta", v: "saffron", what: "2nd instalment", amount: 260000, due: new Date(2026, 10, 28) },
+    { ev: "nimbus", v: "lumen", what: "Advance (25%)", amount: 60000, due: new Date(2026, 10, 30) }
+  ];
+  var agenda = [
+    { t: "10:00", end: "10:45", title: "Budget call with the Mehta family", ev: "mehta" },
+    { t: "12:00", end: "13:30", title: "Venue walkthrough", ev: "kapoor" },
+    { t: "15:00", end: "16:00", title: "Menu tasting at Saffron Kitchen", ev: "mehta" },
+    { t: "17:30", end: "18:00", title: "Run of show review with Nimbus", ev: "nimbus" }
+  ];
+  var emails = [
+    { v: "lumen", ev: "mehta", subj: "Revised quote for stage wash lights", age: "2 days", intent: "Quote", amount: 180000, reply: true },
+    { v: "shree", ev: "nimbus", subj: "Can we confirm the 40×60 hangar by Friday?", age: "1 day", intent: "Question", reply: true },
+    { v: "zoya", ev: "mehta", subj: "How many artists for the sangeet?", age: "3 hours", intent: "Question", reply: true },
+    { v: "saffron", ev: "mehta", subj: "Invoice: 2nd instalment", age: "4 days", intent: "Invoice", amount: 260000, reply: false },
+    { v: "frame", ev: "nimbus", subj: "Booking confirmed for 18 Dec", age: "5 days", intent: "Confirmation", reply: false }
+  ];
+  var tasks = [
+    { id: 1, title: "Confirm DJ sound check for 4 Dec", ev: "mehta", due: "27 Nov", done: false },
+    { id: 2, title: "Send seating chart to Saffron Kitchen", ev: "mehta", due: "1 Dec", done: false },
+    { id: 3, title: "Shortlist 3 venues for the reunion", ev: "reunion", due: "30 Nov", done: false },
+    { id: 4, title: "Book cake tasting", ev: "kapoor", due: "20 Nov", done: true }
+  ];
+  var runOfShow = [
+    { t: "13:00", title: "Decor load-in starts", v: "rosa" },
+    { t: "15:30", title: "Lighting and sound check", v: "lumen" },
+    { t: "17:00", title: "Photographer call time", v: "frame" },
+    { t: "18:30", title: "Baraat arrives", v: null },
+    { t: "19:15", title: "Varmala on stage", v: null },
+    { t: "20:00", title: "Dinner service opens", v: "saffron" },
+    { t: "22:00", title: "DJ set", v: "arjun" }
+  ];
+  var documents = [
+    { name: "Saffron_Kitchen_contract.pdf", pages: 6, v: "saffron" },
+    { name: "Ritz_Lawns_booking.pdf", pages: 3, v: null },
+    { name: "Floor_plan_v3.pdf", pages: 1, v: null },
+    { name: "Frame_and_Co_package.pdf", pages: 4, v: "frame" }
+  ];
+
+  var byId = function (list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
+  var daysTo = function (d) { return Math.round((d - TODAY) / 86400000); };
+  var fmtDate = function (d) { return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+  var committed = function (evId) { return assignments.filter(function (a) { return a.ev === evId && ["Booked", "Deposit", "Paid"].indexOf(a.status) >= 0; }).reduce(function (s, a) { return s + a.amount; }, 0); };
+  var initials = function (name) { return name.split(/\s+/).filter(function (w) { return /[A-Za-z]/.test(w[0]); }).slice(0, 2).map(function (w) { return w[0]; }).join("").toUpperCase(); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+
+  // ---------- icons ----------
+  var ICON = {
+    today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    events: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    vendors: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.6 3.5 6"/>',
+    inbox: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    eyeoff: '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.6 3.2M6.6 6.6A15 15 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4.3-1.1"/>',
+    send: '<path d="M4 12l16-8-6 16-3-7z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    knot: '<path d="M7 7c3-3 7 1 5 5s2 8 5 5M17 7c-3-3-7 1-5 5s-2 8-5 5"/>'
+  };
+  var icon = function (n, s) { s = s || 18; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + "</svg>"; };
+
+  // ---------- state ----------
+  var DIRS = [
+    { id: "a", name: "A · Studio", note: "<b>Studio</b> is a calm sidebar workspace. Neutral greys, one accent, three widget columns. In Streamlit: sidebar <code>st.navigation</code>, <code>st.columns(3)</code> of bordered containers, theme from <code>config.toml</code>. Closest to today's app, so it is the lowest-risk build." },
+    { id: "b", name: "B · Atelier", note: "<b>Atelier</b> is warm and roomy, with top navigation, large rounded cards and a friendly display face. Two widget columns. In Streamlit: <code>st.navigation(position=\"top\")</code>, <code>st.columns(2)</code>, larger radius and a Google font through the theme. Works best on tablets and phones." },
+    { id: "c", name: "C · Control room", note: "<b>Control room</b> is dense and technical: narrow rail, four widget columns, mono numbers, small radius. In Streamlit: collapsed sidebar, <code>st.columns(4)</code>, <code>st.dataframe</code> for tables and injected CSS for density. Shows the most at once, suited to event week." }
+  ];
+  var SCREENS = [
+    { id: "today", name: "Today" }, { id: "events", name: "Event" }, { id: "vendors", name: "Vendors" },
+    { id: "inbox", name: "Inbox" }, { id: "chat", name: "Chat" }, { id: "settings", name: "Settings" }, { id: "phone", name: "Phone" }
+  ];
+  var ACCENTS = [
+    { id: "marigold", name: "Marigold", c: "#d98a00", ink: "#1b1300" },
+    { id: "indigo", name: "Indigo", c: "#4f46e5", ink: "#ffffff" },
+    { id: "rose", name: "Rose", c: "#d6336c", ink: "#ffffff" },
+    { id: "teal", name: "Teal", c: "#0f8f7e", ink: "#ffffff" }
+  ];
+  var WIDGETS = { brief: "Morning brief", agenda: "Today's agenda", countdown: "Event countdowns", payments: "Payments due", replies: "Vendors waiting on you", tasks: "My tasks", capture: "Quick capture" };
+
+  var load = function (k, d) { try { var v = localStorage.getItem("bicholia-mock-" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  var save = function (k, v) { try { localStorage.setItem("bicholia-mock-" + k, JSON.stringify(v)); } catch (e) {} };
+  var sysDark = (function () {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t) return t === "dark";
+    try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; }
+  })();
+
+  var S = {
+    dir: load("dir", "a"), screen: load("screen", "today"), mode: load("mode", sysDark ? "dark" : "light"), accent: load("accent", "marigold"),
+    activeEvent: "mehta", order: load("order", ["brief", "agenda", "countdown", "payments", "replies", "tasks", "capture"]),
+    hidden: load("hidden", []), customizing: false, vendorCat: "All", vendorQuery: "", vendorSel: "lumen",
+    notes: [], chat: { assign: "pending", task: "pending", privacy: "pending" }, privacyLevel: "ask", external: false
+  };
+  if (!byId(SCREENS, S.screen)) S.screen = "today";
+
+  // ---------- controls ----------
+  function seg(el, items, cur, onPick) {
+    el.innerHTML = items.map(function (it) { return '<button type="button" data-id="' + it.id + '" aria-pressed="' + (it.id === cur) + '">' + esc(it.name) + "</button>"; }).join("");
+    el.onclick = function (e) { var b = e.target.closest("button"); if (b) onPick(b.getAttribute("data-id")); };
+  }
+  function renderControls() {
+    seg(document.getElementById("ctl-dir"), DIRS, S.dir, function (id) { S.dir = id; save("dir", id); render(); });
+    seg(document.getElementById("ctl-screen"), SCREENS, S.screen, function (id) { S.screen = id; save("screen", id); render(); });
+    seg(document.getElementById("ctl-mode"), [{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }], S.mode, function (id) { S.mode = id; save("mode", id); render(); });
+    var acc = document.getElementById("ctl-accent");
+    acc.innerHTML = ACCENTS.map(function (a) { return '<button type="button" class="swatch" data-id="' + a.id + '" style="background:' + a.c + '" aria-label="' + a.name + '" title="' + a.name + '" aria-pressed="' + (a.id === S.accent) + '"></button>'; }).join("");
+    acc.onclick = function (e) { var b = e.target.closest("button"); if (b) { S.accent = b.getAttribute("data-id"); save("accent", S.accent); render(); } };
+    document.getElementById("dir-note").innerHTML = byId(DIRS, S.dir).note;
+  }
+
+  // ---------- frame ----------
+  var NAV = [["today", "Today"], ["events", "Events"], ["vendors", "Vendors"], ["inbox", "Inbox"], ["chat", "Chat"], ["settings", "Settings"]];
+  function renderFrame() {
+    var app = document.getElementById("app");
+    app.className = "app dir-" + S.dir + (S.customizing ? " customizing" : "");
+    app.setAttribute("data-mode", S.mode);
+    var a = byId(ACCENTS, S.accent);
+    app.style.setProperty("--accent", a.c); app.style.setProperty("--accent-ink", a.ink);
+    var navScreen = S.screen === "phone" ? "today" : S.screen;
+    document.getElementById("nav").innerHTML =
+      '<div class="brand"><div class="brand-mark">' + icon("knot", 18) + "</div><span>Bicholia</span></div>" +
+      NAV.map(function (n) { return '<button type="button" class="nav-item" data-go="' + n[0] + '"' + (n[0] === navScreen ? ' aria-current="page"' : "") + ">" + icon(n[0]) + "<span>" + n[1] + "</span></button>"; }).join("") +
+      '<div class="nav-foot"><div><span class="dot"></span>Ollama · qwen3:8b</div><div>Last Google sync 08:02</div></div>';
+  }
+  function renderTopbar(title) {
+    var opts = events.map(function (e) { return '<option value="' + e.id + '"' + (e.id === S.activeEvent ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join("");
+    document.getElementById("topbar").innerHTML =
+      "<h2>" + esc(title) + "</h2>" +
+      '<label class="event-switch" for="event-switch">Event <select id="event-switch">' + opts + "</select></label>" +
+      '<button type="button" class="privacy-chip' + (S.external ? " ext" : "") + '" data-go="settings" title="Open the egress log">' + icon("shield", 14) + (S.external ? "External call used" : "Local") + "</button>";
+  }
+
+  // ---------- Today ----------
+  function widget(id, inner, extraClass) {
+    var i = S.order.indexOf(id);
+    return '<section class="card widget ' + (extraClass || "") + '" aria-label="' + WIDGETS[id] + '">' +
+      '<div class="card-h"><h3>' + WIDGETS[id] + "</h3>" + (inner.src ? '<span class="src">' + inner.src + "</span>" : "") +
+      '<div class="w-tools"><button type="button" class="btn ghost sm" data-move="' + id + '" data-dir="-1" aria-label="Move up"' + (i === 0 ? " disabled" : "") + ">" + icon("up", 14) + '</button><button type="button" class="btn ghost sm" data-move="' + id + '" data-dir="1" aria-label="Move down">' + icon("down", 14) + '</button><button type="button" class="btn ghost sm" data-hide="' + id + '" aria-label="Hide widget">' + icon("eyeoff", 14) + "</button></div></div>" +
+      inner.html + "</section>";
+  }
+  var W = {
+    brief: function () {
+      var due = payments.filter(function (p) { return daysTo(p.due) <= 7; }).reduce(function (s, p) { return s + p.amount; }, 0);
+      return { src: "local model", html: '<p class="brief-text">Good morning, Riya. You have 4 meetings today, two of them for the Mehta wedding, which is 12 days away. ' + money(due) + " is due to vendors this week, including an overdue " + money(8000) + " balance to Sparkle Cakes. Three vendors are waiting on a reply; Lumen Lights' revised quote is the oldest.</p>" + '<div class="row"><span class="metrics">qwen3:8b · local · first token 0.6 s · 1.9 s · 214 tokens</span><button type="button" class="btn ghost sm">Regenerate</button></div>' };
+    },
+    agenda: function () {
+      return { src: "Google Calendar", html: '<ul class="list">' + agenda.map(function (a) { return '<li><span class="time">' + a.t + '</span><div class="grow"><div class="t-title">' + esc(a.title) + '</div><div class="t-sub">until ' + a.end + '</div></div><span class="chip ev">' + esc(byId(events, a.ev).name.split(" ")[0]) + "</span></li>"; }).join("") + "</ul>" };
+    },
+    countdown: function () {
+      return { html: '<div class="countdowns">' + events.map(function (e) { return '<div class="cd"><div class="cd-n">' + daysTo(e.date) + "<small>days</small></div><div><div class=\"t-title\">" + esc(e.name) + '</div><div class="t-sub">' + fmtDate(e.date) + " · " + e.guests + " guests</div></div></div>"; }).join("") + "</div>" };
+    },
+    payments: function () {
+      var rows = payments.slice().sort(function (a, b) { return a.due - b.due; });
+      var total = rows.reduce(function (s, p) { return s + p.amount; }, 0);
+      return { html: '<ul class="list">' + rows.map(function (p) { var d = daysTo(p.due); return '<li><div class="grow"><div class="t-title">' + esc(byId(vendors, p.v).name) + '</div><div class="t-sub">' + esc(p.what) + " · " + esc(byId(events, p.ev).name) + '</div></div><div style="text-align:right"><div class="num">' + money(p.amount) + '</div><div class="t-sub ' + (d < 0 ? "overdue" : "") + '">' + (d < 0 ? Math.abs(d) + " days overdue" : d === 0 ? "today" : "in " + d + " days") + "</div></div></li>"; }).join("") + '</ul><div class="total"><span>Next 7 days</span><span class="num">' + money(total) + "</span></div>" };
+    },
+    replies: function () {
+      return { src: "Gmail, read-only", html: '<ul class="list">' + emails.filter(function (m) { return m.reply; }).map(function (m) { return '<li><div class="avatar" style="width:30px;height:30px;font-size:11px">' + initials(byId(vendors, m.v).name) + '</div><div class="grow"><div class="t-title">' + esc(byId(vendors, m.v).name) + '</div><div class="t-sub">' + esc(m.subj) + '</div></div><span class="t-sub">' + m.age + "</span></li>"; }).join("") + "</ul>" };
+    },
+    tasks: function () {
+      return { html: '<div class="list" role="list">' + tasks.map(function (t) { return '<label class="todo' + (t.done ? " done" : "") + '" role="listitem" style="padding:6px 0"><input type="checkbox" id="task-' + t.id + '" data-task="' + t.id + '"' + (t.done ? " checked" : "") + '><span class="grow"><span class="t-title">' + esc(t.title) + '</span><br><span class="t-sub">' + esc(byId(events, t.ev).name) + " · due " + t.due + "</span></span></label>"; }).join("") + "</div>" };
+    },
+    capture: function () {
+      var opts = events.map(function (e) { return '<option value="' + e.id + '"' + (e.id === S.activeEvent ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join("");
+      return { src: "saved on this laptop", html: '<form id="capture-form" class="row" style="align-items:stretch"><input class="field" id="capture-text" style="flex:1 1 180px" placeholder="Stage needs 2 extra power points" aria-label="Note"><select class="field" id="capture-event" aria-label="Event">' + opts + '</select><button class="btn primary" type="submit">Save note</button></form>' + S.notes.map(function (n) { return '<div class="capture-saved">Saved to ' + esc(byId(events, n.ev).name) + ": “" + esc(n.text) + "”</div>"; }).join("") };
+    }
+  };
+  function renderToday() {
+    var visible = S.order.filter(function (id) { return S.hidden.indexOf(id) < 0; });
+    var html = '<div class="row" style="justify-content:space-between"><span class="t-sub">Monday 23 November · ' + events.length + " events in progress</span>" +
+      '<button type="button" class="btn' + (S.customizing ? " primary" : "") + '" id="customize">' + (S.customizing ? "Done" : "Customise widgets") + "</button></div>";
+    if (S.customizing) {
+      html += '<div class="tray">' + (S.hidden.length ? "Hidden: " + S.hidden.map(function (id) { return '<button type="button" class="btn sm" data-show="' + id + '">Show ' + WIDGETS[id] + "</button>"; }).join("") : "Use the arrows to reorder widgets and the eye to hide one. The layout is saved on this device.") + "</div>";
+    }
+    html += '<div class="widgets">' + visible.map(function (id) { return widget(id, W[id](), "w-" + id); }).join("") + "</div>";
+    return html;
+  }
+
+  // ---------- Event ----------
+  function stageDots(status) { var n = STAGES.indexOf(status); return '<span class="stages" aria-hidden="true">' + STAGES.map(function (s, i) { return '<i class="' + (i <= n ? "on" : "") + '"></i>'; }).join("") + "</span>"; }
+  function renderEvent() {
+    var e = byId(events, S.activeEvent);
+    var team = assignments.filter(function (a) { return a.ev === e.id; });
+    var c = committed(e.id), pct = Math.min(100, Math.round(c / e.budget * 100));
+    var evTasks = tasks.filter(function (t) { return t.ev === e.id; });
+    return '<div class="event-head"><section class="card"><div class="row"><span class="pill st-Booked">' + e.status + '</span><span class="chip">' + e.type + '</span></div><h3 style="font-family:var(--f-head);font-size:24px">' + esc(e.name) + '</h3><div class="facts"><span><b>' + fmtDate(e.date) + "</b> · " + daysTo(e.date) + " days</span><span>" + esc(e.venue) + "</span><span><b>" + e.guests + "</b> guests</span><span>Client <b>" + esc(e.client) + "</b></span></div></section>" +
+      '<section class="card"><div class="card-h"><h3>Budget</h3><span class="src">' + pct + '% committed</span></div><div class="bar" role="img" aria-label="' + pct + ' percent of budget committed"><span style="width:' + pct + '%"></span></div><div class="total" style="border-top:0"><span>Committed <b class="num">' + money(c) + '</b></span><span>of <span class="num">' + money(e.budget) + "</span></span></div></section></div>" +
+      '<div class="two"><section class="card"><div class="card-h"><h3>Vendor team</h3><button type="button" class="btn sm">Assign vendor</button></div><div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Role</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>' +
+      (team.length ? team.map(function (a) { var v = byId(vendors, a.v); return "<tr><td><b>" + esc(v.name) + '</b><div class="t-sub">' + esc(v.cat) + "</div></td><td>" + esc(a.role) + '</td><td><div class="row" style="gap:6px">' + stageDots(a.status) + '<span class="pill st-' + a.status + '">' + STAGE_LABEL[a.status] + '</span></div></td><td class="num">' + money(a.amount) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="t-sub">No vendors yet. Ask Bicholia: "find caterers we have used for corporate events".</td></tr>') +
+      "</tbody></table></div></section>" +
+      '<div style="display:grid;gap:var(--gap)"><section class="card"><div class="card-h"><h3>Run of show</h3><span class="src">' + fmtDate(e.date) + '</span></div><ul class="list runshow">' + (e.id === "mehta" ? runOfShow.map(function (r) { return '<li><span class="time">' + r.t + '</span><span class="grow">' + esc(r.title) + "</span>" + (r.v ? '<span class="chip">' + esc(byId(vendors, r.v).name) + "</span>" : "") + "</li>"; }).join("") : '<li class="t-sub">Not started. The timeline is built two weeks before the event.</li>') + "</ul></section>" +
+      '<section class="card"><div class="card-h"><h3>Tasks</h3></div><ul class="list">' + (evTasks.length ? evTasks.map(function (t) { return '<li><span class="grow ' + (t.done ? "t-sub" : "") + '">' + esc(t.title) + '</span><span class="t-sub">' + t.due + "</span></li>"; }).join("") : '<li class="t-sub">No tasks.</li>') + "</ul></section>" +
+      '<section class="card"><div class="card-h"><h3>Documents</h3><span class="src">indexed locally</span></div><ul class="list">' + (e.id === "mehta" ? documents.map(function (d) { return '<li><span class="grow">' + esc(d.name) + '</span><span class="t-sub">' + d.pages + " p</span></li>"; }).join("") : '<li class="t-sub">Link a folder to this event in Settings.</li>') + "</ul></section></div></div>";
+  }
+
+  // ---------- Vendors ----------
+  function renderVendors() {
+    var cats = ["All"].concat(vendors.map(function (v) { return v.cat; }).filter(function (c, i, a) { return a.indexOf(c) === i; }));
+    var q = S.vendorQuery.toLowerCase();
+    var list = vendors.filter(function (v) { return (S.vendorCat === "All" || v.cat === S.vendorCat) && (!q || (v.name + " " + v.cat).toLowerCase().indexOf(q) >= 0); });
+    var sel = byId(vendors, S.vendorSel) || list[0];
+    var work = sel ? assignments.filter(function (a) { return a.v === sel.id; }) : [];
+    var detail = sel ? '<section class="card"><div class="row"><div class="avatar">' + initials(sel.name) + '</div><div><h3 style="font-family:var(--f-head);font-size:18px">' + esc(sel.name) + '</h3><div class="t-sub">' + esc(sel.cat) + ' · <span class="stars" aria-label="' + sel.rating + ' out of 5">' + "★★★★★".slice(0, sel.rating) + "☆☆☆☆☆".slice(0, 5 - sel.rating) + "</span></div></div></div>" +
+      '<dl class="kv"><dt>Phone</dt><dd>' + sel.phone + "</dd><dt>Email</dt><dd>" + sel.email + "</dd>" + Object.keys(sel.fields).map(function (k) { return "<dt>" + esc(k) + "</dt><dd>" + esc(sel.fields[k]) + "</dd>"; }).join("") + (sel.note ? "<dt>Note</dt><dd>" + esc(sel.note) + "</dd>" : "") + "</dl>" +
+      '<div class="card-h"><h3>Events</h3><button type="button" class="btn sm primary">Assign to ' + esc(byId(events, S.activeEvent).name) + '</button></div><ul class="list">' + (work.length ? work.map(function (a) { return '<li><span class="grow">' + esc(byId(events, a.ev).name) + '<div class="t-sub">' + esc(a.role) + '</div></span><span class="pill st-' + a.status + '">' + STAGE_LABEL[a.status] + '</span><span class="num">' + money(a.amount) + "</span></li>"; }).join("") : '<li class="t-sub">Not booked for any event yet.</li>') + "</ul></section>" : '<section class="card t-sub">No vendor matches.</section>';
+    return '<div class="row"><input class="field" id="vendor-q" type="search" placeholder="Search vendors" aria-label="Search vendors" value="' + esc(S.vendorQuery) + '" style="flex:1 1 200px">' +
+      '<div class="row" id="vendor-cats">' + cats.map(function (c) { return '<button type="button" class="btn sm' + (c === S.vendorCat ? " primary" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + "</button>"; }).join("") + "</div></div>" +
+      '<div class="vendors"><section class="card"><div class="card-h"><h3>' + list.length + " vendors</h3><span class=\"src\">custom fields per category</span></div><div>" +
+      list.map(function (v) { var n = assignments.filter(function (a) { return a.v === v.id; }).length; return '<button type="button" class="vcard" data-vendor="' + v.id + '" aria-pressed="' + (sel && v.id === sel.id) + '"><span class="avatar">' + initials(v.name) + '</span><span><span class="t-title">' + esc(v.name) + '</span><br><span class="t-sub">' + esc(v.cat) + " · " + n + " event" + (n === 1 ? "" : "s") + '</span></span><span class="stars">' + "★".repeat(v.rating) + "</span></button>"; }).join("") +
+      "</div></section>" + detail + "</div>";
+  }
+
+  // ---------- Inbox ----------
+  function renderInbox() {
+    return '<div class="two"><section class="card"><div class="card-h"><h3>Vendor email</h3><span class="src">Gmail, read-only · sorted by the local model</span></div><div>' +
+      emails.map(function (m) { var v = byId(vendors, m.v); return '<div class="mail"><div><div class="t-title">' + esc(v.name) + " · " + esc(m.subj) + '</div></div><span class="t-sub">' + m.age + '</span><div class="extract"><span class="chip ev">' + esc(byId(events, m.ev).name) + '</span><span class="chip">' + m.intent + "</span>" + (m.amount ? '<span class="chip num">' + money(m.amount) + "</span>" : "") + (m.reply ? '<span class="pill st-Deposit">Needs reply</span>' : "") + "</div></div>"; }).join("") +
+      '</div></section><section class="card"><div class="card-h"><h3>Draft reply</h3><span class="src">not sent</span></div><div class="t-sub">To Lumen Lights · Mehta wedding</div><p style="margin:0">Hi team, thanks for the revised quote of ' + money(180000) + ". Can you confirm it includes the generator and the 15:30 sound check on 5 December? If so we can book this week.</p>" +
+      '<div class="row"><button type="button" class="btn">Copy text</button><span class="t-sub">Bicholia drafts; you send from Gmail.</span></div><span class="metrics">qwen3:8b · local · 1.4 s · 96 tokens</span></section></div>';
+  }
+
+  // ---------- Chat ----------
+  function renderChat() {
+    var c = S.chat;
+    var card = function (key, call, ok) {
+      var st = c[key];
+      return '<div class="toolcard ' + (st === "approved" ? "done" : st === "denied" ? "denied" : "") + '"><div class="t-sub">' + (st === "pending" ? "Needs your approval" : st === "approved" ? "Done" : "Not done") + "</div><code>" + call + "</code>" +
+        (st === "pending" ? '<div class="row"><button type="button" class="btn sm primary" data-approve="' + key + '">Approve</button><button type="button" class="btn sm" data-deny="' + key + '">Deny</button></div>' : '<div class="t-sub">' + (st === "approved" ? ok : "Cancelled. Nothing was changed.") + "</div>") + "</div>";
+    };
+    var priv = c.privacy === "pending"
+      ? '<div class="privacy" role="group" aria-label="External call request"><h4>' + icon("shield", 16) + " Your data is about to leave this laptop</h4><div>The local model did not answer within 10 seconds. Send this request to <b>Groq</b>, an external AI model?</div><ul><li>Your question (64 characters)</li><li>2 vendor names and 1 budget figure from the Mehta wedding</li></ul><div class=\"t-sub\">Groq may keep it under its own terms. This choice is written to the egress log.</div>" +
+        '<div class="row"><button type="button" class="btn sm" data-privacy="once">Allow once</button><button type="button" class="btn sm" data-privacy="always">Always for Groq</button><button type="button" class="btn sm primary" data-privacy="local">Keep it local</button></div></div>'
+      : (c.privacy === "local" ? '<div class="msg bot"><p>Kept it local. The local model answered on the second try: the Mehta wedding is ' + Math.round(committed("mehta") / 1800000 * 100) + "% committed, " + money(1800000 - committed("mehta")) + ' left, and Lumen Lights is the largest open quote.</p><span class="metrics">qwen3:8b · local · 11.2 s · 88 tokens</span></div>'
+        : '<div class="msg bot"><p>Sent to Groq (' + (c.privacy === "always" ? "remembered for Groq" : "this time only") + '). The Mehta wedding has ' + money(1800000 - committed("mehta")) + ' left in the budget.</p><span class="metrics">openai/gpt-oss-20b · Groq, external · 0.9 s · 120 tokens</span></div>');
+    return '<div class="chat"><div class="row"><span class="chip ev">Talking about: ' + esc(byId(events, S.activeEvent).name) + '</span><span class="t-sub">Bicholia uses the event picked at the top unless you name another one.</span></div>' +
+      '<div class="msg user"><p>What does the caterer contract say about cancellation?</p></div>' +
+      '<div class="msg bot"><p>Saffron Kitchen keeps the deposit if you cancel less than 30 days before the event. Cancelling 30 to 60 days out refunds half of it. The guest count can change by up to 10% until 7 days before.</p><div class="row"><span class="chip">Saffron_Kitchen_contract.pdf · p. 4</span><span class="chip">p. 5</span></div><span class="metrics">qwen3:8b · local · first token 0.5 s · 2.3 s · 162 tokens</span></div>' +
+      '<div class="msg user"><p>Book Lumen Lights for the stage lighting at ₹1,80,000 and remind me to send them the stage plan by Friday.</p></div>' +
+      '<div class="msg bot"><p>I can do both. Please confirm:</p>' + card("assign", "assign_vendor(event = Mehta wedding, vendor = Lumen Lights, role = Stage lighting, amount = " + money(180000) + ")", "Lumen Lights is now Booked for the Mehta wedding.") + card("task", "add_task(event = Mehta wedding, title = Send stage plan to Lumen Lights, due = Fri 27 Nov)", "Task added for Friday 27 November.") + "</div>" +
+      '<div class="msg user"><p>How much budget is left, and which quotes are still open?</p></div>' + priv +
+      '</div><form class="composer" id="composer"><input id="chat-input" placeholder="Ask about the Mehta wedding" aria-label="Message"><button type="button" class="btn ghost" aria-label="Voice">' + icon("mic") + '</button><button type="submit" class="btn primary" aria-label="Send">' + icon("send", 16) + "</button></form>";
+  }
+
+  // ---------- Settings ----------
+  function renderSettings() {
+    var lv = [["strict", "Strict local", "Nothing leaves this laptop. Google sync and cloud models are off."], ["ask", "Ask every time", "Bicholia asks before any external AI call. Google calls are logged. (Default)"], ["remember", "Remember per provider", "Ask once per provider, then remember your answer."]];
+    return '<div class="settings"><section class="card"><div class="card-h"><h3>Privacy</h3></div>' + lv.map(function (l) { return '<label class="radio" for="pl-' + l[0] + '"><input type="radio" name="privacy-level" id="pl-' + l[0] + '" value="' + l[0] + '"' + (S.privacyLevel === l[0] ? " checked" : "") + '><span><span class="t-title">' + l[1] + '</span><br><span class="t-sub">' + l[2] + "</span></span></label>"; }).join("") + "</section>" +
+      '<section class="card"><div class="card-h"><h3>Connections</h3></div>' +
+      '<div class="conn"><span class="grow"><span class="t-title">Google Calendar</span><br><span class="t-sub">Read and create holds · synced 08:02</span></span><span class="pill st-Paid">Connected</span></div>' +
+      '<div class="conn"><span class="grow"><span class="t-title">Gmail</span><br><span class="t-sub">Read-only · vendor addresses only</span></span><span class="pill st-Paid">Connected</span></div>' +
+      '<div class="conn"><span class="grow"><span class="t-title">Cloud models (Groq, OpenRouter)</span><br><span class="t-sub">Used only after you approve each call</span></span><span class="pill st-Enquired">Off</span></div>' +
+      '<div class="conn"><span class="grow"><span class="t-title">Phone access</span><br><span class="t-sub">Tailscale · https://riya-laptop.example.ts.net</span></span><span class="pill st-Paid">On</span></div></section>' +
+      '<section class="card"><div class="card-h"><h3>Egress log</h3><span class="src">every call that left this laptop</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>To</th><th>Why</th><th>Decision</th></tr></thead><tbody>' +
+      '<tr><td class="num">08:02</td><td>Google Calendar</td><td>Sync next 60 days</td><td><span class="pill st-Paid">Connected</span></td></tr>' +
+      '<tr><td class="num">08:02</td><td>Gmail</td><td>Fetch 6 vendor emails</td><td><span class="pill st-Paid">Connected</span></td></tr>' +
+      '<tr><td class="num">08:03</td><td>Open-Meteo</td><td>Weather, Pune (no user data)</td><td><span class="pill st-Enquired">Public web</span></td></tr>' +
+      (S.external ? '<tr><td class="num">10:41</td><td>Groq</td><td>Chat fallback, Mehta wedding</td><td><span class="pill st-Deposit">Allowed</span></td></tr>' : "") +
+      "</tbody></table></div></section>" +
+      '<section class="card"><div class="card-h"><h3>Your workspace</h3></div><dl class="kv"><dt>Event types</dt><dd>Wedding, Birthday, Corporate, Reunion + add</dd><dt>Vendor fields</dt><dd>Catering: per-plate price, veg/non-veg · Decor: style · DJ: equipment</dd><dt>Currency</dt><dd>INR (₹), lakh grouping</dd><dt>Assistant</dt><dd>Bicholia · friendly, brief</dd><dt>Model</dt><dd>qwen3:8b on this laptop</dd></dl>' +
+      '<div class="row"><span class="t-sub">Theme and accent: use the controls above this mock-up.</span></div></section></div>';
+  }
+
+  // ---------- Phone ----------
+  function renderPhone() {
+    var due = payments.filter(function (p) { return daysTo(p.due) <= 7; });
+    return '<div class="phone-stage"><div class="phone" aria-label="Phone view"><div class="phone-top"><div class="row" style="justify-content:space-between"><b style="font-family:var(--f-head);font-size:17px">Today</b><span class="privacy-chip">' + icon("shield", 12) + 'Local</span></div><select class="field" aria-label="Event">' + events.map(function (e) { return "<option>" + esc(e.name) + "</option>"; }).join("") + '</select></div>' +
+      '<div class="phone-body"><section class="card"><div class="card-h"><h3>Next up</h3><span class="src">10:00</span></div><div class="t-title">Budget call with the Mehta family</div><div class="t-sub">12 days to the wedding</div></section>' +
+      '<section class="card"><div class="card-h"><h3>Due this week</h3></div><ul class="list">' + due.map(function (p) { var d = daysTo(p.due); return '<li><span class="grow">' + esc(byId(vendors, p.v).name) + '</span><span class="num ' + (d < 0 ? "overdue" : "") + '">' + money(p.amount) + "</span></li>"; }).join("") + "</ul></section>" +
+      '<section class="card"><div class="card-h"><h3>Waiting on you</h3></div><ul class="list">' + emails.filter(function (m) { return m.reply; }).map(function (m) { return '<li><span class="grow">' + esc(byId(vendors, m.v).name) + '</span><span class="t-sub">' + m.age + "</span></li>"; }).join("") + "</ul></section>" +
+      '<section class="card"><div class="card-h"><h3>Quick capture</h3></div><div class="row"><input class="field" style="flex:1" placeholder="Note for Mehta wedding…" aria-label="Quick note"><button type="button" class="btn primary sm" aria-label="Record voice note">' + icon("mic", 14) + "</button></div></section></div>" +
+      '<div class="phone-tabs">' + [["today", "Today"], ["events", "Events"], ["vendors", "Vendors"], ["inbox", "Inbox"], ["chat", "Chat"]].map(function (t, i) { return '<span class="' + (i === 0 ? "on" : "") + '">' + icon(t[0], 18) + t[1] + "</span>"; }).join("") + "</div></div>" +
+      '<div class="phone-notes"><h3>How the phone works</h3><ol><li>The laptop runs Bicholia and the local model. The phone only shows the page.</li><li>At home, open the laptop address on the same Wi-Fi. Away from home, Tailscale gives a private HTTPS link. Save it as a home-screen bookmark.</li><li>Nothing is published to the internet. The model server stays on the laptop, and the phone asks for a passcode.</li><li>If the laptop is off, the phone says so instead of failing.</li></ol></div></div>';
+  }
+
+  // ---------- render ----------
+  var TITLES = { today: "Good morning, Riya", events: "", vendors: "Vendors", inbox: "Inbox", chat: "Chat", settings: "Settings", phone: "Phone" };
+  function render() {
+    renderControls(); renderFrame();
+    var e = byId(events, S.activeEvent);
+    renderTopbar(S.screen === "events" ? e.name : TITLES[S.screen]);
+    var html = { today: renderToday, events: renderEvent, vendors: renderVendors, inbox: renderInbox, chat: renderChat, settings: renderSettings, phone: renderPhone }[S.screen]();
+    document.getElementById("content").innerHTML = html;
+  }
+
+  // ---------- events ----------
+  var app = document.getElementById("app");
+  app.addEventListener("click", function (ev) {
+    var t = ev.target.closest("button, [data-go]"); if (!t) return;
+    if (t.hasAttribute("data-go")) { S.screen = t.getAttribute("data-go"); save("screen", S.screen); render(); return; }
+    if (t.id === "customize") { S.customizing = !S.customizing; render(); return; }
+    if (t.hasAttribute("data-move")) {
+      var id = t.getAttribute("data-move"), d = +t.getAttribute("data-dir"), vis = S.order.filter(function (x) { return S.hidden.indexOf(x) < 0; });
+      var vi = vis.indexOf(id), target = vis[vi + d]; if (!target) return;
+      var a = S.order.indexOf(id), b = S.order.indexOf(target); S.order[a] = target; S.order[b] = id; save("order", S.order); render(); return;
+    }
+    if (t.hasAttribute("data-hide")) { S.hidden.push(t.getAttribute("data-hide")); save("hidden", S.hidden); render(); return; }
+    if (t.hasAttribute("data-show")) { var sid = t.getAttribute("data-show"); S.hidden = S.hidden.filter(function (x) { return x !== sid; }); save("hidden", S.hidden); render(); return; }
+    if (t.hasAttribute("data-cat")) { S.vendorCat = t.getAttribute("data-cat"); render(); return; }
+    if (t.hasAttribute("data-vendor")) { S.vendorSel = t.getAttribute("data-vendor"); render(); return; }
+    if (t.hasAttribute("data-approve")) { S.chat[t.getAttribute("data-approve")] = "approved"; render(); return; }
+    if (t.hasAttribute("data-deny")) { S.chat[t.getAttribute("data-deny")] = "denied"; render(); return; }
+    if (t.hasAttribute("data-privacy")) { var p = t.getAttribute("data-privacy"); S.chat.privacy = p; S.external = p !== "local"; render(); return; }
+  });
+  app.addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (t.id === "event-switch") { S.activeEvent = t.value; render(); }
+    else if (t.hasAttribute("data-task")) { var task = byId(tasks, +t.getAttribute("data-task")); task.done = t.checked; render(); }
+    else if (t.name === "privacy-level") { S.privacyLevel = t.value; render(); }
+  });
+  app.addEventListener("input", function (ev) {
+    if (ev.target.id === "vendor-q") {
+      S.vendorQuery = ev.target.value; var pos = ev.target.selectionStart; render();
+      var q = document.getElementById("vendor-q"); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {}
+    }
+  });
+  app.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (ev.target.id === "capture-form") {
+      var txt = document.getElementById("capture-text").value.trim(); if (!txt) return;
+      S.notes.unshift({ text: txt, ev: document.getElementById("capture-event").value }); render();
+    }
+  });
+
+  render();
+})();
+</script>

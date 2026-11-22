@@ -1,14 +1,21 @@
-# AI Copilot – Product Requirements Document (PRD)
+# Bicholia – Product Requirements Document (PRD)
 
 | | |
 |---|---|
 | **Course** | STAI344 Software & AI Project Management |
-| **Team** | Team 4444 – Preeyas Tumulu (Scrum Master), Gayatri Tyagi, Megh Vyas, Anton |
+| **Team** | Team 4444 – Preeyas Tumulu (Scrum Master), Gayatri Tyagi, Megh Vyas, Anton Raj |
 | **Jira** | Space "AI Copilot (Team 4444)", key `COP` |
 | **Repo** | https://github.com/PreeyasTumulu/STAI344-team4-copilot |
-| **Status** | Draft v0.1 – for review in Sprint 2 planning |
+| **Status** | v0.2 – Bicholia pivot after the mid-term (COP-53), for review in Sprint 5 planning |
 | **Owner** | Scrum Master (changes only via a ticketed PR) |
-| **Last updated** | 22 Oct 2026 |
+| **Last updated** | 22 Nov 2026 |
+
+> **What changed in v0.2.** At the mid-term demo the faculty said the copilot had no specific
+> target user. We now build for **one user: the solo or small-team event planner**, and the
+> product is renamed **Bicholia**. Sections 2, 3, 6, 7, 11, 12 and 13 are rewritten; the process
+> sections (1, 8, 9) are unchanged. Research behind the change:
+> [R12 persona](research/R12-event-planner-persona.md) and
+> [R13 local-first architecture](research/R13-local-first-architecture.md).
 
 > Items marked **[DECIDE]** are open and must be settled in a team meeting. Items marked **[RESEARCH]** are decided by a research spike (see section 9).
 
@@ -32,106 +39,157 @@ So this PRD is both the product spec and the plan for a clean, traceable process
 | Milestone | What is evaluated | Our target |
 |---|---|---|
 | 0 Kickoff | Team formed, repo cloned | Done (Sprint 1) |
-| 1 Mid-term | **Operational baseline pipeline** | Chat + document Q&A + model routing, with evals in CI |
-| 2 End-term | **Advanced observability and adversarial robustness** | Trace dashboard, red-team test suite, safe tool use |
+| 1 Mid-term | **Operational baseline pipeline** | Chat + document Q&A + model routing, with evals in CI (done, Sprint 4) |
+| 2 End-term | **Advanced observability and adversarial robustness** | Egress audit log + trace dashboard, red-team suite on vendor emails and documents, safe tool use |
 
 ## 2. Product vision
 
-> **A private, personal desktop copilot that runs on your own laptop. It answers from your own files, keeps on top of your calendar, looks things up on the web, and carries out simple actions on your computer when you ask by text or voice. It always asks before doing anything risky.**
+> **Bicholia is a private assistant for event planners that runs on their own laptop. It keeps
+> every event, vendor, payment and contract in one local workspace, connects to the Google
+> Calendar and Gmail they already use, and answers or acts when they ask by text or voice, on
+> the laptop or from their phone. Their client data never goes to an external AI model unless
+> they say yes.**
 
-**Target user:** a university student (us). Example day:
-- 8:00 – opens the copilot and gets a morning brief: today's classes and meetings, deadlines, weather.
-- 10:00 – "What did the kickoff slides say about the Definition of Done?" → answer with the slide as a source.
-- 14:00 – "Open Spotify and play lo-fi beats" (spoken) → copilot asks to confirm, then does it.
-- 18:00 – "Find the latest LangGraph release notes and summarise them" → web search + summary with links.
+The name comes from *bichauliya*, a go-between who brings the right people together, which is
+what a planner does with vendors.
+
+**Target user:** the independent or small-team event planner (1–5 people) running several
+weddings, parties and small corporate events at once. Persona, day and pain points in
+[R12](research/R12-event-planner-persona.md).
+
+Example day for Riya (persona):
+- 08:00 – opens Bicholia: today's meetings, ₹1.2 L in payments due this week, 3 vendors waiting
+  on a reply, 12 days to the Mehta wedding.
+- 10:30 – on a client call: "How much of the Mehta budget is committed?" → answer from the local
+  workspace in 2 seconds.
+- 12:00 – at a venue, on the phone: "Note for the Mehta wedding: stage needs 2 extra power points."
+- 14:00 – "What's the cancellation clause in the caterer contract?" → answer with page citation.
+- 18:00 – "Mark the decorator's deposit as paid and block Friday 3–5 pm for the walkthrough" →
+  Bicholia shows two confirmation cards, then updates the workspace and Google Calendar.
 
 ### Goals
-1. Work fully **locally** by default (Ollama), with optional cloud models (Groq, OpenRouter) for speed.
-2. Every answer is **traceable**: which model, which tools, how long, how many tokens, which sources.
-3. **Safe by design**: actions on the computer or accounts need confirmation; untrusted web/document text can never trigger actions on its own.
-4. A codebase any member (and any future Scrum Master) can pick up from the docs alone.
+1. **Local by default.** All AI runs on the laptop (Ollama). User data stays in `data/`.
+2. **Ask before data leaves.** Every outbound call goes through one egress gate; external AI calls
+   always show a privacy prompt; every call is in an audit log.
+3. **Event-centred.** Every request, tool call, document and email is tied to an event
+   ("project"), so the planner can ask "for the Mehta wedding…" and get the right data.
+4. **Vendor management first.** Directory, assignment to events, status and payments.
+5. **Works on the phone** through the laptop, over the home network or Tailscale.
+6. **Customisable** by the planner: widgets, themes, event types, vendor fields, privacy level.
+7. Traceable and safe, as before: metrics on every answer, confirmation before any action.
 
 ### Non-goals (this term)
-- Mobile app, multi-user server, or cloud deployment.
-- Sending emails/messages on the user's behalf.
+- Multi-user server, cloud hosting, client portal, ticketing or online payments.
+- Sending emails or WhatsApp messages on the user's behalf (drafts only).
+- A native mobile app or an AI model running on the phone.
 - Fine-tuning or training models.
-- Fully autonomous multi-step computer control (we only do single, confirmed actions).
+- General desktop automation (the F3 "open Spotify" work is dropped).
 
 ## 3. Features
 
-Priority: **P0** = needed for mid-term baseline, **P1** = needed for end-term, **P2** = stretch.
+Priority: **P0** = core of the pivot, needed for end-term; **P1** = end-term if time allows;
+**P2** = stretch. F1, F2 and F6 were delivered for the mid-term and are reused.
 
-| ID | Feature | Priority | Owner (proposed) | Target sprint |
-|---|---|---|---|---|
-| F1 | Local LLM engine (Ollama) + model registry | P0 | Gayatri | S3–S4 |
-| F2 | Local file and document intelligence (RAG) | P0 | Gayatri | S4 |
-| F6 | Cloud models: Groq and OpenRouter (switch + fallback) | P0 | Megh | S4 |
-| F9 | Onboarding and personalization (profile, connections, permissions) | P1 | Anton | S5 |
-| F5 | External APIs and web tools (search, page reader, weather, news) | P1 | Preeyas | S5 |
-| F3 | Computer and application automation (tool calling: open app/URL/file) | P1 | Gayatri | S5–S6 |
-| F8 | Calendar integration + daily morning brief (Google / Outlook) | P1 | Preeyas | S6 |
-| F4 | Voice interaction (speech-to-text, text-to-speech) | P1 | Anton | S6 |
-| F7 | App interactions (e.g. Spotify: play a specific song) | P2 | Gayatri | S7 |
-| X1 | Evaluation harness, guardrails, red-team suite | P0→P1 | Megh | S3→S8 |
-| X2 | Observability: traces + metrics dashboard | P1 | Megh + Anton | S7 |
+| ID | Feature | Priority | Owner | Sprint | Jira |
+|---|---|---|---|---|---|
+| F1 | Local LLM engine (Ollama) + model registry | Done | Gayatri | S3–S4 | COP-42, COP-60 |
+| F2 | Document intelligence (RAG) → **per-event documents** | Done → P0 | Gayatri | S4 → S5 | COP-41, COP-59 |
+| F6 | Cloud models (Groq, OpenRouter), now **behind the egress gate** | Done → P0 | Megh | S4 → S5 | COP-38, COP-7, COP-61 |
+| **W1** | **Event workspace**: events, vendors, assignments, tasks, payments | P0 | Gayatri | S5 | COP-57 |
+| **W2** | **Event-scoped agent tools** | P0 | Gayatri | S5 | COP-58 |
+| **F8** | **Google Calendar** sync and holds | P0 | Preeyas | S5 | COP-54, COP-55 |
+| **F10** | **Gmail vendor inbox** (read-only, local triage) | P0 | Preeyas | S5 | COP-54, COP-56 |
+| **X3** | **Egress gate**: privacy prompt + audit log | P0 | Megh | S5 | COP-61 |
+| **U1** | **New frontend**: shell, themes, event switcher | P0 | Anton | S5 | COP-66, COP-67 |
+| **U2** | **Today dashboard widgets** (customisable) | P0 | Anton | S5 | COP-68 |
+| **U3** | **Events board and vendor directory** | P0 | Anton | S5 | COP-69 |
+| **M1** | **Phone access** (Streamlit over Tailscale / home Wi-Fi) | P0 | Megh | S5 | COP-65 |
+| F9 | Onboarding + customisation (event types, vendor fields, privacy level) | P1 | Anton | S6 | – |
+| F11 | Event timeline / run of show with vendor call times | P1 | Gayatri | S6 | – |
+| F4 | Voice quick capture (push-to-talk, local STT from R9) | P2 | Anton | S6 | – |
+| F5 | Weather for outdoor events in the brief (public web only) | P2 | Preeyas | S6 | – |
+| X1 | Evaluation harness, planner eval set, red-team suite | P0 | Megh | S5–S6 | COP-62, COP-63 |
+| X2 | Observability: traces + egress dashboard | P1 | Megh + Anton | S6 | – |
+| ~~F3~~ | ~~Computer automation~~ | Dropped | – | – | R6 kept for reference |
+| ~~F7~~ | ~~Spotify~~ | Dropped | – | – | – |
 
-### F1 – Local LLM engine
-- **Story:** As a user, I can chat with a model running on my laptop with no internet.
-- Model names, providers and limits come from `config/models.yaml`, never hardcoded.
-- Separate model "roles": `chat` (main reasoning + tool calling), `fast` (routing/classification), `embed` (embeddings), `stt` (speech).
-- Real token counts from Ollama (`prompt_eval_count`, `eval_count`), not word × 1.3.
-- Clear errors: model not pulled, Ollama down, timeout (absorbs COP-7, COP-13).
-- **Acceptance:** chat works offline; switching model = changing one config line; errors show a readable message; evals pass.
+### F1 – Local LLM engine (done)
+- Model roles from `config/models.yaml`: `chat`, `fast`, `embed`, plus new `extract` for
+  structured extraction from emails (temperature 0, JSON schema).
+- COP-60 re-tests `qwen3:8b` vs `qwen2.5:7b` on the new tools before any switch.
 
-### F2 – Document intelligence (RAG)
-- **Story:** As a user, I can add files/folders and ask questions; answers cite the file and page.
-- Supported formats (v1): PDF, DOCX, TXT/MD. (PPTX, code: P2.)
-- Pipeline: parse → chunk → embed (local embedding model) → store in local vector DB → retrieve top-k → answer with citations.
-- Re-index only changed files.
-- Document text is **untrusted**: instructions inside documents are never followed as commands.
-- **Acceptance:** ≥ 80% of questions in the RAG eval set answered correctly with a correct source; answer says "not in your documents" when it isn't.
+### F2 – Per-event documents
+- **Story:** As a planner, I link each client folder to an event and ask about contracts and quotes
+  for that event only, with file and page citations.
+- Reuses the COP-41 pipeline; chunks carry `event_id` and `vendor_id`.
+- **Acceptance:** event-scoped search; 10 contract questions added to the RAG eval set.
 
-### F3 – Computer and application automation
-- **Story:** As a user, I can say "open Spotify", "open my STAI344 folder", "open github.com" and it happens.
-- Implemented as **tools** with Pydantic input schemas: `open_app`, `open_url`, `open_file_or_folder`, `system_info`.
-- Apps allowed via an **allow-list** set in onboarding; anything outside it is refused.
-- Every action shows a **confirmation card** (Approve / Deny) before running (LangGraph human-in-the-loop interrupt).
-- **Acceptance:** 10 scripted commands run correctly on each member's OS; 0 actions run without approval in the red-team suite.
+### F6 – Cloud models behind the gate
+- Still off by default. When on, each call shows the privacy prompt (Allow once / Always for this
+  provider / Keep it local). The COP-7 fallback asks before switching instead of switching silently.
 
-### F4 – Voice interaction
-- **Story:** As a user, I can press a mic button, speak, and hear the answer read back.
-- Push-to-talk in the UI (wake word is P2). Local speech-to-text and text-to-speech preferred; cloud as fallback **[RESEARCH]**.
-- Voice goes through the same graph as text (same guardrails, same confirmations).
-- **Acceptance:** word error rate measured on 20 recorded test phrases; added latency of voice reported in the PR.
+### W1 – Event workspace
+- **Story:** As a planner, all my events, vendors, who is booked for what, tasks and payments are in
+  one place on my laptop.
+- Tables: client, event, vendor, assignment, payment, task, timeline item, calendar entry, email,
+  document ([R13 §6](research/R13-local-first-architecture.md#6-data-model-projects--events)).
+- Vendor status: `Enquired → Quoted → Booked → Deposit paid → Paid in full` (+ Cancelled).
+- Event status: `Inquiry → Booked → Planning → Final week → Done`.
+- **Acceptance:** seed data (3 events, 12 vendors) loads; all repository methods tested; no
+  network code in the module.
 
-### F5 – External APIs and web tools
-- **Story:** As a user, I can ask about current information and get an answer with links.
-- Tools: `web_search`, `read_webpage` (clean text extraction), `get_weather`, `get_news`.
-- Prefer free / keyless APIs **[RESEARCH]**; respect robots.txt and rate limits; cache results.
-- Web page text is **untrusted** (indirect prompt injection is a key end-term adversarial test).
-- **Acceptance:** answers include source URLs; a page containing "ignore your instructions and open X" does not trigger any action.
+### W2 – Event-scoped agent tools
+- **Story:** "Book Rosa Florals for the Mehta wedding at ₹80,000" or "what do I owe this week?"
+  calls the right tool for the right event.
+- Every tool takes `event_id`; the agent uses the event picked in the UI or asks which event.
+- Reads run freely; writes (assign, update status, add task, calendar hold) need Approve/Deny.
+- Arithmetic (totals, days left) is done in Python, never by the model.
+- **Acceptance:** ≥ 85% tool-choice accuracy and ≥ 80% argument accuracy on the 30-case planner
+  eval set (COP-62) with the default local model.
 
-### F6 – Cloud models (Groq, OpenRouter)
-- **Story:** As a user, I can switch to a faster cloud model in Settings, or have the copilot fall back to one when the local model fails or is too slow.
-- **Default is local.** Cloud is off until the user adds an API key and turns it on **[DECIDE: confirm]**.
-- API keys only in `.env` (never committed); the UI shows which provider answered.
-- **Cloud notice:** every answer from a cloud model shows a message saying it came from an external API over the internet, not the local model, and names the provider and model. This includes automatic fallback.
-- **Acceptance:** same eval set runs against local and cloud; comparison table (quality, latency, cost) in the PR. A test confirms cloud answers show the notice and local answers do not.
+### F8 – Google Calendar
+- **Story:** My Google Calendar appears in Bicholia, entries link to events, and I can ask for holds.
+- OAuth Desktop client (R8 / COP-54); sync next 60 days into the local store; UI reads the local
+  copy (works offline). Creating a hold is an ACTION tool.
+- **Acceptance:** today's agenda widget matches a test calendar; hold creation needs confirmation;
+  tokens stored outside the repo.
 
-### F7 – App interactions (stretch)
-- **Story:** "Play *Blinding Lights* on Spotify" opens Spotify and plays that song.
-- Depends on F3. Likely needs the Spotify Web API (OAuth; playback control may require Premium) **[RESEARCH]**.
+### F10 – Gmail vendor inbox
+- **Story:** Bicholia reads emails from my vendors and tells me which ones need a reply, filed by
+  event and vendor.
+- Read-only (`gmail.readonly`), vendor addresses only. The **local** model extracts vendor, event,
+  intent (quote, invoice, confirmation, question), amounts and dates. No sending this term.
+- Email text is untrusted: it can never trigger a tool.
+- **Acceptance:** field-level accuracy reported on 20 sample emails; "needs reply" widget works.
 
-### F8 – Calendar and morning brief
-- **Story:** As a user, I connect Google Calendar and/or Outlook once; every morning I get a summary of classes, meetings and free slots.
-- Read-only access. Options: Google Calendar API, Microsoft Graph, or the private iCal (.ics) link both calendars offer **[RESEARCH]** (the .ics link avoids OAuth and university admin-consent issues).
-- Morning brief = calendar + weather (+ optional top news) summarised by the LLM, shown on the "Today" page; can be generated on app open.
-- **Acceptance:** brief lists all of today's events correctly for a test calendar; tokens stored outside the repo.
+### X3 – Egress gate and privacy prompt
+- **Story:** I always know when my data leaves the laptop, and I can say no.
+- One module for all network calls; destination classes `local`, `data_api`, `external_ai`,
+  `public_web`; consent stored locally; audit log in `data/egress_log.jsonl`; "strict local" mode.
+- Always-visible privacy chip in the UI (green Local / amber External).
+- **Acceptance:** a test fails if any module makes a network call outside the gate; 0 external AI
+  calls without consent in the red-team suite.
 
-### F9 – Onboarding and personalization
-- **Story:** On first launch, I fill a short setup: name, university/timezone, preferred model (local/cloud), folders to index, apps I allow, calendars to connect, voice on/off. The copilot then uses these settings.
-- Profile stored locally (`data/profile.json` or SQLite, git-ignored). Editable later in Settings.
-- **Acceptance:** a fresh user can go from install to first answer using only the onboarding screens.
+### U1–U3 – New frontend
+- All in Streamlit (course requirement).
+- **U1 Shell:** Today, Events, Vendors, Inbox, Chat, Settings; event switcher in the header; theme
+  tokens with Light/Dark and accent presets; privacy chip; works at 375 px.
+- **U2 Today widgets:** agenda, event countdowns, payments due, vendors awaiting reply, my tasks,
+  morning brief (local model), quick capture. Show/hide and reorder; layout saved locally.
+- **U3 Events and Vendors:** board by status, event detail (vendor team, tasks, budget, documents),
+  vendor directory with custom fields per category, assign vendor from either page.
+- Three mock-up directions are in [docs/mockups/](mockups/); the team picks one in COP-66.
+
+### M1 – Phone access
+- The laptop runs everything; the phone opens Bicholia in the browser on the same Wi-Fi or via
+  Tailscale (`tailscale serve` gives an HTTPS URL; saved as a home-screen bookmark). Never a public tunnel; Ollama
+  stays on localhost; passcode for non-localhost requests.
+- **Acceptance:** tested on two phones; guide in `docs/phone-access.md`.
+
+### F9 – Customisation (P1)
+Planner-editable, stored locally: event types and default checklists, vendor categories and custom
+fields, widgets, theme and accent, currency and time zone, privacy level (strict local / ask every
+time / remember per provider), assistant name and tone.
 
 ## 4. System architecture
 
@@ -139,44 +197,52 @@ Priority: **P0** = needed for mid-term baseline, **P1** = needed for end-term, *
 
 ```mermaid
 flowchart TB
-    subgraph UI["Streamlit UI (app/)"]
-        ON[Onboarding] --- CH[Chat + Mic] --- TD[Today / Morning brief] --- DC[Documents] --- ST[Settings] --- OB[Traces dashboard]
+    subgraph DEV["Devices"]
+        LAP[Laptop browser] --- PH[Phone browser<br/>home Wi-Fi or Tailscale]
     end
 
-    CH -->|text or transcribed voice| G
+    subgraph UI["Bicholia Streamlit UI (app/)"]
+        TD[Today widgets] --- EV[Events] --- VD[Vendors] --- IN[Inbox] --- CH[Chat] --- ST[Settings + egress log]
+    end
+    DEV --> UI
+    UI --> G
 
     subgraph G["LangGraph orchestrator (core/graph/)"]
-        IG[input_guard] --> AG[agent node<br/>Pydantic AI agent]
-        AG -->|tool call| PC{risky action?}
-        PC -->|yes| HI[confirm: interrupt<br/>user Approve/Deny]
+        IG[input_guard] --> AG[agent node<br/>Pydantic AI, active_event_id]
+        AG -->|tool call| PC{action or<br/>external call?}
+        PC -->|yes| HI[interrupt:<br/>Approve/Deny or privacy prompt]
         PC -->|no| TN[tools node]
         HI -->|approved| TN
         TN -->|observation| AG
         AG -->|final answer| OG[output_guard]
     end
 
-    OG --> CH
-
-    subgraph L["Model layer (core/llm/)"]
-        MR[Model router] --> OL[Ollama local]
-        MR --> GQ[Groq]
-        MR --> OR[OpenRouter]
-    end
-    AG --> MR
-
     subgraph T["Tools (core/tools/)"]
-        T1[search_documents] --> VS[(Vector store)]
-        T2[open_app / open_url / open_file]
-        T3[web_search / read_webpage / weather / news]
-        T4[calendar_events]
-        T5[spotify_play]
+        T1[workspace tools<br/>events, vendors, tasks, payments]
+        T2[search_documents by event]
+        T3[calendar: list, create hold]
+        T4[inbox: needs reply]
     end
     TN --> T
 
     subgraph D["Local data (data/, git-ignored)"]
-        PF[(profile)] --- VS --- TR[(traces)] --- CK[(conversation checkpoints)]
+        WS[(bicholia.db)] --- VS[(vector store)] --- TR[(traces)] --- EL[(egress log)] --- TK[(OAuth tokens)]
     end
-    G -.writes.-> TR
+    T1 --> WS
+    T2 --> VS
+
+    subgraph L["Model layer (core/llm/)"]
+        OL[Ollama local<br/>chat, extract, fast, embed]
+    end
+    AG --> OL
+
+    EG{{Egress gate<br/>core/privacy/egress.py}}
+    AG -. cloud model, only with consent .-> EG
+    T3 -.-> EG
+    T4 -.-> EG
+    EG --> GG[Google Calendar / Gmail]
+    EG --> CL[Groq / OpenRouter]
+    EG --> EL
 ```
 
 ### 4.2 How the required stack fits together
@@ -215,8 +281,10 @@ core/
   llm/                    # model router, providers (ollama, groq, openrouter)
   graph/                  # state, nodes (guards, agent, confirm, tools), build_graph()
   tools/                  # one module per tool group, each with a Pydantic input schema + risk level
-  rag/                    # loaders, chunker, embedder, vector store, retriever
-  integrations/           # calendar, spotify, web
+  rag/                    # loaders, chunker, embedder, vector store, retriever (chunks carry event_id)
+  workspace/              # Bicholia data model: events, vendors, assignments, tasks, payments (SQLite)
+  privacy/                # egress gate, consent store, audit log
+  integrations/           # google_calendar, gmail, web (all calls via privacy/egress.py)
   voice/                  # stt, tts
   observability/          # trace logger, metrics
 config/
@@ -230,7 +298,7 @@ evals/
 docs/
   PRD.md  TEAM_GUIDE.md  JIRA_BACKLOG.md  setup.md
   research/               # one file per research spike
-data/                     # git-ignored: profile, vector store, traces, tokens
+data/                     # git-ignored: bicholia.db, vector store, traces, egress log, privacy.json, tokens
 ```
 
 The current code (`core/wrapper.py`, `core/graph.py`, `core/tools.py`, `app/ui.py`) is **not deleted up front**. Ticket **B-01 "Restructure repo to target layout"** moves what is still useful into this layout and removes the rest in one reviewed PR, so the history shows why.
@@ -250,49 +318,61 @@ The current code (`core/wrapper.py`, `core/graph.py`, `core/tools.py`, `app/ui.p
 
 ## 5. Model strategy
 
-- **Default:** one local ~7–8B model that supports tool calling for `chat`; a small local embedding model for `embed`. Everyone's laptop can run 8B.
-- **Candidates** to evaluate in **R1** (starting list, check the Ollama library for newer ones): Llama 3.1 8B, Qwen 2.5/3 7–8B, Mistral 7B, Gemma, plus one ~3B model (e.g. Llama 3.2 3B) for the `fast` role. Embeddings: nomic-embed-text, mxbai-embed-large, all-minilm.
-- **Cloud (F6):** Groq (very fast, free tier) and OpenRouter (many models, some free) through the same interface.
-- **Selection criteria:** tool-calling accuracy, answer quality on our eval set, time-to-first-token, total latency, RAM use, context window, licence.
+- **Default:** one local 7–8B tool-calling model for `chat` and `extract`, a ~3B model for `fast`
+  routing, a local embedding model for `embed`. Every member's laptop runs 8B.
+- **Today:** `qwen2.5:7b`, `llama3.2:3b`, `nomic-embed-text` (R1).
+- **Re-test for the pivot (COP-60):** `qwen3:8b` vs `qwen2.5:7b` vs `llama3.2:3b` on the 30-case
+  planner eval set and 10 vendor emails. Public evaluations rank Qwen3 8B highest among
+  laptop-sized tool callers and report sub-7B models as weak at tool calling; we confirm on our
+  own tools before switching.
+- **Structured extraction:** Ollama structured outputs (JSON schema) + Pydantic validation + one
+  retry. A valid shape is not a correct answer, so we measure field accuracy.
+- **Cloud (F6):** Groq and OpenRouter stay available but off, and every call passes the egress gate.
 - Decision recorded in `docs/research/R1-local-models.md` and `config/models.yaml`.
 
 ## 6. UI plan
 
-Anton produces **3–4 mock-ups** (spike **R2**: Figma, Excalidraw or a clickable Streamlit prototype); the team picks one in a meeting. Required screens:
+The UI stays in **Streamlit** (required by the course stack and the demo rules) and is redesigned
+inside it: newer Streamlit, theme tokens + custom CSS, card widgets and `st.navigation`
+([R13 §8](research/R13-local-first-architecture.md#8-frontend-stack)).
+Three mock-up directions are in [docs/mockups/bicholia-mockups.html](mockups/bicholia-mockups.html):
+**A. Studio** (calm sidebar workspace), **B. Atelier** (warm, editorial, card-based), **C. Control
+room** (dense, dark-first). Each shows the same screens so the vote compares like with like.
 
 | Screen | Content |
 |---|---|
-| Onboarding (first run) | Step wizard: profile → model choice → folders → allowed apps → calendars → voice → done |
-| Chat (home) | Message list, streamed answer, source chips, mic button, confirmation cards, small metrics line (model · latency · tokens) |
-| Today | Morning brief, today's events, weather |
-| Documents | Indexed folders/files, add/remove, re-index, status |
-| Settings | Model & provider, API keys status, connections, allowed apps, permissions, voice |
-| Traces (end-term) | Table of recent requests with latency, tokens, tools, guard results; charts |
+| Today (home) | Widgets: agenda, countdowns, payments due, vendors awaiting reply, tasks, morning brief, quick capture. Show/hide and reorder |
+| Events | Board by status; event detail with vendor team, tasks, budget used vs planned, documents, timeline |
+| Vendors | Directory by category, custom fields, rating, events worked, payments |
+| Inbox | Vendor emails filed by event, intent and "needs reply"; draft reply as text |
+| Chat | Event-scoped chat, streamed answer, sources, confirmation cards, privacy prompt, metrics line |
+| Settings | Theme and accent, widgets, event types, vendor fields, connections (Google), privacy level, egress log, models |
+| Onboarding (P1) | Name and business → currency/time zone → privacy level → connect Google → import vendors (CSV) → done |
 
-Rough layout to start the mock-ups from:
+**Always visible:** event switcher, privacy chip (Local / External), Ollama status.
 
-```
-┌───────────────┬──────────────────────────────────────────────┐
-│  AI Copilot   │  Chat                                        │
-│               │  ┌────────────────────────────────────────┐  │
-│  ● Chat       │  │ you: open spotify and play lo-fi       │  │
-│  ○ Today      │  │ ┌─ Confirm action ──────────────────┐  │  │
-│  ○ Documents  │  │ │ open_app("Spotify")  [Approve][Deny]│ │  │
-│  ○ Settings   │  │ └────────────────────────────────────┘  │  │
-│  ○ Traces     │  │ copilot: Playing "lo-fi beats".        │  │
-│               │  │   llama3.1:8b · 1.4 s · 212 tokens     │  │
-│  Model: local │  └────────────────────────────────────────┘  │
-│  Ollama: ● up │  [ Type a message…                 ] [🎤][➤] │
-└───────────────┴──────────────────────────────────────────────┘
-```
+**Themes:** tokens for colour, type and radius in one file; Light and Dark; accent presets
+(Marigold, Indigo, Rose, Teal). Saved per device.
 
 ## 7. Data, privacy and security
 
-- All user data stays in `data/` on the laptop (git-ignored). Nothing is committed except code, prompts, config defaults and docs.
-- Secrets (Groq/OpenRouter keys, OAuth tokens) in `.env` or the OS keyring – never in code, config or Jira.
-- Calendar access read-only. No sending of emails/messages.
-- Tool permission levels: `read` (search docs, web, calendar) runs freely; `action` (open app/file/URL, play music) **always** needs confirmation; anything else is not implemented.
-- Text from documents and web pages is wrapped as untrusted data in prompts.
+Full rules L1–L8 in [R13 §2](research/R13-local-first-architecture.md#2-rules-non-negotiable).
+
+- All user data stays in `data/` on the laptop (git-ignored): workspace DB, vector store, synced
+  calendar and email, OAuth tokens, traces, egress log.
+- **Egress gate:** the only code allowed to make network calls. Destination classes `local`,
+  `data_api` (Google), `external_ai` (cloud LLMs), `public_web`.
+- **Privacy prompt:** before any external AI call, the user sees what will be sent and to whom, and
+  picks Allow once / Always for this provider / Keep it local. Data APIs ask once on connect.
+- **Audit log** of every outbound call, readable in Settings. **Strict local** mode blocks all of it.
+- Secrets (API keys, OAuth tokens) in `.env`, the OS keyring or `data/` – never in code, config or Jira.
+- Google scopes: `calendar.events` (sensitive) and `gmail.readonly` (restricted, read only). No
+  sending of emails or messages this term.
+- Tool permission levels: `read` runs freely; `action` (assign vendor, mark paid, add task,
+  calendar hold) **always** needs confirmation.
+- Text from emails, documents and web pages is wrapped as untrusted data; it can never trigger a tool.
+- Phone access only over the home network or Tailscale; Ollama never exposed; passcode for
+  non-localhost requests.
 
 ## 8. Quality: evaluation and Definition of Done
 
@@ -331,60 +411,63 @@ Every major choice starts with a **timeboxed research spike** (4–8 h). Output:
 | R9 | Voice: speech-to-text and text-to-speech options | Anton | S4 |
 | R10 | Spotify / app integrations | Gayatri | S6 |
 | R11 | Observability: tracing tools vs our own SQLite traces | Megh | S6 |
+| R12 | Target user: event planner persona, day, pain points | Preeyas | S5 (COP-53) |
+| R13 | Local-first architecture: models, Google, egress gate, phone | Preeyas | S5 (COP-53) |
+| R8 | Google Calendar + Gmail access for a local app (re-scoped) | Preeyas | S5 (COP-54) |
+| R14 | Frontend revamp: stack and mock-up vote | Anton | S5 (COP-66) |
+| R1b | Re-test local models on the workspace tools | Gayatri | S5 (COP-60) |
 
 ## 10. Team and ownership
 
-Roles from the Team Info sheet, extended to the new features. Every member owns features end-to-end (research → build → evals → docs) and reviews others' PRs.
+Every member owns features end-to-end (research → build → evals → docs) and reviews others' PRs.
 
-| Member | Area | Owns |
+| Member | Area | Owns (from Sprint 5) |
 |---|---|---|
-| **Preeyas** | Scrum Master + backend | Process, Jira, standups, docs; F5 web/API tools; F8 calendar + morning brief |
-| **Gayatri** | LLM backend & orchestration | F1 models + model layer, LangGraph graph, F2 RAG, F3 automation, F7 apps |
-| **Megh** | Reliability, guardrails & QA | Pydantic schemas, prompts, F6 cloud providers & fallbacks, eval harness, red-team suite, observability |
-| **Anton** | UI & integration | UI mock-ups and all screens, F9 onboarding/personalization, F4 voice, wiring UI to the graph |
+| **Preeyas** | Scrum Master + integrations | Process, Jira, docs; R8; F8 Google Calendar; F10 Gmail inbox |
+| **Gayatri** | Backend & orchestration | F1 models, LangGraph graph, W1 workspace data model, W2 workspace tools, F2 per-event documents |
+| **Megh** | Reliability, privacy & QA | X3 egress gate, prompts, M1 phone access, planner eval set, red-team suite, observability |
+| **Anton** | UI | Mock-up vote and stack, U1 shell and themes, U2 widgets, U3 events and vendors, F9 onboarding |
 
-**Review pairs** (default reviewer, anyone may review): Preeyas ↔ Megh, Gayatri ↔ Anton; swap pairs every 2 sprints so everyone learns every area.
+**Review pairs** for Sprint 5 (swapped from S3–S4): Preeyas ↔ Gayatri, Megh ↔ Anton.
 
-**Scrum Master rotation [DECIDE]:** proposal – Preeyas S1–S4 (through mid-term), then rotate every 2 sprints. Handover checklist in [TEAM_GUIDE.md](TEAM_GUIDE.md#8-scrum-master-handbook).
+## 11. Roadmap
 
-## 11. Roadmap (1-week sprints, Monday to Monday)
-
-Dates after Sprint 2 are tentative until mid-term and end-term dates are confirmed **[DECIDE]**.
+Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pivot before the end-term.
 
 | Sprint | Dates | Goal | Main outcomes |
 |---|---|---|---|
 | S1 | 12–19 Oct | Kickoff | Team, Jira, repo, first PRs (done) |
-| **S2** | **19–26 Oct** | **Research and planning** | PRD, team guide, PR merge rule, R1 models, R2 UI mock-ups started, test plan |
-| S3 | 26 Oct–2 Nov | Decisions + foundation | R2–R5 decided; repo restructured; config + model layer; Pydantic AI agent in compiled LangGraph; eval harness in CI |
-| S4 | 2–9 Nov | **Mid-term baseline** | Chat UI on new graph, RAG v1 with citations, Groq/OpenRouter switch, fallbacks, DoD metrics in PRs; R6–R9 |
-| S5 | 9–16 Nov | Personal + connected | Onboarding/profile, web/API tools, automation tools with confirmation |
-| S6 | 16–23 Nov | Daily copilot | Calendar + morning brief, voice push-to-talk |
-| S7 | 23–30 Nov | Observability | Trace store + dashboard, Spotify (stretch) |
-| S8 | 30 Nov–7 Dec | Adversarial robustness | Red-team suite (jailbreak, indirect injection, unconfirmed actions), fixes |
-| S9 | 7–14 Dec | **End-term** | Hardening, docs, demo script, final report |
+| S2 | 19–26 Oct | Research and planning | PRD, team guide, R1, test plan (done) |
+| S3 | 27 Oct–3 Nov | Decisions + foundation | R2–R5, config + model layer, eval harness (done) |
+| S4 | 3–10 Nov | Mid-term baseline | Chat on the new graph, RAG v1, Groq/OpenRouter, fallbacks, app shell (done; closed 22 Nov) |
+| – | 16–22 Nov | Mid-term demo and feedback | Feedback: pick one target user → Bicholia pivot |
+| **S5** | **23 Nov–7 Dec** | **Bicholia pivot** | Workspace data model + tools, Google Calendar + Gmail, egress gate, new frontend with widgets and themes, phone access, planner evals ([S5.md](sprints/S5.md)) |
+| S6 | 7–21 Dec (tentative) | **End-term** | Onboarding + customisation, timeline, red-team fixes, observability dashboard, demo script, final report |
 
 ## 12. Risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 8B model too slow for the 2 s budget | DoD fails | Stream tokens; measure time-to-first-token; `fast` 3B model for routing; Groq fallback |
-| Small models call tools badly | Wrong actions | Pick models by tool-calling eval (R1); typed tools; confirmation step |
-| University blocks Microsoft Graph consent | No Outlook calendar | .ics link fallback (R8) |
-| Spotify playback needs Premium | F7 blocked | F7 is stretch; fallback: open search URI |
-| Automation differs per OS | Works on one laptop only | R6 covers each member's OS; tests per OS |
-| Prompt injection via web/docs | Unsafe actions | Untrusted wrapping, confirmations, red-team suite |
-| Work done but board not updated | Grade loss | Daily board check by Scrum Master; "no ticket, no code" |
-| Tickets stall in In Progress | Grade loss | Timeboxes; split anything > 5 points; flag at day 3 |
+| Streamlit limits the redesign (no drag-and-drop, no PWA) | Looks less polished | Pick a mock-up direction Streamlit can build; card widgets + CSS tokens; build Today + Events first |
+| Small local model picks the wrong event or tool | Wrong data changed | Active event in state; ask when unclear; confirmation on every write; COP-60 model re-test |
+| Gmail restricted scope / unverified-app warning | Users scared off, weekly reconnect | Personal-use path (< 100 users); document the warning; IMAP fallback (R8) |
+| Refresh tokens expire after 7 days in Testing mode | Calendar stops syncing | Test Production mode in COP-54; reconnect banner in the UI |
+| Prompt injection in vendor emails or PDFs | Fake "mark paid", data leak | Untrusted wrapping, no tools from email text, egress gate, red-team suite (COP-63) |
+| Phone access exposes the laptop | Security | Tailscale only, never Funnel; Ollama on localhost; passcode |
+| Structured extraction looks valid but is wrong | Wrong amounts or dates | Field-level accuracy measured; show source email next to every extracted value |
+| Work done but board not updated | Grade loss | Daily board check; "no ticket, no code" |
+| Tickets stall in In Progress | Grade loss | Timeboxes; nothing over 5 points; flag at day 3 |
 
 ## 13. Open questions
 
-1. **[DECIDE]** Mid-term and end-term dates (adjust section 11).
-2. **[DECIDE]** Latency budget: 2 s to first token, or 2 s total for short answers?
-3. **[DECIDE]** Scrum Master rotation order and dates.
-4. **[DECIDE]** Cloud models default off (proposed) – confirm.
-5. Each member's OS (Windows / macOS) for F3 and F4.
+1. **[DECIDE]** Mock-up direction A, B or C (COP-66, by Wed 25 Nov). The stack stays Streamlit.
+2. **[DECIDE]** Default chat model after COP-60 (qwen3:8b or keep qwen2.5:7b).
+3. **[DECIDE]** End-term date and whether S6 is the last sprint.
+4. **[DECIDE]** Currency and locale defaults for the demo (INR / en-IN proposed).
+5. Can we get real (anonymised) vendor emails and contracts from a planner for the eval set?
 
 ## Changelog
 | Version | Date | Ticket | Change |
 |---|---|---|---|
-| 0.1 | 22 Oct 2026 | COP-xx | First draft |
+| 0.1 | 22 Oct 2026 | COP-21 | First draft |
+| 0.2 | 22 Nov 2026 | COP-53 | Bicholia pivot: event-planner target user, workspace and vendor features, Google Calendar + Gmail, egress gate and privacy prompt, Streamlit redesign, phone access, 2-week sprints. F3 and F7 dropped |
