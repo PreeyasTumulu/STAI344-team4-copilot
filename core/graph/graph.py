@@ -243,8 +243,12 @@ class CopilotGraph:
                 available = ", ".join(self.tools)
                 prepared.append((call, None, f"Error: unknown tool '{call['name']}'. Available tools: {available}."))
                 continue
+            raw_args = dict(call.get("args") or {})
+            if "event_id" in spec.schema.model_fields and not raw_args.get("event_id") and state.get("active_event_id"):
+                raw_args["event_id"] = state["active_event_id"]
             try:
-                args = spec.schema.model_validate(call["args"]).model_dump()
+                args = spec.schema.model_validate(raw_args).model_dump()
+                call["args"] = args
             except ValidationError as e:
                 prepared.append((call, None, f"Error: invalid arguments for {call['name']}: {_short(e)}"))
                 continue
@@ -257,6 +261,7 @@ class CopilotGraph:
         tool_calls, tool_results = list(state["tool_calls"]), list(state["tool_results"])
         for call, runnable, observation in prepared:
             error = observation is not None and observation != DECLINED
+            args = runnable[1] if runnable is not None else call.get("args") or {}
             if runnable is not None:
                 spec, args = runnable
                 try:
@@ -264,8 +269,8 @@ class CopilotGraph:
                 except Exception as e:
                     observation, error = f"Error: {call['name']} failed: {type(e).__name__}: {e}", True
             results[call["id"]] = observation
-            tool_calls.append({"tool_name": call["name"], "args": call["args"]})
-            tool_results.append({"tool_name": call["name"], "args": call["args"], "observation": observation,
+            tool_calls.append({"tool_name": call["name"], "args": args})
+            tool_results.append({"tool_name": call["name"], "args": args, "observation": observation,
                                  "error": error})
         return {"pending_results": results, "pending_tool_calls": [], "tool_calls": tool_calls,
                 "tool_results": tool_results}
@@ -310,7 +315,7 @@ class CopilotGraph:
             self.compiled.checkpointer.delete_thread(thread_id)
         return state  # type: ignore[return-value]
 
-    def run(self, query: str) -> AgentState:
+    def run(self, query: str, active_event_id: Optional[str] = None) -> AgentState:
         thread_id = uuid.uuid4().hex
         state: AgentState = {
             "query": query,
@@ -331,6 +336,7 @@ class CopilotGraph:
                 "model": getattr(self.client, "model", None), "provider": getattr(self.client, "provider", None),
             },
             "error": None,
+            "active_event_id": active_event_id,
         }
         self.compiled.invoke(state, self._config(thread_id))
         return self._finish(thread_id)

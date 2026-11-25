@@ -8,6 +8,16 @@ from core.tools.registry import (
     CalculateTokenBudgetInput,
     GetSystemHealthInput,
 )
+from core.tools.workspace_tools import (
+    build_workspace_tools,
+    ListEventsInput,
+    GetEventInput,
+    FindVendorsInput,
+    AssignVendorInput,
+    AddTaskInput,
+    ListPaymentsDueInput,
+    UpdateAssignmentStatusInput,
+)
 
 __all__ = [
     "ToolRegistry",
@@ -17,4 +27,12 @@ __all__ = [
     "SearchKnowledgeBaseInput",
     "CalculateTokenBudgetInput",
     "GetSystemHealthInput",
+    "build_workspace_tools",
+    "ListEventsInput",
+    "GetEventInput",
+    "FindVendorsInput",
+    "AssignVendorInput",
+    "AddTaskInput",
+    "ListPaymentsDueInput",
+    "UpdateAssignmentStatusInput",
 ]
