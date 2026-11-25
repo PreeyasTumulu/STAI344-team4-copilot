@@ -1,0 +1,121 @@
+"""Pydantic data models for the Bicholia event planner workspace (COP-57)."""
+from datetime import date, datetime
+from enum import Enum
+from typing import Optional, List
+from pydantic import BaseModel, Field
+
+
+class EventStatus(str, Enum):
+    PLANNING = "planning"
+    CONFIRMED = "confirmed"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class VendorCategory(str, Enum):
+    VENUE = "venue"
+    CATERING = "catering"
+    PHOTOGRAPHY = "photography"
+    VIDEOGRAPHY = "videography"
+    FLORIST = "florist"
+    DECOR = "decor"
+    MUSIC_DJ = "music_dj"
+    HAIR_MAKEUP = "hair_makeup"
+    INVITATIONS = "invitations"
+    TRANSPORT = "transport"
+    OTHER = "other"
+
+
+class AssignmentStatus(str, Enum):
+    INQUIRY = "inquiry"
+    QUOTED = "quoted"
+    CONTRACTED = "contracted"
+    CONFIRMED = "confirmed"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class PaymentStatus(str, Enum):
+    PENDING = "pending"
+    PAID = "paid"
+    OVERDUE = "overdue"
+    CANCELLED = "cancelled"
+
+
+class Client(BaseModel):
+    id: Optional[str] = None
+    name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Event(BaseModel):
+    id: Optional[str] = None
+    title: str
+    event_type: str = "wedding"  # wedding, corporate, birthday, gala, etc.
+    client_id: Optional[str] = None
+    event_date: Optional[date] = None
+    venue: Optional[str] = None
+    guest_count: Optional[int] = None
+    budget: Optional[float] = None
+    status: EventStatus = EventStatus.PLANNING
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Vendor(BaseModel):
+    id: Optional[str] = None
+    name: str
+    category: VendorCategory = VendorCategory.OTHER
+    contact_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    rating: Optional[float] = Field(default=None, ge=1.0, le=5.0)
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Assignment(BaseModel):
+    id: Optional[str] = None
+    event_id: str
+    vendor_id: str
+    role: Optional[str] = None
+    quoted_amount: Optional[float] = None
+    contracted_amount: Optional[float] = None
+    status: AssignmentStatus = AssignmentStatus.INQUIRY
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Task(BaseModel):
+    id: Optional[str] = None
+    event_id: str
+    title: str
+    due_date: Optional[date] = None
+    owner: Optional[str] = None
+    is_done: bool = False
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Payment(BaseModel):
+    id: Optional[str] = None
+    assignment_id: str
+    event_id: Optional[str] = None  # denormalized for fast queries
+    amount: float
+    due_date: Optional[date] = None
+    paid_date: Optional[date] = None
+    status: PaymentStatus = PaymentStatus.PENDING
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class Note(BaseModel):
+    id: Optional[str] = None
+    event_id: str
+    content: str
+    author: Optional[str] = None
+    created_at: Optional[datetime] = None

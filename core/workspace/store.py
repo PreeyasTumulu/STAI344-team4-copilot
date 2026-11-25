@@ -1,0 +1,449 @@
+"""Workspace SQLite persistence store for Bicholia event planner workspace (COP-57)."""
+import os
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, date
+from typing import Iterator, List, Optional, Dict, Any
+
+from core.workspace.models import (
+    Client, Event, Vendor, Assignment, Task, Payment, Note,
+    EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
+)
+
+CURRENT_SCHEMA_VERSION = 1
+
+
+class WorkspaceStore:
+    """Embedded SQLite persistence store for the Bicholia event planner workspace.
+
+    Stores clients, events, vendors, assignments, tasks, payments, and notes in data/bicholia.db.
+    Zero network access, pure local storage with schema migrations table.
+    """
+
+    def __init__(self, db_path: Optional[str] = None):
+        if db_path is None:
+            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+            data_dir = os.path.join(base_dir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            db_path = os.path.join(data_dir, "bicholia.db")
+        self.db_path = db_path
+        self._init_db()
+
+    @contextmanager
+    def _get_connection(self) -> Iterator[sqlite3.Connection]:
+        """Opens a connection, enables foreign keys and row_factory, commits and closes."""
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def _init_db(self) -> None:
+        with self._get_connection() as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS schema_version (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            cursor = conn.execute("SELECT MAX(version) FROM schema_version")
+            row = cursor.fetchone()
+            current_version = row[0] if (row and row[0] is not None) else 0
+
+            if current_version < 1:
+                self._migrate_v1(conn)
+                conn.execute("INSERT INTO schema_version (version) VALUES (1)")
+
+    def _migrate_v1(self, conn: sqlite3.Connection) -> None:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS clients (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                email TEXT,
+                phone TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                client_id TEXT,
+                event_date DATE,
+                venue TEXT,
+                guest_count INTEGER,
+                budget REAL,
+                status TEXT NOT NULL,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS vendors (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                contact_name TEXT,
+                email TEXT,
+                phone TEXT,
+                rating REAL,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS assignments (
+                id TEXT PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                vendor_id TEXT NOT NULL,
+                role TEXT,
+                quoted_amount REAL,
+                contracted_amount REAL,
+                status TEXT NOT NULL,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+                FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id TEXT PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                due_date DATE,
+                owner TEXT,
+                is_done INTEGER NOT NULL DEFAULT 0,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS payments (
+                id TEXT PRIMARY KEY,
+                assignment_id TEXT NOT NULL,
+                event_id TEXT,
+                amount REAL NOT NULL,
+                due_date DATE,
+                paid_date DATE,
+                status TEXT NOT NULL,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (assignment_id) REFERENCES assignments(id) ON DELETE CASCADE,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS notes (
+                id TEXT PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                content TEXT NOT NULL,
+                author TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+            )
+        """)
+
+    # ---------------------------------------------------------------- clients
+    def create_client(self, client: Client) -> Client:
+        cid = client.id or f"cli_{uuid.uuid4().hex[:10]}"
+        with self._get_connection() as conn:
+            conn.execute(
+                "INSERT INTO clients (id, name, email, phone, notes) VALUES (?, ?, ?, ?, ?)",
+                (cid, client.name, client.email, client.phone, client.notes),
+            )
+        return self.get_client(cid)  # type: ignore
+
+    def get_client(self, client_id: str) -> Optional[Client]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
+            if not row:
+                return None
+            return Client(**dict(row))
+
+    def list_clients(self) -> List[Client]:
+        with self._get_connection() as conn:
+            rows = conn.execute("SELECT * FROM clients ORDER BY name ASC").fetchall()
+            return [Client(**dict(r)) for r in rows]
+
+    # ---------------------------------------------------------------- events
+    def create_event(self, event: Event) -> Event:
+        eid = event.id or f"evt_{uuid.uuid4().hex[:10]}"
+        status_val = event.status.value if isinstance(event.status, EventStatus) else str(event.status)
+        date_val = event.event_date.isoformat() if event.event_date else None
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO events 
+                   (id, title, event_type, client_id, event_date, venue, guest_count, budget, status, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (eid, event.title, event.event_type, event.client_id, date_val,
+                 event.venue, event.guest_count, event.budget, status_val, event.notes),
+            )
+        return self.get_event(eid)  # type: ignore
+
+    def get_event(self, event_id: str) -> Optional[Event]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            if d.get("event_date") and isinstance(d["event_date"], str):
+                d["event_date"] = date.fromisoformat(d["event_date"])
+            return Event(**d)
+
+    def list_events(self, status: Optional[str] = None) -> List[Event]:
+        with self._get_connection() as conn:
+            if status:
+                rows = conn.execute("SELECT * FROM events WHERE status = ? ORDER BY event_date ASC", (status,)).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM events ORDER BY event_date ASC").fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                if d.get("event_date") and isinstance(d["event_date"], str):
+                    d["event_date"] = date.fromisoformat(d["event_date"])
+                res.append(Event(**d))
+            return res
+
+    def update_event(self, event_id: str, updates: Dict[str, Any]) -> Optional[Event]:
+        allowed = {"title", "event_type", "client_id", "event_date", "venue", "guest_count", "budget", "status", "notes"}
+        fields = {k: v for k, v in updates.items() if k in allowed}
+        if not fields:
+            return self.get_event(event_id)
+        if "status" in fields and isinstance(fields["status"], EventStatus):
+            fields["status"] = fields["status"].value
+        if "event_date" in fields and isinstance(fields["event_date"], date):
+            fields["event_date"] = fields["event_date"].isoformat()
+
+        clauses = [f"{k} = ?" for k in fields]
+        params = list(fields.values()) + [event_id]
+        with self._get_connection() as conn:
+            conn.execute(f"UPDATE events SET {', '.join(clauses)} WHERE id = ?", params)
+        return self.get_event(event_id)
+
+    # ---------------------------------------------------------------- vendors
+    def create_vendor(self, vendor: Vendor) -> Vendor:
+        vid = vendor.id or f"ven_{uuid.uuid4().hex[:10]}"
+        cat_val = vendor.category.value if isinstance(vendor.category, VendorCategory) else str(vendor.category)
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO vendors (id, name, category, contact_name, email, phone, rating, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (vid, vendor.name, cat_val, vendor.contact_name, vendor.email, vendor.phone, vendor.rating, vendor.notes),
+            )
+        return self.get_vendor(vid)  # type: ignore
+
+    def get_vendor(self, vendor_id: str) -> Optional[Vendor]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM vendors WHERE id = ?", (vendor_id,)).fetchone()
+            if not row:
+                return None
+            return Vendor(**dict(row))
+
+    def list_vendors(self, category: Optional[str] = None) -> List[Vendor]:
+        with self._get_connection() as conn:
+            if category:
+                rows = conn.execute("SELECT * FROM vendors WHERE category = ? ORDER BY name ASC", (category,)).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM vendors ORDER BY name ASC").fetchall()
+            return [Vendor(**dict(r)) for r in rows]
+
+    # ---------------------------------------------------------------- assignments
+    def create_assignment(self, assignment: Assignment) -> Assignment:
+        aid = assignment.id or f"asg_{uuid.uuid4().hex[:10]}"
+        st_val = assignment.status.value if isinstance(assignment.status, AssignmentStatus) else str(assignment.status)
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO assignments
+                   (id, event_id, vendor_id, role, quoted_amount, contracted_amount, status, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (aid, assignment.event_id, assignment.vendor_id, assignment.role,
+                 assignment.quoted_amount, assignment.contracted_amount, st_val, assignment.notes),
+            )
+        return self.get_assignment(aid)  # type: ignore
+
+    def get_assignment(self, assignment_id: str) -> Optional[Assignment]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM assignments WHERE id = ?", (assignment_id,)).fetchone()
+            if not row:
+                return None
+            return Assignment(**dict(row))
+
+    def list_assignments(self, event_id: Optional[str] = None, vendor_id: Optional[str] = None) -> List[Assignment]:
+        with self._get_connection() as conn:
+            if event_id and vendor_id:
+                rows = conn.execute("SELECT * FROM assignments WHERE event_id = ? AND vendor_id = ?", (event_id, vendor_id)).fetchall()
+            elif event_id:
+                rows = conn.execute("SELECT * FROM assignments WHERE event_id = ?", (event_id,)).fetchall()
+            elif vendor_id:
+                rows = conn.execute("SELECT * FROM assignments WHERE vendor_id = ?", (vendor_id,)).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM assignments").fetchall()
+            return [Assignment(**dict(r)) for r in rows]
+
+    def update_assignment_status(self, assignment_id: str, status: AssignmentStatus) -> Optional[Assignment]:
+        st_val = status.value if isinstance(status, AssignmentStatus) else str(status)
+        with self._get_connection() as conn:
+            conn.execute("UPDATE assignments SET status = ? WHERE id = ?", (st_val, assignment_id))
+        return self.get_assignment(assignment_id)
+
+    # ---------------------------------------------------------------- tasks
+    def create_task(self, task: Task) -> Task:
+        tid = task.id or f"tsk_{uuid.uuid4().hex[:10]}"
+        date_val = task.due_date.isoformat() if task.due_date else None
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO tasks (id, event_id, title, due_date, owner, is_done, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (tid, task.event_id, task.title, date_val, task.owner, 1 if task.is_done else 0, task.notes),
+            )
+        return self.get_task(tid)  # type: ignore
+
+    def get_task(self, task_id: str) -> Optional[Task]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["is_done"] = bool(d["is_done"])
+            if d.get("due_date") and isinstance(d["due_date"], str):
+                d["due_date"] = date.fromisoformat(d["due_date"])
+            return Task(**d)
+
+    def list_tasks(self, event_id: Optional[str] = None, is_done: Optional[bool] = None) -> List[Task]:
+        with self._get_connection() as conn:
+            query = "SELECT * FROM tasks"
+            clauses, params = [], []
+            if event_id:
+                clauses.append("event_id = ?")
+                params.append(event_id)
+            if is_done is not None:
+                clauses.append("is_done = ?")
+                params.append(1 if is_done else 0)
+            if clauses:
+                query += " WHERE " + " AND ".join(clauses)
+            query += " ORDER BY due_date ASC"
+            rows = conn.execute(query, params).fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                d["is_done"] = bool(d["is_done"])
+                if d.get("due_date") and isinstance(d["due_date"], str):
+                    d["due_date"] = date.fromisoformat(d["due_date"])
+                res.append(Task(**d))
+            return res
+
+    def set_task_done(self, task_id: str, is_done: bool = True) -> Optional[Task]:
+        with self._get_connection() as conn:
+            conn.execute("UPDATE tasks SET is_done = ? WHERE id = ?", (1 if is_done else 0, task_id))
+        return self.get_task(task_id)
+
+    # ---------------------------------------------------------------- payments
+    def create_payment(self, payment: Payment) -> Payment:
+        pid = payment.id or f"pay_{uuid.uuid4().hex[:10]}"
+        st_val = payment.status.value if isinstance(payment.status, PaymentStatus) else str(payment.status)
+        due_val = payment.due_date.isoformat() if payment.due_date else None
+        paid_val = payment.paid_date.isoformat() if payment.paid_date else None
+
+        # resolve event_id from assignment if not provided
+        event_id = payment.event_id
+        if not event_id:
+            asg = self.get_assignment(payment.assignment_id)
+            if asg:
+                event_id = asg.event_id
+
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO payments
+                   (id, assignment_id, event_id, amount, due_date, paid_date, status, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (pid, payment.assignment_id, event_id, payment.amount, due_val, paid_val, st_val, payment.notes),
+            )
+        return self.get_payment(pid)  # type: ignore
+
+    def get_payment(self, payment_id: str) -> Optional[Payment]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM payments WHERE id = ?", (payment_id,)).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            if d.get("due_date") and isinstance(d["due_date"], str):
+                d["due_date"] = date.fromisoformat(d["due_date"])
+            if d.get("paid_date") and isinstance(d["paid_date"], str):
+                d["paid_date"] = date.fromisoformat(d["paid_date"])
+            return Payment(**d)
+
+    def list_payments(self, event_id: Optional[str] = None, status: Optional[str] = None) -> List[Payment]:
+        with self._get_connection() as conn:
+            query = "SELECT * FROM payments"
+            clauses, params = [], []
+            if event_id:
+                clauses.append("event_id = ?")
+                params.append(event_id)
+            if status:
+                clauses.append("status = ?")
+                params.append(status)
+            if clauses:
+                query += " WHERE " + " AND ".join(clauses)
+            query += " ORDER BY due_date ASC"
+            rows = conn.execute(query, params).fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                if d.get("due_date") and isinstance(d["due_date"], str):
+                    d["due_date"] = date.fromisoformat(d["due_date"])
+                if d.get("paid_date") and isinstance(d["paid_date"], str):
+                    d["paid_date"] = date.fromisoformat(d["paid_date"])
+                res.append(Payment(**d))
+            return res
+
+    def list_payments_due(self, days: int = 30) -> List[Payment]:
+        """Lists pending or overdue payments due within the next N days."""
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                """SELECT * FROM payments 
+                   WHERE status != 'paid' AND status != 'cancelled'
+                     AND (due_date IS NULL OR due_date <= date('now', '+' || ? || ' days'))
+                   ORDER BY due_date ASC""",
+                (str(days),),
+            ).fetchall()
+            res = []
+            for r in rows:
+                d = dict(r)
+                if d.get("due_date") and isinstance(d["due_date"], str):
+                    d["due_date"] = date.fromisoformat(d["due_date"])
+                if d.get("paid_date") and isinstance(d["paid_date"], str):
+                    d["paid_date"] = date.fromisoformat(d["paid_date"])
+                res.append(Payment(**d))
+            return res
+
+    # ---------------------------------------------------------------- notes
+    def create_note(self, note: Note) -> Note:
+        nid = note.id or f"not_{uuid.uuid4().hex[:10]}"
+        with self._get_connection() as conn:
+            conn.execute(
+                "INSERT INTO notes (id, event_id, content, author) VALUES (?, ?, ?, ?)",
+                (nid, note.event_id, note.content, note.author),
+            )
+        return self.get_note(nid)  # type: ignore
+
+    def get_note(self, note_id: str) -> Optional[Note]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
+            if not row:
+                return None
+            return Note(**dict(row))
+
+    def list_notes(self, event_id: str) -> List[Note]:
+        with self._get_connection() as conn:
+            rows = conn.execute("SELECT * FROM notes WHERE event_id = ? ORDER BY created_at DESC", (event_id,)).fetchall()
+            return [Note(**dict(r)) for r in rows]
