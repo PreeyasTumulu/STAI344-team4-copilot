@@ -1,14 +1,18 @@
 """Pydantic data models for the Bicholia event planner workspace (COP-57)."""
 from datetime import date, datetime
 from enum import Enum
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 
 
 class EventStatus(str, Enum):
+    INQUIRY = "inquiry"
+    BOOKED = "booked"
     PLANNING = "planning"
+    FINAL_WEEK = "final_week"
     CONFIRMED = "confirmed"
     IN_PROGRESS = "in_progress"
+    DONE = "done"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
@@ -30,8 +34,11 @@ class VendorCategory(str, Enum):
 class AssignmentStatus(str, Enum):
     INQUIRY = "inquiry"
     QUOTED = "quoted"
+    BOOKED = "booked"
     CONTRACTED = "contracted"
+    DEPOSIT_PAID = "deposit_paid"
     CONFIRMED = "confirmed"
+    PAID_IN_FULL = "paid_in_full"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
@@ -75,6 +82,7 @@ class Vendor(BaseModel):
     phone: Optional[str] = None
     rating: Optional[float] = Field(default=None, ge=1.0, le=5.0)
     notes: Optional[str] = None
+    custom_fields: Optional[Dict[str, Any]] = None
     created_at: Optional[datetime] = None
 
 

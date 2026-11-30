@@ -22,16 +22,24 @@ from core.graph import CopilotGraph
 from core.llm_client import OllamaClient
 from core.rag.indexer import DocumentIndexer
 
-APP_TITLE = "AI Copilot"
-APP_ICON = "🤖"
+APP_TITLE = "Bicholia"
+APP_ICON = "💍"
 
 # (label, icon, one-line description) — single source for the home page cards and nav copy.
 PAGES = [
-    ("Chat", "💬", "Ask the copilot — streamed answers, sources and a metrics line."),
-    ("Today", "📅", "Morning brief, today's events and weather."),
-    ("Documents", "📄", "Index your files for retrieval and see their status."),
-    ("Settings", "⚙️", "Model and provider, cloud toggle, connections and voice."),
+    ("Chat", "💬", "Ask Bicholia — event-scoped assistant, vendor tools, and document RAG."),
+    ("Events", "🎉", "Events board by stage, budgets, vendor assignments, and checklists."),
+    ("Vendors", "🤝", "Vendor directory by category, ratings, custom fields, and assignments."),
+    ("Today", "📅", "Morning brief, upcoming events, and payments due."),
+    ("Documents", "📄", "Per-event contracts, quotes, floor plans, and RAG search."),
+    ("Settings", "⚙️", "Model and provider, cloud toggle, custom fields, and voice."),
 ]
+
+
+def get_workspace_store():
+    """Returns the local WorkspaceStore instance."""
+    from core.workspace.store import WorkspaceStore
+    return WorkspaceStore()
 
 
 def selected_model() -> str:

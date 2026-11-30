@@ -31,11 +31,12 @@ st.markdown(
 )
 
 st.subheader("Pages")
-cols = st.columns(len(PAGES))
-for col, (name, icon, desc) in zip(cols, PAGES):
-    with col:
-        st.markdown(f"#### {icon} {name}")
-        st.caption(desc)
+cols = st.columns(3)
+for idx, (name, icon, desc) in enumerate(PAGES):
+    with cols[idx % 3]:
+        with st.container(border=True):
+            st.markdown(f"#### {icon} {name}")
+            st.caption(desc)
 
-st.info("Pick a page from the sidebar to get started — **Chat** is the home screen.", icon="👈")
+st.info("Pick a page from the sidebar to get started — **Events** and **Vendors** manage your celebrations and supplier directory.", icon="👈")
 st.caption("Sprint 4 · mid-term baseline · built on Ollama · LangGraph · Pydantic AI · Streamlit")
