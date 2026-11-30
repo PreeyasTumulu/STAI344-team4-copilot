@@ -1,24 +1,25 @@
-# AI Copilot – STAI344 Team 4444
+# Bicholia – STAI344 Team 4444
 
-A private, personal desktop copilot that runs on your own laptop. It answers from your files, summarises your day from your calendar, looks things up on the web, and carries out simple actions on your computer by text or voice, always asking before anything risky.
+**Bicholia** is a private assistant for **solo and small-team event planners** that runs on their own laptop. It keeps every event, vendor, payment and contract in one local workspace, connects to Google Calendar and Gmail, and answers or acts when asked by text, on the laptop or from a phone. Client data never goes to an external AI model unless the planner says yes.
 
-Built for **STAI344 Software & AI Project Management** with **Ollama** (local models), **LangGraph** (agent workflow), **Pydantic AI** (typed tools and outputs) and **Streamlit** (UI).
+Built for **STAI344 Software & AI Project Management** with **Ollama** (local models), **LangGraph** (agent workflow), **Pydantic AI** (typed tools and outputs) and **Streamlit** (UI, redesigned for Bicholia in Sprint 5).
 
-> **Status:** Sprint 2 – research and planning. The code on `main` is the starter baseline plus an early LangGraph loop; it will be restructured to the target architecture in Sprint 3 (see [PRD §4](docs/PRD.md#4-system-architecture)).
+> **Status:** Sprint 5 (23 Nov – 7 Dec 2026), the Bicholia pivot after the mid-term feedback. See [PRD v0.2](docs/PRD.md) and [Sprint 5](docs/sprints/S5.md). The code on `main` is the mid-term baseline (chat, RAG, cloud switch) plus the planner workspace data model (COP-57, `python scripts/seed_workspace.py` loads demo data); the tools, integrations and new UI are being built this sprint.
 
-## Planned features
+## Features
 
-| | Feature | Priority |
+| | Feature | Status |
 |---|---|---|
-| F1 | Local LLM engine (Ollama) with configurable models | Mid-term |
-| F2 | Ask questions about your own files (RAG with citations) | Mid-term |
-| F6 | Optional cloud models: Groq and OpenRouter | Mid-term |
-| F9 | Onboarding and personalization | End-term |
-| F5 | Web search, page reader, weather, news | End-term |
-| F3 | Computer automation: open apps, files, URLs (with confirmation) | End-term |
-| F8 | Calendar (Google / Outlook) and daily morning brief | End-term |
-| F4 | Voice: speak to it, hear answers | End-term |
-| F7 | App interactions, e.g. play a song on Spotify | Stretch |
+| F1 | Local LLM engine (Ollama) with configurable models | Done (mid-term) |
+| F2 | Questions over your files with citations, now per event | Done → per-event in S5 |
+| F6 | Optional cloud models (Groq, OpenRouter), off by default, behind the privacy prompt | Done → gated in S5 |
+| W1–W2 | Event workspace: events, vendors, assignments, tasks, payments, and event-scoped tools | S5 |
+| F8 | Google Calendar sync and holds | S5 |
+| F10 | Gmail vendor inbox (read-only, local triage) | S5 |
+| X3 | Egress gate: privacy prompt and audit log for every outbound call | S5 |
+| U1–U3 | Streamlit redesign: themes, Today widgets, events board, vendor directory | S5 |
+| M1 | Phone access through the laptop (home Wi-Fi or Tailscale) | S5 |
+| F9 | Onboarding and customisation | End-term |
 
 ## Documentation
 
@@ -28,7 +29,9 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 | [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) | How we work: Jira, Git/GitHub, PR reviews, Definition of Done, standups |
 | [docs/JIRA_BACKLOG.md](docs/JIRA_BACKLOG.md) | Sprint-by-sprint ticket plan |
 | [docs/setup.md](docs/setup.md) | Full local setup and troubleshooting |
-| [docs/research/](docs/research/) | Research spikes and decisions |
+| [docs/research/](docs/research/) | Research spikes and decisions (R12 persona, R13 local-first architecture, R14 Streamlit redesign) |
+| [docs/mockups/](docs/mockups/) | Bicholia frontend mock-ups for the team vote |
+| [docs/sprints/](docs/sprints/) | Sprint plans, standups and retros |
 
 ## Quick start
 
