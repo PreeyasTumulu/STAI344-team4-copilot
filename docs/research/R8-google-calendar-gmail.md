@@ -120,8 +120,9 @@ This also suits the egress gate: every call is a plain `requests` call to a know
 | Installs into the project venv without conflicts | ✓ (`pip check`: no broken requirements) |
 | Test suite after install | ✓ 159 passed, 1 skipped |
 | Runs up to the consent step without credentials | ✓ fails cleanly on the missing `data/google/client_secret.json` |
-| Live run on one member's account (today's events + 10 subjects) | **Pending**: needs the team's OAuth client (§5.2) |
-| Loopback consent on each laptop | **Pending**: Preeyas ☐ · Gayatri ☐ · Megh ☐ · Anton ☐ |
+| Live run on one member's account (today's events + 10 subjects) | ✓ 30 Nov 2026 on Preeyas's account with the `bicholia-dev` Desktop client in Testing mode: today's 1 event and the last 10 subjects printed, and `token.json` was saved |
+| Loopback consent on each laptop | Preeyas ☑ (30 Nov) · Gayatri ☐ · Megh ☐ · Anton ☐ |
+| Refresh token after 7 days in Testing mode | **Pending**: rerun around 7–8 Dec with the 30 Nov token and note whether it fails with `invalid_grant` |
 
 ### 5.2 Setup for the live run (once per team, about 10 minutes)
 
