@@ -14,7 +14,8 @@ from evals.run_evals import (
 )
 
 # r5_prompts.jsonl is the R5 spike's prompt list (evals/r5_cloud_latency.py), not an eval dataset.
-NOT_EVAL_DATASETS = {"r5_prompts.jsonl"}
+# vendor_emails.jsonl is scored by evals/email_extraction_eval.py (COP-56), not by run_evals.
+NOT_EVAL_DATASETS = {"r5_prompts.jsonl", "vendor_emails.jsonl"}
 # TEST_PLAN 4.2 asks for >= 20 % negative cases. COP-44 fixes the RAG mix at 14 answerable,
 # 3 two-chunk and 3 not-in-documents questions (15 %); raised in the COP-44 PR.
 NEGATIVE_SHARE_EXCEPTIONS = {"rag": 0.15}

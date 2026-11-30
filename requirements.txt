@@ -21,5 +21,9 @@ langchain-core>=1.6,<2
 # Typed agent node with native tool calls (R3, COP-32); OpenAI-compatible API for Ollama, Groq and OpenRouter
 pydantic-ai-slim[openai]==2.62.0
 
+# Google Calendar and Gmail (R8, COP-55/56). Plain REST through google-auth; not
+# google-api-python-client, whose google-api-core needs protobuf >= 6 (Streamlit 1.32 needs < 5)
+google-auth-oauthlib==1.5.0
+
 # Testing
 pytest==8.1.1
