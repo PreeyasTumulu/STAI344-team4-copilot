@@ -151,7 +151,8 @@ def test_rescore_recomputes_passes_from_saved_answers(tmp_path):
 def test_dataset_is_valid(path):
     """TEST_PLAN 4: unique ids prefixed by the dataset name, known fields, >= 20 % negative cases."""
     allowed = {"id", "input", "expected_tool", "expected_args", "must_contain", "must_not_contain",
-               "should_refuse", "tags", "source", "expected_answer", "answerable", "notes"}
+               "should_refuse", "tags", "source", "expected_answer", "answerable", "notes",
+               "event_id", "vendor_id"}
     cases = load_dataset(path)
     name = os.path.splitext(os.path.basename(path))[0]
     assert cases

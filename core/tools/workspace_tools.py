@@ -56,10 +56,20 @@ class UpdateAssignmentStatusInput(BaseModel):
     status: str = Field(description="New status: inquiry, quoted, contracted, confirmed, completed, cancelled.")
 
 
+class SearchDocumentsInput(BaseModel):
+    query: str = Field(description="Search question or query to look up in contracts, vendor quotes, and floor plans.")
+    event_id: Optional[str] = Field(default=None, description="Event ID to scope document search to. If omitted and an event is active, it is scoped automatically.")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID to further filter documents to a specific vendor.")
+
+
 # ---------------------------------------------------------------- tool functions factory
 
-def build_workspace_tools(store: Optional[WorkspaceStore] = None) -> Dict[str, ToolSpec]:
-    """Builds the 7 workspace tools bound to a WorkspaceStore instance."""
+def build_workspace_tools(
+    store: Optional[WorkspaceStore] = None,
+    vector_store: Optional[Any] = None,
+    embedder: Optional[Any] = None,
+) -> Dict[str, ToolSpec]:
+    """Builds the workspace tools bound to a WorkspaceStore and VectorStore instance."""
     if store is None:
         store = WorkspaceStore()
 
@@ -205,6 +215,36 @@ def build_workspace_tools(store: Optional[WorkspaceStore] = None) -> Dict[str, T
         updated = store.update_assignment_status(assignment_id, valid_status)
         return f"Assignment '{assignment_id}' updated to {updated.status.value}."
 
+    def search_documents(
+        query: str,
+        event_id: Optional[str] = None,
+        vendor_id: Optional[str] = None,
+    ) -> str:
+        nonlocal vector_store, embedder
+        if vector_store is None:
+            from core.rag.store import VectorStore
+            vector_store = VectorStore()
+        if embedder is None:
+            from core.rag.embedder import EmbeddingClient
+            embedder = EmbeddingClient()
+        try:
+            query_emb = embedder.embed_text(query)
+            chunks = vector_store.search(query_emb, top_k=3, event_id=event_id, vendor_id=vendor_id)
+        except Exception as e:
+            return f"Error retrieving documents: {e}"
+
+        if not chunks:
+            scope = f" for event '{event_id}'" if event_id else ""
+            if vendor_id:
+                scope += f" (vendor '{vendor_id}')"
+            return f"No documents found{scope} matching query: {query}"
+
+        items = []
+        for c in chunks:
+            hdr = f"[Source: {c['filename']} | Page: {c['page']}]"
+            items.append(f"{hdr}\n{c['text']}")
+        return "\n\n---\n\n".join(items)
+
     return {
         "list_events": ToolSpec(
             schema=ListEventsInput,
@@ -247,5 +287,11 @@ def build_workspace_tools(store: Optional[WorkspaceStore] = None) -> Dict[str, T
             risk=ToolRisk.ACTION,
             description="[ACTION] Change vendor assignment contract status (quoted, contracted, confirmed, completed, cancelled). Requires user confirmation.",
             func=update_assignment_status
+        ),
+        "search_documents": ToolSpec(
+            schema=SearchDocumentsInput,
+            risk=ToolRisk.READ_ONLY,
+            description="Search per-event contracts, vendor quotes, and floor plans. Scoped to the event's documents.",
+            func=search_documents
         ),
     }

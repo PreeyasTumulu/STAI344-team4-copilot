@@ -14,55 +14,67 @@ if _ROOT not in sys.path:
 import streamlit as st
 
 from app.components.resources import get_indexer, render_sidebar_status
+from core.workspace.store import WorkspaceStore
 
 st.set_page_config(page_title="Documents — AI Copilot", page_icon="📄", layout="wide")
 render_sidebar_status()
 
 indexer = get_indexer()
+workspace_store = WorkspaceStore()
 
 st.session_state.setdefault("docs_last_folder", "")
 st.session_state.setdefault("docs_last_result", None)
+st.session_state.setdefault("docs_last_event_id", None)
 
 st.title("📄 Documents")
-st.caption("Index your PDFs so the copilot can answer from them, with citations.")
+st.caption("Index your PDFs and link them to events so Bicholia can answer from event contracts with citations.")
 
 _STATUS_ICON = {"indexed": "✅", "skipped": "⏭️", "empty": "⚪", "error": "❌"}
 
 
-def _index(path: str, force: bool) -> None:
+def _index(path: str, force: bool, event_id: str = None) -> None:
     """Run the indexer over a folder, streaming status into a st.status panel."""
     with st.status(f"Indexing PDFs in `{path}`…", expanded=True) as status:
         try:
-            result = indexer.index_directory(path, force=force)
+            result = indexer.index_directory(path, force=force, event_id=event_id)
         except Exception as exc:  # NotADirectoryError or an unexpected store failure
             status.update(label="Indexing failed", state="error")
             st.error(str(exc))
             return
         st.session_state["docs_last_folder"] = path
+        st.session_state["docs_last_event_id"] = event_id
         st.session_state["docs_last_result"] = result
+        ev_msg = f" · Linked to `{event_id}`" if event_id else ""
         status.update(
             label=(f"Done · {result['indexed']} indexed · {result['skipped']} skipped · "
-                   f"{result['errors']} error(s)"),
+                   f"{result['errors']} error(s){ev_msg}"),
             state="complete",
         )
 
 
 with st.container(border=True):
     st.subheader("Add a folder")
+    events = workspace_store.list_events()
+    event_options = {"(None / Global)": None}
+    for e in events:
+        event_options[f"{e.title} ({e.id})"] = e.id
+
     folder = st.text_input("Folder path", value=st.session_state["docs_last_folder"],
                            placeholder="/path/to/your/pdfs")
-    col_btn, col_force = st.columns([1, 2])
-    index_clicked = col_btn.button("Index folder", type="primary")
+    
+    col_event, col_force = st.columns([2, 1])
+    selected_event_label = col_event.selectbox("Link to Event (W-03)", options=list(event_options.keys()))
+    chosen_event_id = event_options[selected_event_label]
     force = col_force.checkbox("Force re-index (ignore unchanged files)")
 
-    if index_clicked:
+    if st.button("Index folder", type="primary"):
         clean = os.path.expanduser(folder.strip())
         if not clean:
             st.warning("Enter a folder path first.")
         elif not os.path.isdir(clean):
             st.error(f"Not a folder: `{folder}`")
         else:
-            _index(clean, force)
+            _index(clean, force, chosen_event_id)
 
 result = st.session_state["docs_last_result"]
 if result:
@@ -77,6 +89,7 @@ if result:
         rows.append({
             "": _STATUS_ICON.get(detail.get("status"), "•"),
             "File": detail.get("filename", "?"),
+            "Event": detail.get("event_id") or "—",
             "Status": detail.get("status", "?"),
             "Chunks": detail.get("chunk_count", 0),
             "Note": detail.get("reason") or detail.get("error") or "",
@@ -95,12 +108,18 @@ with st.container(border=True):
 
     if store_status["files"]:
         file_rows = [
-            {"File": f["filename"], "Chunks": f["chunk_count"], "Indexed at": f["indexed_at"]}
+            {
+                "File": f["filename"],
+                "Event": f.get("event_id") or "—",
+                "Vendor": f.get("vendor_id") or "—",
+                "Chunks": f["chunk_count"],
+                "Indexed at": f["indexed_at"]
+            }
             for f in store_status["files"]
         ]
         st.dataframe(file_rows, use_container_width=True, hide_index=True)
         if st.button("Re-index last folder (force)", disabled=not st.session_state["docs_last_folder"]):
-            _index(st.session_state["docs_last_folder"], force=True)
+            _index(st.session_state["docs_last_folder"], force=True, event_id=st.session_state.get("docs_last_event_id"))
             st.rerun()
     else:
         st.caption("No files indexed yet. Add a folder above to get started.")
