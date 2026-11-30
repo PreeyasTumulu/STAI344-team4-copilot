@@ -238,7 +238,8 @@ td.num, th.num { text-align: right; }
 
 /* ---------- Phone ---------- */
 .phone-stage { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; padding: 8px 0; }
-.phone { width: 340px; max-width: 100%; border-radius: 40px; border: 10px solid #23252b; background: var(--bg); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 680px; box-shadow: 0 20px 40px color-mix(in oklab, #000 18%, transparent); }
+/* 395 px outer = 375 px screen + 2 × 10 px bezel (the phone width the UI tickets test at). */
+.phone { width: 395px; max-width: 100%; border-radius: 40px; border: 10px solid #23252b; background: var(--bg); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 832px; box-shadow: 0 20px 40px color-mix(in oklab, #000 18%, transparent); }
 .phone-top { padding: 12px 16px 8px; display: grid; gap: 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .phone-body { overflow-y: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
 .phone-tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding: 6px 4px 10px; }
@@ -274,7 +275,7 @@ td.num, th.num { text-align: right; }
 <div class="wrap">
   <header class="intro">
     <h1>Bicholia mock-ups</h1>
-    <p>Three directions for the Streamlit redesign (COP-70, vote in COP-66), all showing the same planner, Riya, on Monday 23 November with four events on the go. Switch the direction, try each screen, then vote in the team channel by Wednesday 25 November. Widgets reorder with arrows rather than drag-and-drop so every direction can be built in Streamlit. Everything here is example data.</p>
+    <p>Three directions for the Streamlit redesign (COP-70, vote in COP-66), all showing the same planner, Riya, on Monday 23 November with four events on the go. Switch the direction, try each screen, then vote in the team channel by Wednesday 25 November. Widgets reorder with arrows rather than drag-and-drop so every direction can be built in Streamlit. The phone screen is 375 px wide. How the colours map to Streamlit's theme is in <code>theme-presets.md</code> next to this file. Everything here is example data.</p>
   </header>
 
   <section class="controls" aria-label="Mock-up controls">
@@ -313,13 +314,15 @@ td.num, th.num { text-align: right; }
   var INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
   var money = function (n) { return INR.format(n); };
   var STAGES = ["Enquired", "Quoted", "Booked", "Deposit", "Paid"];
-  var STAGE_LABEL = { Enquired: "Enquired", Quoted: "Quoted", Booked: "Booked", Deposit: "Deposit paid", Paid: "Paid in full" };
+  // Labels follow the assignment statuses built in COP-57 (core/workspace/models.py). Deposits and
+  // balances are payment rows, shown in the Payments due widget.
+  var STAGE_LABEL = { Enquired: "Inquiry", Quoted: "Quoted", Booked: "Contracted", Deposit: "Confirmed", Paid: "Completed" };
 
   var events = [
     { id: "mehta", name: "Mehta wedding", type: "Wedding", date: new Date(2026, 11, 5), venue: "Ritz Lawns, Pune", guests: 450, budget: 1800000, status: "Planning", client: "Anjali & Dev Mehta" },
     { id: "kapoor", name: "Kapoor 40th birthday", type: "Birthday", date: new Date(2026, 11, 12), venue: "The Terrace, Koregaon Park", guests: 80, budget: 350000, status: "Planning", client: "Nikhil Kapoor" },
-    { id: "nimbus", name: "Nimbus product launch", type: "Corporate", date: new Date(2026, 11, 18), venue: "Hyatt Ballroom, Viman Nagar", guests: 220, budget: 900000, status: "Booked", client: "Nimbus Tech, events team" },
-    { id: "reunion", name: "Class of 2016 reunion", type: "Reunion", date: new Date(2027, 0, 9), venue: "Venue not chosen", guests: 120, budget: 250000, status: "Inquiry", client: "Alumni committee" }
+    { id: "nimbus", name: "Nimbus product launch", type: "Corporate", date: new Date(2026, 11, 18), venue: "Hyatt Ballroom, Viman Nagar", guests: 220, budget: 900000, status: "Confirmed", client: "Nimbus Tech, events team" },
+    { id: "reunion", name: "Class of 2016 reunion", type: "Reunion", date: new Date(2027, 0, 9), venue: "Venue not chosen", guests: 120, budget: 250000, status: "Planning", client: "Alumni committee" }
   ];
   var vendors = [
     { id: "saffron", name: "Saffron Kitchen", cat: "Catering", rating: 5, phone: "+91 90000 10001", email: "events@saffron.example.com", fields: { "Per plate (veg)": "₹1,450", "Per plate (non-veg)": "₹1,750", "Live counters": "Chaat, dosa" }, note: "Needs final count 7 days before." },
@@ -586,7 +589,7 @@ td.num, th.num { text-align: right; }
       '<div class="msg user"><p>What does the caterer contract say about cancellation?</p></div>' +
       '<div class="msg bot"><p>Saffron Kitchen keeps the deposit if you cancel less than 30 days before the event. Cancelling 30 to 60 days out refunds half of it. The guest count can change by up to 10% until 7 days before.</p><div class="row"><span class="chip">Saffron_Kitchen_contract.pdf · p. 4</span><span class="chip">p. 5</span></div><span class="metrics">qwen3:8b · local · first token 0.5 s · 2.3 s · 162 tokens</span></div>' +
       '<div class="msg user"><p>Book Lumen Lights for the stage lighting at ₹1,80,000 and remind me to send them the stage plan by Friday.</p></div>' +
-      '<div class="msg bot"><p>I can do both. Please confirm:</p>' + card("assign", "assign_vendor(event = Mehta wedding, vendor = Lumen Lights, role = Stage lighting, amount = " + money(180000) + ")", "Lumen Lights is now Booked for the Mehta wedding.") + card("task", "add_task(event = Mehta wedding, title = Send stage plan to Lumen Lights, due = Fri 27 Nov)", "Task added for Friday 27 November.") + "</div>" +
+      '<div class="msg bot"><p>I can do both. Please confirm:</p>' + card("assign", "assign_vendor(event = Mehta wedding, vendor = Lumen Lights, role = Stage lighting, amount = " + money(180000) + ")", "Lumen Lights is now Contracted for the Mehta wedding.") + card("task", "add_task(event = Mehta wedding, title = Send stage plan to Lumen Lights, due = Fri 27 Nov)", "Task added for Friday 27 November.") + "</div>" +
       '<div class="msg user"><p>How much budget is left, and which quotes are still open?</p></div>' + priv +
       '</div><form class="composer" id="composer"><input id="chat-input" placeholder="Ask about the Mehta wedding" aria-label="Message"><button type="button" class="btn ghost" aria-label="Voice">' + icon("mic") + '</button><button type="submit" class="btn primary" aria-label="Send">' + icon("send", 16) + "</button></form>";
   }
