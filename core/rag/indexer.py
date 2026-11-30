@@ -27,10 +27,16 @@ class DocumentIndexer:
         self.embedder = embedder or EmbeddingClient()
         self.store = store or VectorStore()
 
-    def index_file(self, file_path: str, force: bool = False) -> Dict[str, Any]:
+    def index_file(
+        self,
+        file_path: str,
+        force: bool = False,
+        event_id: Optional[str] = None,
+        vendor_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Indexes a single PDF file with change-detection skipping.
 
-        If the file has not changed, skips re-indexing.
+        If the file has not changed (and event/vendor tags match), skips re-indexing.
         If the file has changed, replaces existing chunks with new embeddings.
         """
         if not os.path.exists(file_path):
@@ -39,14 +45,22 @@ class DocumentIndexer:
         filename = os.path.basename(file_path)
         file_hash = calculate_file_hash(file_path)
 
-        # Change detection: check if already indexed with matching hash
+        # Change detection: check if already indexed with matching hash and tags
         existing = self.store.get_file_metadata(filename)
-        if existing and existing.get("file_hash") == file_hash and not force:
+        if (
+            existing
+            and existing.get("file_hash") == file_hash
+            and existing.get("event_id") == event_id
+            and existing.get("vendor_id") == vendor_id
+            and not force
+        ):
             return {
                 "filename": filename,
                 "status": "skipped",
                 "reason": "unchanged",
                 "chunk_count": existing.get("chunk_count", 0),
+                "event_id": event_id,
+                "vendor_id": vendor_id,
             }
 
         # Parse PDF
@@ -57,6 +71,8 @@ class DocumentIndexer:
                 "status": "empty",
                 "reason": "no text extracted",
                 "chunk_count": 0,
+                "event_id": event_id,
+                "vendor_id": vendor_id,
             }
 
         # Chunk pages
@@ -67,16 +83,26 @@ class DocumentIndexer:
         embeddings = self.embedder.embed_batch(texts)
 
         # Store chunks and vectors
-        self.store.insert_chunks(filename, file_path, file_hash, chunks, embeddings)
+        self.store.insert_chunks(
+            filename, file_path, file_hash, chunks, embeddings, event_id=event_id, vendor_id=vendor_id
+        )
 
         return {
             "filename": filename,
             "status": "indexed",
             "page_count": len(pages),
             "chunk_count": len(chunks),
+            "event_id": event_id,
+            "vendor_id": vendor_id,
         }
 
-    def index_directory(self, dir_path: str, force: bool = False) -> Dict[str, Any]:
+    def index_directory(
+        self,
+        dir_path: str,
+        force: bool = False,
+        event_id: Optional[str] = None,
+        vendor_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Indexes all PDF documents in a folder and reports status for the UI."""
         if not os.path.isdir(dir_path):
             raise NotADirectoryError(f"Directory not found: {dir_path}")
@@ -91,7 +117,9 @@ class DocumentIndexer:
                 if file.lower().endswith(".pdf"):
                     full_path = os.path.join(root, file)
                     try:
-                        res = self.index_file(full_path, force=force)
+                        res = self.index_file(
+                            full_path, force=force, event_id=event_id, vendor_id=vendor_id
+                        )
                         results.append(res)
                         if res["status"] == "indexed":
                             indexed_count += 1
@@ -107,10 +135,12 @@ class DocumentIndexer:
 
         return {
             "directory": dir_path,
+            "event_id": event_id,
+            "vendor_id": vendor_id,
             "total_files": len(results),
             "indexed": indexed_count,
             "skipped": skipped_count,
             "errors": error_count,
             "details": results,
-            "store_status": self.store.get_status(),
+            "store_status": self.store.get_status(event_id=event_id),
         }

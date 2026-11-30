@@ -44,7 +44,9 @@ class VectorStore:
                     file_path TEXT NOT NULL,
                     file_hash TEXT NOT NULL,
                     indexed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    chunk_count INTEGER NOT NULL
+                    chunk_count INTEGER NOT NULL,
+                    event_id TEXT,
+                    vendor_id TEXT
                 )
             """)
             conn.execute("""
@@ -56,10 +58,27 @@ class VectorStore:
                     text TEXT NOT NULL,
                     raw_text TEXT NOT NULL,
                     embedding BLOB NOT NULL,
+                    event_id TEXT,
+                    vendor_id TEXT,
                     FOREIGN KEY (filename) REFERENCES document_files(filename) ON DELETE CASCADE
                 )
             """)
+            # Schema migration for existing tables created before COP-59
+            f_cols = [r["name"] for r in conn.execute("PRAGMA table_info(document_files)").fetchall()]
+            if "event_id" not in f_cols:
+                conn.execute("ALTER TABLE document_files ADD COLUMN event_id TEXT")
+            if "vendor_id" not in f_cols:
+                conn.execute("ALTER TABLE document_files ADD COLUMN vendor_id TEXT")
+
+            c_cols = [r["name"] for r in conn.execute("PRAGMA table_info(document_chunks)").fetchall()]
+            if "event_id" not in c_cols:
+                conn.execute("ALTER TABLE document_chunks ADD COLUMN event_id TEXT")
+            if "vendor_id" not in c_cols:
+                conn.execute("ALTER TABLE document_chunks ADD COLUMN vendor_id TEXT")
+
             conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_filename ON document_chunks(filename)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_event_id ON document_chunks(event_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_vendor_id ON document_chunks(vendor_id)")
             conn.commit()
 
     def get_file_metadata(self, filename: str) -> Optional[Dict[str, Any]]:
@@ -84,20 +103,24 @@ class VectorStore:
         file_hash: str,
         chunks: List[Dict[str, Any]],
         embeddings: List[List[float]],
+        event_id: Optional[str] = None,
+        vendor_id: Optional[str] = None,
     ) -> None:
-        """Inserts or replaces all chunks and embeddings for a document."""
+        """Inserts or replaces all chunks and embeddings for a document with optional event/vendor tags."""
         self.delete_file_chunks(filename)
         with self._get_connection() as conn:
             conn.execute(
-                "INSERT INTO document_files (filename, file_path, file_hash, chunk_count) VALUES (?, ?, ?, ?)",
-                (filename, file_path, file_hash, len(chunks)),
+                "INSERT INTO document_files (filename, file_path, file_hash, chunk_count, event_id, vendor_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (filename, file_path, file_hash, len(chunks), event_id, vendor_id),
             )
             for chunk, emb in zip(chunks, embeddings):
                 emb_bytes = np.array(emb, dtype=np.float32).tobytes()
+                c_event_id = chunk.get("event_id", event_id)
+                c_vendor_id = chunk.get("vendor_id", vendor_id)
                 conn.execute(
                     """
-                    INSERT INTO document_chunks (chunk_id, filename, page, chunk_index, text, raw_text, embedding)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO document_chunks (chunk_id, filename, page, chunk_index, text, raw_text, embedding, event_id, vendor_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         chunk["chunk_id"],
@@ -107,14 +130,36 @@ class VectorStore:
                         chunk["text"],
                         chunk["raw_text"],
                         emb_bytes,
+                        c_event_id,
+                        c_vendor_id,
                     ),
                 )
             conn.commit()
 
-    def search(self, query_embedding: List[float], top_k: int = 3) -> List[Dict[str, Any]]:
-        """Finds top-k most similar chunks using vectorized cosine similarity."""
+    def search(
+        self,
+        query_embedding: List[float],
+        top_k: int = 3,
+        event_id: Optional[str] = None,
+        vendor_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Finds top-k most similar chunks using vectorized cosine similarity.
+        Optionally pre-filters chunks by event_id and/or vendor_id before ranking.
+        """
+        sql = "SELECT chunk_id, filename, page, chunk_index, text, raw_text, embedding, event_id, vendor_id FROM document_chunks"
+        params: List[Any] = []
+        conditions: List[str] = []
+        if event_id is not None:
+            conditions.append("event_id = ?")
+            params.append(event_id)
+        if vendor_id is not None:
+            conditions.append("vendor_id = ?")
+            params.append(vendor_id)
+        if conditions:
+            sql += " WHERE " + " AND ".join(conditions)
+
         with self._get_connection() as conn:
-            rows = conn.execute("SELECT chunk_id, filename, page, chunk_index, text, raw_text, embedding FROM document_chunks").fetchall()
+            rows = conn.execute(sql, tuple(params)).fetchall()
 
         if not rows:
             return []
@@ -124,13 +169,15 @@ class VectorStore:
         if q_norm == 0:
             return []
 
-        ids, filenames, pages, texts, vectors = [], [], [], [], []
+        ids, filenames, pages, texts, vectors, ev_ids, vn_ids = [], [], [], [], [], [], []
         for r in rows:
             ids.append(r["chunk_id"])
             filenames.append(r["filename"])
             pages.append(r["page"])
             texts.append(r["text"])
             vectors.append(np.frombuffer(r["embedding"], dtype=np.float32))
+            ev_ids.append(r["event_id"])
+            vn_ids.append(r["vendor_id"])
 
         doc_matrix = np.vstack(vectors)  # Shape: (N, D)
         doc_norms = np.linalg.norm(doc_matrix, axis=1)
@@ -149,17 +196,32 @@ class VectorStore:
                 "page": pages[idx],
                 "text": texts[idx],
                 "score": float(similarities[idx]),
+                "event_id": ev_ids[idx],
+                "vendor_id": vn_ids[idx],
             })
         return results
 
-    def get_status(self) -> Dict[str, Any]:
-        """Returns inventory summary of indexed files and chunks."""
+    def get_status(self, event_id: Optional[str] = None) -> Dict[str, Any]:
+        """Returns inventory summary of indexed files and chunks, optionally filtered by event_id."""
         with self._get_connection() as conn:
-            files = conn.execute("SELECT filename, file_path, indexed_at, chunk_count FROM document_files").fetchall()
-            total_chunks = conn.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0]
+            if event_id is not None:
+                files = conn.execute(
+                    "SELECT filename, file_path, indexed_at, chunk_count, event_id, vendor_id FROM document_files WHERE event_id = ?",
+                    (event_id,),
+                ).fetchall()
+                total_chunks = conn.execute(
+                    "SELECT COUNT(*) FROM document_chunks WHERE event_id = ?",
+                    (event_id,),
+                ).fetchone()[0]
+            else:
+                files = conn.execute(
+                    "SELECT filename, file_path, indexed_at, chunk_count, event_id, vendor_id FROM document_files"
+                ).fetchall()
+                total_chunks = conn.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0]
 
         return {
             "total_files": len(files),
             "total_chunks": total_chunks,
+            "event_id": event_id,
             "files": [dict(f) for f in files],
         }
