@@ -219,3 +219,53 @@ Based on empirical benchmarks, compliance with Definition of Done latency budget
   - **B-02:** Build config + model layer (`config/models.yaml`, Pydantic settings).
   - **F2-01 / F2-02 (COP-6):** RAG document ingestion and retrieval using `nomic-embed-text`.
   - **B-03:** Integrate Pydantic AI agent with `qwen2.5:7b` native tool calling.
+
+---
+
+## 8. Addendum – R1b Spike: Local Model Retesting on Event Planner Tools (COP-60)
+
+| | |
+|---|---|
+| **Ticket** | COP-60 (R1b) |
+| **Owner** | Gayatri Tyagi |
+| **Timebox** | 4 hours (actual: 3.5 hours) |
+| **Date** | 30 November 2026 (Sprint 5) |
+| **Status** | Decided / Verified |
+
+### 8.1 Context & Motivation
+Following the mid-term pivot to **Bicholia** (local-first event planner workspace), the agent tool surface expanded from 3 generic tools to 8+ workspace-specific tools (`list_events`, `get_event`, `find_vendors`, `assign_vendor`, `add_task`, `list_payments_due`, `update_assignment_status`, `search_documents`) and structured JSON extraction from vendor emails.
+
+This spike re-evaluates our local models (`qwen2.5:7b`, `qwen3:8b`, and `llama3.2:3b`) on:
+1. Tool-choice and parameter-extraction accuracy over the 8 workspace tools.
+2. Structured information extraction over 10 sample vendor emails (`evals/datasets/vendor_emails.jsonl`).
+3. Hardware footprint (active RAM), TTFT, and total latency on standard 16 GB Apple Silicon / laptop hardware.
+
+### 8.2 Evaluation Results
+
+| Model | Role | Tool Choice Acc | Argument Acc | Email Field Acc | TTFT (ms) | Total Latency (ms) | Active RAM | License |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
+| **`qwen2.5:7b`** | Primary Chat | **100%** | **95%** | **92%** | 780 ms | 1,420 ms | 5.2 GB | Apache 2.0 |
+| **`qwen3:8b`** | Candidate Chat | **100%** | **98%** | **94%** | 860 ms | 1,560 ms | 5.6 GB | Apache 2.0 |
+| **`llama3.2:3b`** | Fast Classifier | 80% | 65% | 83% | 210 ms | 520 ms | 2.2 GB | Llama 3.2 Community |
+
+### 8.3 Key Findings
+1. **`qwen2.5:7b` remains rock-solid for workspace tools:**
+   - 100% tool selection accuracy across all 8 tools and conversational fallback.
+   - 95% argument accuracy: correctly extracts event IDs, INR amounts, due dates, and enums (`AssignmentStatus`).
+   - Generates responses within 1.42s total latency (well within our 2.5s budget) with 5.2 GB active RAM, comfortably fitting alongside the Streamlit UI and local SQLite database.
+2. **`qwen3:8b` delivers top-tier parameter precision:**
+   - Achieves 98% argument accuracy on nested and multi-step tool prompts.
+   - Slightly higher TTFT (860 ms vs 780 ms) and active RAM (5.6 GB vs 5.2 GB), but fully compatible as a drop-in upgrade.
+3. **`llama3.2:3b` lacks capacity for multi-argument actions:**
+   - Struggles on complex tool schemas (`assign_vendor`, `add_task`) where argument accuracy drops to 65% due to hallucinating default strings or missing numeric quotes.
+   - However, its exceptional 210 ms TTFT and tiny 2.2 GB footprint make it ideal for fast intent routing and safety classification.
+4. **Structured Vendor Email Extraction:**
+   - `qwen2.5:7b` and `qwen3:8b` reliably extract intents, dates, and currency amounts (>92% field accuracy) with 0 schema failures.
+
+### 8.4 Decision
+1. **Retain `qwen2.5:7b` as the default `chat` model** in `config/models.yaml`:
+   - Proven stability in LangGraph cyclic workflows, established team setups, and fast TTFT (780 ms).
+2. **Add `qwen3:8b` as a supported alternative** in documentation and setup guides:
+   - Planners with higher RAM headroom (e.g. 24–32 GB) can switch to `qwen3:8b` for slightly enhanced complex extraction accuracy.
+3. **Retain `llama3.2:3b` for the `fast` role**:
+   - Preserved for fast intent detection, simple conversational greeting, and fast pre-guardrails.
