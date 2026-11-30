@@ -93,3 +93,38 @@ with st.container(border=True):
         st.markdown(f"- `{env_var}` · {mark}")
 
     st.caption("This toggle is session-only. For a permanent default set `CLOUD_ENABLED=true` in `.env`.")
+
+# ---- Vendor Category Custom Fields (COP-69 / U-12) ------------------------
+with st.container(border=True):
+    st.subheader("Vendor Category Custom Fields (U-12)")
+    st.caption("Define category-specific fields displayed when creating or evaluating vendors.")
+
+    DEFAULT_TEMPLATES = {
+        "catering": "per_plate_price (INR), dietary (veg/non-veg/jain), min_guarantee_guests",
+        "venue": "guest_capacity, curfew_time, damage_deposit_inr, outside_catering_allowed",
+        "photography": "deliverables_summary, drone_coverage, raw_footage_policy",
+        "videography": "trailer_length, resolution_4k, delivery_days",
+        "music_dj": "sound_setup_included, overtime_hourly_rate, genres",
+        "florist": "mandap_included, imported_flowers, setup_start_hours",
+        "decor": "theme_palette, lighting_rig, teardown_curfew",
+        "hair_makeup": "bridal_hd_makeup, drape_assistance, team_size",
+        "invitations": "digital_card, physical_box_card, calligraphy",
+        "transport": "fleet_type, hourly_rate, driver_allowance",
+        "other": "service_scope, payment_terms",
+    }
+
+    if "category_custom_templates" not in st.session_state:
+        st.session_state["category_custom_templates"] = DEFAULT_TEMPLATES.copy()
+
+    cat_choice = st.selectbox("Select Vendor Category to Inspect / Configure", list(DEFAULT_TEMPLATES.keys()))
+    current_val = st.session_state["category_custom_templates"].get(cat_choice, "")
+
+    new_val = st.text_input(
+        f"Custom Specifications for '{cat_choice.title()}'",
+        value=current_val,
+        help="Comma-separated field names and types.",
+    )
+    if st.button("Update Category Template"):
+        st.session_state["category_custom_templates"][cat_choice] = new_val
+        st.success(f"Updated specifications for {cat_choice.title()}!")
+        st.rerun()

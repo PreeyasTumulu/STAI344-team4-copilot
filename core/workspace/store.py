@@ -1,5 +1,6 @@
 """Workspace SQLite persistence store for Bicholia event planner workspace (COP-57)."""
 import os
+import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -59,6 +60,11 @@ class WorkspaceStore:
                 self._migrate_v1(conn)
                 conn.execute("INSERT INTO schema_version (version) VALUES (1)")
 
+            # Column migration for vendors table
+            v_cols = [r["name"] for r in conn.execute("PRAGMA table_info(vendors)").fetchall()]
+            if v_cols and "custom_fields" not in v_cols:
+                conn.execute("ALTER TABLE vendors ADD COLUMN custom_fields TEXT")
+
     def _migrate_v1(self, conn: sqlite3.Connection) -> None:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS clients (
@@ -96,6 +102,7 @@ class WorkspaceStore:
                 phone TEXT,
                 rating REAL,
                 notes TEXT,
+                custom_fields TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -231,14 +238,26 @@ class WorkspaceStore:
         return self.get_event(event_id)
 
     # ---------------------------------------------------------------- vendors
+    def _row_to_vendor(self, row: sqlite3.Row) -> Vendor:
+        d = dict(row)
+        if d.get("custom_fields") and isinstance(d["custom_fields"], str):
+            try:
+                d["custom_fields"] = json.loads(d["custom_fields"])
+            except Exception:
+                d["custom_fields"] = {}
+        elif not d.get("custom_fields"):
+            d["custom_fields"] = {}
+        return Vendor(**d)
+
     def create_vendor(self, vendor: Vendor) -> Vendor:
         vid = vendor.id or f"ven_{uuid.uuid4().hex[:10]}"
         cat_val = vendor.category.value if isinstance(vendor.category, VendorCategory) else str(vendor.category)
+        cf_val = json.dumps(vendor.custom_fields) if vendor.custom_fields else None
         with self._get_connection() as conn:
             conn.execute(
-                """INSERT INTO vendors (id, name, category, contact_name, email, phone, rating, notes)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (vid, vendor.name, cat_val, vendor.contact_name, vendor.email, vendor.phone, vendor.rating, vendor.notes),
+                """INSERT INTO vendors (id, name, category, contact_name, email, phone, rating, notes, custom_fields)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (vid, vendor.name, cat_val, vendor.contact_name, vendor.email, vendor.phone, vendor.rating, vendor.notes, cf_val),
             )
         return self.get_vendor(vid)  # type: ignore
 
@@ -247,7 +266,7 @@ class WorkspaceStore:
             row = conn.execute("SELECT * FROM vendors WHERE id = ?", (vendor_id,)).fetchone()
             if not row:
                 return None
-            return Vendor(**dict(row))
+            return self._row_to_vendor(row)
 
     def list_vendors(self, category: Optional[str] = None) -> List[Vendor]:
         with self._get_connection() as conn:
@@ -255,7 +274,23 @@ class WorkspaceStore:
                 rows = conn.execute("SELECT * FROM vendors WHERE category = ? ORDER BY name ASC", (category,)).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM vendors ORDER BY name ASC").fetchall()
-            return [Vendor(**dict(r)) for r in rows]
+            return [self._row_to_vendor(r) for r in rows]
+
+    def update_vendor(self, vendor_id: str, updates: Dict[str, Any]) -> Optional[Vendor]:
+        allowed = {"name", "category", "contact_name", "email", "phone", "rating", "notes", "custom_fields"}
+        fields = {k: v for k, v in updates.items() if k in allowed}
+        if not fields:
+            return self.get_vendor(vendor_id)
+        if "category" in fields and isinstance(fields["category"], VendorCategory):
+            fields["category"] = fields["category"].value
+        if "custom_fields" in fields and isinstance(fields["custom_fields"], dict):
+            fields["custom_fields"] = json.dumps(fields["custom_fields"])
+
+        clauses = [f"{k} = ?" for k in fields]
+        params = list(fields.values()) + [vendor_id]
+        with self._get_connection() as conn:
+            conn.execute(f"UPDATE vendors SET {', '.join(clauses)} WHERE id = ?", params)
+        return self.get_vendor(vendor_id)
 
     # ---------------------------------------------------------------- assignments
     def create_assignment(self, assignment: Assignment) -> Assignment:
