@@ -127,6 +127,11 @@ Privacy settings to turn on before you send personal documents (R5, section 6):
 
 Answers from cloud models leave your computer and need an internet connection.
 
+### Google Calendar and Gmail (optional)
+
+Follow [google-setup.md](google-setup.md). It covers the OAuth client file, signing in once in
+the browser, and fixes for common errors.
+
 ## 8. Run the app
 
 Run from the repository root:

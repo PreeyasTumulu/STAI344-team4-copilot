@@ -125,6 +125,8 @@ This also suits the egress gate: every call is a plain `requests` call to a know
 
 ### 5.2 Setup for the live run (once per team, about 10 minutes)
 
+Step-by-step for every member, with fixes for common errors: [docs/google-setup.md](../google-setup.md).
+
 1. In Google Cloud Console, create the project `bicholia-dev`.
 2. Enable the **Google Calendar API** and the **Gmail API**.
 3. On the **OAuth consent screen**:
