@@ -23,3 +23,5 @@ class AgentState(TypedDict):
     model_index: int
     metrics: Dict[str, Any]
     error: Optional[str]
+    # Pinned/active event in the workspace (COP-58)
+    active_event_id: Optional[str]

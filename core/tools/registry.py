@@ -143,14 +143,21 @@ class ToolSpec:
     func: Callable[..., str]
 
 
-def default_tools() -> Dict[str, ToolSpec]:
-    """The tools the copilot graph offers the model, built from ToolRegistry.TOOL_SCHEMAS."""
+def default_tools(include_legacy: bool = True) -> Dict[str, ToolSpec]:
+    """The tools the copilot graph offers the model.
+    Includes the Bicholia workspace tools (COP-58) and legacy project tools.
+    """
     funcs = {
         "search_knowledge_base": ToolRegistry.search_knowledge_base,
         "calculate_token_budget": ToolRegistry.calculate_token_budget,
         "get_system_health": lambda: ToolRegistry.get_system_health(),
     }
-    return {
-        name: ToolSpec(meta["schema"], meta["risk"], meta["description"], funcs[name])
-        for name, meta in ToolRegistry.TOOL_SCHEMAS.items()
-    }
+    tools = {}
+    if include_legacy:
+        tools.update({
+            name: ToolSpec(meta["schema"], meta["risk"], meta["description"], funcs[name])
+            for name, meta in ToolRegistry.TOOL_SCHEMAS.items()
+        })
+    from core.tools.workspace_tools import build_workspace_tools
+    tools.update(build_workspace_tools())
+    return tools
