@@ -6,9 +6,9 @@
 | **Team** | Team 4444 – Preeyas Tumulu (Scrum Master), Gayatri Tyagi, Megh Vyas, Anton Raj |
 | **Jira** | Space "AI Copilot (Team 4444)", key `COP` |
 | **Repo** | https://github.com/PreeyasTumulu/STAI344-team4-copilot |
-| **Status** | v0.2 – Bicholia pivot after the mid-term (COP-53), for review in Sprint 5 planning |
+| **Status** | v0.2 – Bicholia pivot after the mid-term (COP-53), adopted at Sprint 5 planning (23 Nov 2026) |
 | **Owner** | Scrum Master (changes only via a ticketed PR) |
-| **Last updated** | 22 Nov 2026 |
+| **Last updated** | 30 Nov 2026 |
 
 > **What changed in v0.2.** At the mid-term demo the faculty said the copilot had no specific
 > target user. We now build for **one user: the solo or small-team event planner**, and the
@@ -131,10 +131,12 @@ Priority: **P0** = core of the pivot, needed for end-term; **P1** = end-term if 
 ### W1 – Event workspace
 - **Story:** As a planner, all my events, vendors, who is booked for what, tasks and payments are in
   one place on my laptop.
-- Tables: client, event, vendor, assignment, payment, task, timeline item, calendar entry, email,
-  document ([R13 §6](research/R13-local-first-architecture.md#6-data-model-projects--events)).
-- Vendor status: `Enquired → Quoted → Booked → Deposit paid → Paid in full` (+ Cancelled).
-- Event status: `Inquiry → Booked → Planning → Final week → Done`.
+- Tables built in COP-57: clients, events, vendors, assignments, payments, tasks, notes. Calendar
+  entries, emails and documents are added by COP-55, COP-56 and COP-59; the timeline in S6
+  ([R13 §6](research/R13-local-first-architecture.md#6-data-model-projects--events)).
+- Assignment status: `inquiry → quoted → contracted → confirmed → completed` (+ `cancelled`).
+  Deposits and balances are payment rows (`pending`, `paid`, `overdue`, `cancelled`).
+- Event status: `planning`, `confirmed`, `in_progress`, `completed`, `cancelled`.
 - **Acceptance:** seed data (3 events, 12 vendors) loads; all repository methods tested; no
   network code in the module.
 
@@ -333,8 +335,9 @@ The current code (`core/wrapper.py`, `core/graph.py`, `core/tools.py`, `app/ui.p
 ## 6. UI plan
 
 The UI stays in **Streamlit** (required by the course stack and the demo rules) and is redesigned
-inside it: newer Streamlit, theme tokens + custom CSS, card widgets and `st.navigation`
-([R13 §8](research/R13-local-first-architecture.md#8-frontend-stack)).
+inside it: Streamlit 1.67, theme tokens + custom CSS, card widgets and `st.navigation`
+([R13 §8](research/R13-local-first-architecture.md#8-frontend-stack); capability check and
+workarounds in [R14](research/R14-frontend-revamp.md)).
 Three mock-up directions are in [docs/mockups/bicholia-mockups.html](mockups/bicholia-mockups.html):
 **A. Studio** (calm sidebar workspace), **B. Atelier** (warm, editorial, card-based), **C. Control
 room** (dense, dark-first). Each shows the same screens so the vote compares like with like.
@@ -352,7 +355,8 @@ room** (dense, dark-first). Each shows the same screens so the vote compares lik
 **Always visible:** event switcher, privacy chip (Local / External), Ollama status.
 
 **Themes:** tokens for colour, type and radius in one file; Light and Dark; accent presets
-(Marigold, Indigo, Rose, Teal). Saved per device.
+(Marigold, Indigo, Rose, Teal). Saved in the local profile, so the accent is per install, not
+per browser: laptop and phone change together ([R14 §5](research/R14-frontend-revamp.md)).
 
 ## 7. Data, privacy and security
 
@@ -460,7 +464,8 @@ Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pi
 
 ## 13. Open questions
 
-1. **[DECIDE]** Mock-up direction A, B or C (COP-66, by Wed 25 Nov). The stack stays Streamlit.
+1. **[DECIDE]** Mock-up direction A, B or C (COP-66, Anton; the vote planned for Wed 25 Nov has
+   not happened yet). The stack stays Streamlit.
 2. **[DECIDE]** Default chat model after COP-60 (qwen3:8b or keep qwen2.5:7b).
 3. **[DECIDE]** End-term date and whether S6 is the last sprint.
 4. **[DECIDE]** Currency and locale defaults for the demo (INR / en-IN proposed).
@@ -471,3 +476,4 @@ Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pi
 |---|---|---|---|
 | 0.1 | 22 Oct 2026 | COP-21 | First draft |
 | 0.2 | 22 Nov 2026 | COP-53 | Bicholia pivot: event-planner target user, workspace and vendor features, Google Calendar + Gmail, egress gate and privacy prompt, Streamlit redesign, phone access, 2-week sprints. F3 and F7 dropped |
+| 0.2.1 | 30 Nov 2026 | COP-53 | Adopted at Sprint 5 planning; W1 tables and statuses match the COP-57 code; Streamlit 1.67 and R14 linked; accent is per install |

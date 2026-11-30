@@ -6,7 +6,7 @@
 | **Owner** | Preeyas |
 | **Timebox** | 6 hours |
 | **Date** | 22 Nov 2026 |
-| **Status** | Presented, waiting for team sign-off on 23 Nov |
+| **Status** | Decided (Sprint 5 planning, 23 Nov 2026) |
 
 ## 1. Question
 
@@ -85,8 +85,10 @@ time: 12+ months, 9 to 6 months, 6 to 3 months, the final month and the final we
 | Event day | Run of show, problems on the day | Timeline, vendor contacts (phone) |
 | Wrap-up | Final invoices, reviews, vendor ratings | Payments, vendor rating and notes |
 
-**Vendor assignment status** used throughout the product:
-`Enquired → Quoted → Booked → Deposit paid → Paid in full` (+ `Cancelled`).
+**Vendor assignment status** used throughout the product (as built in COP-57):
+`inquiry → quoted → contracted → confirmed → completed` (+ `cancelled`). Deposits and balances
+are separate payment rows on the assignment (`pending`, `paid`, `overdue`, `cancelled`), so
+"deposit paid" means the first payment row is `paid`.
 
 ## 5. Pain points, ranked for a local copilot
 
@@ -150,7 +152,12 @@ use it, and connect Google Calendar and Gmail through one privacy gate. Product 
 
 ## 10. Decision
 
-_To be filled in at Sprint 5 planning (Mon 23 Nov 2026)._
+- **Decided:** adopted as written at Sprint 5 planning, Mon 23 Nov 2026 (Preeyas, Gayatri, Megh,
+  Anton).
+- **Outcome:** the solo and small-team event planner is Bicholia's single target user. The PRD
+  moved to v0.2 and Sprint 5 (COP-52..COP-70) was planned around it.
+- **Follow-up:** the assignment and payment statuses in §4 were aligned with the COP-57 data
+  model on 30 Nov.
 
 ## Sources
 

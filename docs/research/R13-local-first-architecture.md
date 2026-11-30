@@ -6,7 +6,7 @@
 | **Owner** | Preeyas |
 | **Timebox** | 6 hours |
 | **Date** | 22 Nov 2026 |
-| **Status** | Presented, waiting for team sign-off on 23 Nov |
+| **Status** | Decided (Sprint 5 planning, 23 Nov 2026) |
 
 ## 1. Question
 
@@ -163,20 +163,31 @@ erDiagram
     EVENT ||--o{ EMAIL : about
 ```
 
+**Built in COP-57** (`core/workspace/models.py`, `core/workspace/store.py`, `data/bicholia.db`):
+
 | Table | Key fields |
 |---|---|
-| `client` | name, phone, email, notes |
-| `event` | id, client_id, name, type, date_start, date_end, venue, guests, budget, currency, status (Inquiry, Booked, Planning, Final week, Done) |
-| `vendor` | id, name, category, phone, email, rating, notes, custom fields (JSON per category) |
-| `assignment` | event_id, vendor_id, role, quoted, contracted, status (Enquired → Quoted → Booked → Deposit paid → Paid in full / Cancelled) |
-| `payment` | assignment_id, amount, due_date, paid_date, method |
-| `task` | event_id, title, due, owner, done |
-| `timeline_item` | event_id, time, title, vendor_id, call_time |
-| `cal_entry` | google_id, event_id (nullable), start, end, title |
-| `email` | gmail_id, vendor_id, event_id, intent, summary, needs_reply, amounts |
-| `document` | path, event_id, vendor_id (links to the vector store chunks) |
+| `clients` | id, name, email, phone, notes |
+| `events` | id, title, event_type, client_id, event_date, venue, guest_count, budget, status (`planning`, `confirmed`, `in_progress`, `completed`, `cancelled`), notes |
+| `vendors` | id, name, category (venue, catering, photography, videography, florist, decor, music_dj, hair_makeup, invitations, transport, other), contact_name, email, phone, rating (1–5), notes |
+| `assignments` | id, event_id, vendor_id, role, quoted_amount, contracted_amount, status (`inquiry → quoted → contracted → confirmed → completed`, or `cancelled`), notes |
+| `payments` | id, assignment_id, event_id (denormalised), amount, due_date, paid_date, status (`pending`, `paid`, `overdue`, `cancelled`) |
+| `tasks` | id, event_id, title, due_date, owner, is_done |
+| `notes` | id, event_id, content, author |
 
-Plain `sqlite3` + Pydantic models (COP-57); no ORM, matching the vector store from COP-41.
+A deposit and a final balance are two payment rows on one assignment, not assignment statuses.
+
+**Still to add**, by the ticket that needs them:
+
+| Table | Key fields | Ticket |
+|---|---|---|
+| `cal_entry` | google_id, event_id (nullable), start, end, title | COP-55 |
+| `email` | gmail_id, vendor_id, event_id, intent, summary, needs_reply, amounts | COP-56 |
+| `document` | path, event_id, vendor_id (links to the vector store chunks) | COP-59 |
+| `timeline_item` | event_id, time, title, vendor_id, call_time | F11 (S6) |
+| vendor custom fields | JSON per category | F9 (S6) |
+
+Plain `sqlite3` + Pydantic models; no ORM, matching the vector store from COP-41.
 
 ### 6.1 Event-scoped tool calling
 
@@ -217,13 +228,15 @@ Streamlit.
 
 | Need | How in Streamlit |
 |---|---|
-| Themes | Upgrade from 1.32 to the current 1.x; `.streamlit/config.toml` light/dark theme, plus a small injected CSS file built from our tokens for accent presets |
+| Themes | Upgrade from 1.32.2 to 1.67.0 (tested in [R14](R14-frontend-revamp.md): suite passes); `[theme.light]`/`[theme.dark]` in `.streamlit/config.toml`, plus injected CSS tokens for accent presets |
 | Widgets | `st.container(border=True)` cards in `st.columns`; show/hide and order from the local profile (a Settings list instead of drag-and-drop) |
 | Navigation | `st.navigation` / `st.Page` with Today, Events, Vendors, Inbox, Chat, Settings; event switcher in the sidebar |
 | Phone | Streamlit layouts stack on narrow screens; opened over home Wi-Fi or Tailscale. No installable PWA (Streamlit has no manifest), so a home-screen bookmark instead |
 | Custom pieces | Only if a built-in widget cannot do it; no React rewrite |
 
-COP-66 picks the mock-up direction and checks each one can be built this way.
+COP-66 picks the mock-up direction and checks each one can be built this way. The full
+capability check and workarounds (no drag-and-drop, accent presets via a private API) are in
+[R14](R14-frontend-revamp.md).
 
 ## 9. Recommendation
 
@@ -233,7 +246,14 @@ the chat model on the new tools before switching to Qwen3.
 
 ## 10. Decision
 
-_To be filled in at Sprint 5 planning (Mon 23 Nov 2026)._
+- **Decided:** adopted as written at Sprint 5 planning, Mon 23 Nov 2026 (Preeyas, Gayatri, Megh,
+  Anton).
+- **Outcome:** rules L1–L8, the event-centred data model, the egress gate with the privacy prompt,
+  Google APIs through a Desktop OAuth client, laptop-hosted phone access over Tailscale, and
+  Streamlit as the UI.
+- **Follow-up tickets:** COP-57 data model (done; §6 updated to match it on 30 Nov), COP-58 tools,
+  COP-54/55/56 Google, COP-61 egress gate, COP-65 phone access, COP-60 model re-test, COP-66/67
+  frontend ([R14](R14-frontend-revamp.md)).
 
 ## Sources
 

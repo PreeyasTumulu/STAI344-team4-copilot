@@ -4,7 +4,7 @@
 
 Built for **STAI344 Software & AI Project Management** with **Ollama** (local models), **LangGraph** (agent workflow), **Pydantic AI** (typed tools and outputs) and **Streamlit** (UI, redesigned for Bicholia in Sprint 5).
 
-> **Status:** Sprint 5 (23 Nov – 7 Dec 2026), the Bicholia pivot after the mid-term feedback. See [PRD v0.2](docs/PRD.md) and [Sprint 5](docs/sprints/S5.md). The code on `main` is the mid-term baseline (chat, RAG, cloud switch); the planner workspace is being built this sprint.
+> **Status:** Sprint 5 (23 Nov – 7 Dec 2026), the Bicholia pivot after the mid-term feedback. See [PRD v0.2](docs/PRD.md) and [Sprint 5](docs/sprints/S5.md). The code on `main` is the mid-term baseline (chat, RAG, cloud switch) plus the planner workspace data model (COP-57, `python scripts/seed_workspace.py` loads demo data); the tools, integrations and new UI are being built this sprint.
 
 ## Features
 
@@ -29,7 +29,7 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 | [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) | How we work: Jira, Git/GitHub, PR reviews, Definition of Done, standups |
 | [docs/JIRA_BACKLOG.md](docs/JIRA_BACKLOG.md) | Sprint-by-sprint ticket plan |
 | [docs/setup.md](docs/setup.md) | Full local setup and troubleshooting |
-| [docs/research/](docs/research/) | Research spikes and decisions (R12 persona, R13 local-first architecture) |
+| [docs/research/](docs/research/) | Research spikes and decisions (R12 persona, R13 local-first architecture, R14 Streamlit redesign) |
 | [docs/mockups/](docs/mockups/) | Bicholia frontend mock-ups for the team vote |
 | [docs/sprints/](docs/sprints/) | Sprint plans, standups and retros |
 
