@@ -69,6 +69,29 @@ cd STAI344-team4-copilot
 
 ## 5. Create a virtual environment
 
+### One command (recommended)
+
+The setup script does steps 5 to 7 and then runs the unit tests, the same ones CI runs. It
+creates `.venv` if it isn't there, installs `requirements.txt`, and copies `.env.example` to
+`.env` if you don't have one yet. Run it again any time `requirements.txt` changes.
+
+**Windows (PowerShell)**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev_setup.ps1
+```
+
+**macOS / Linux**
+
+```bash
+sh scripts/dev_setup.sh
+```
+
+Then activate the venv (`.venv\Scripts\Activate.ps1` or `source .venv/bin/activate`) and go to
+step 8. To do it by hand instead, follow the rest of this section and steps 6 and 7.
+
+### By hand
+
 **macOS / Linux**
 
 ```bash
@@ -144,10 +167,20 @@ Open http://localhost:8501 in the browser. Use the sidebar to switch between the
 
 ## 9. Run the tests
 
+Run them with the venv active, so pytest uses the project's packages:
+
 ```bash
 pytest evals/ -v
 ```
 
+With coverage, as CI runs it:
+
+```bash
+pytest evals/ --cov=core --cov=app --cov-report=term
+```
+
+- If a package from `requirements.txt` is missing, pytest stops before collecting and lists the missing packages. Usually it means the venv isn't active; otherwise rerun the setup script.
+- `test_app_pages.py` loads every Streamlit page with `AppTest` against the seeded demo workspace in a temporary folder (`BICHOLIA_DATA_DIR`), so it never touches `data/` and does not need Ollama.
 - `test_graph.py` uses a scripted model and does not need Ollama.
 - `test_guardrails.py` calls the real model. It is skipped when Ollama is not running or the chat model is not pulled, and the skip message names the model to pull. See why with `pytest evals/test_guardrails.py -v -rs`.
 
@@ -161,3 +194,5 @@ pytest evals/ -v
 | `RateLimitError: API quota exceeded` | More than 5 calls in 1 minute | Wait a minute and try again |
 | `FileNotFoundError: prompts/v1_system.yaml` | Streamlit not run from repo root | Run `streamlit run app/main.py` from repo root |
 | `pip install` fails on `langgraph` | Python older than 3.10 | Install Python 3.10 or newer and recreate `.venv` |
+| `pytest` says `Missing packages: ...` | Tests run outside the venv, or `requirements.txt` changed | Activate `.venv`, or rerun `scripts/dev_setup.ps1` / `scripts/dev_setup.sh` |
+| `pyarrow requires NumPy 2.0 or newer` on the Vendors or Events page | pyarrow 26+ installed next to Streamlit 1.32 (which needs NumPy 1) | Rerun the setup script; `requirements.txt` pins `pyarrow<26` |
