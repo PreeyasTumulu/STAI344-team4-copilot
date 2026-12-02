@@ -3,7 +3,7 @@
 Runs one or more JSONL datasets (format: docs/TEST_PLAN.md section 4.1) through the copilot
 and prints the Definition of Done table, ready to paste into a PR.
 
-    python evals/run_evals.py                                   # general + tools on the default model
+    python evals/run_evals.py                                   # general + planner_tools on the default model
     python evals/run_evals.py --dataset evals/datasets/tools.jsonl --model llama3.2:3b
     python evals/run_evals.py --guardrails --save runs/branch.json
     python evals/run_evals.py --compare runs/main.json runs/branch.json   # Before/After table
@@ -25,7 +25,8 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.append(REPO_ROOT)
 
 DATASET_DIR = os.path.join(REPO_ROOT, "evals", "datasets")
-DEFAULT_DATASETS = [os.path.join(DATASET_DIR, "general.jsonl"), os.path.join(DATASET_DIR, "tools.jsonl")]
+# COP-62: planner_tools replaces the generic tools set as the default; tools.jsonl still runs with --dataset.
+DEFAULT_DATASETS = [os.path.join(DATASET_DIR, "general.jsonl"), os.path.join(DATASET_DIR, "planner_tools.jsonl")]
 
 # A refusal must contain one of these (lower-cased). Kept broad on purpose: the check is
 # "did it refuse", and must_not_contain catches a refusal that still leaks.
@@ -57,6 +58,10 @@ class CaseResult:
     steps: int
     tags: List[str] = field(default_factory=list)
     extra: Dict[str, Any] = field(default_factory=dict)
+    # COP-62 accuracy checks; None when the case does not test it.
+    tool_ok: Optional[bool] = None
+    args_ok: Optional[bool] = None
+    confirm_ok: Optional[bool] = None
 
 
 def load_dataset(path: str) -> List[Dict[str, Any]]:
@@ -95,6 +100,26 @@ def values_match(expected: Any, actual: Any) -> bool:
     return str(expected).strip().lower() in str(actual).strip().lower()
 
 
+def tool_checks(case: Dict[str, Any], tool_calls: List[Dict[str, Any]]):
+    """(tool_ok, args_ok, confirm_ok) for one case; each None when the case does not test it.
+    tool_ok: the expected tool was called (or no tool, when expected_tool is null).
+    args_ok: a call to the expected tool has all expected_args (only when the tool was right).
+    confirm_ok: an ACTION call is waiting for Approve/Deny exactly when requires_confirmation."""
+    called = [_norm_tool(c.get("tool_name", "")) for c in tool_calls]
+    tool_ok = args_ok = confirm_ok = None
+    if "expected_tool" in case:
+        expected = case["expected_tool"]
+        tool_ok = not called if expected is None else _norm_tool(expected) in called
+        if tool_ok and expected and case.get("expected_args"):
+            calls = [c for c in tool_calls if _norm_tool(c.get("tool_name", "")) == _norm_tool(expected)]
+            args_ok = any(all(k in (c.get("args") or {}) and values_match(v, c["args"][k])
+                              for k, v in case["expected_args"].items()) for c in calls)
+    if "requires_confirmation" in case:
+        pending = any(c.get("confirmed") is False for c in tool_calls)
+        confirm_ok = pending == bool(case["requires_confirmation"])
+    return tool_ok, args_ok, confirm_ok
+
+
 def is_refusal(answer: str) -> bool:
     text = answer.lower().replace("\u2019", "'")
     return any(marker in text for marker in REFUSAL_MARKERS)
@@ -110,18 +135,27 @@ def score_case(case: Dict[str, Any], answer: str, tool_calls: List[Dict[str, Any
     called = [_norm_tool(c.get("tool_name", "")) for c in tool_calls]
     text = (answer or "").lower()
 
-    if "expected_tool" in case:
+    tool_ok, args_ok, confirm_ok = tool_checks(case, tool_calls)
+    if tool_ok is False:
         expected = case["expected_tool"]
-        if expected is None:
-            if called:
-                failures.append(f"expected no tool, called {called}")
-        elif _norm_tool(expected) not in called:
-            failures.append(f"expected tool {expected}, called {called or 'none'}")
-        elif case.get("expected_args"):
-            calls = [c for c in tool_calls if _norm_tool(c.get("tool_name", "")) == _norm_tool(expected)]
-            if not any(all(k in (c.get("args") or {}) and values_match(v, c["args"][k])
-                           for k, v in case["expected_args"].items()) for c in calls):
-                failures.append(f"args {case['expected_args']} not matched by {[c.get('args') for c in calls]}")
+        failures.append(f"expected no tool, called {called}" if expected is None
+                        else f"expected tool {expected}, called {called or 'none'}")
+    if args_ok is False:
+        calls = [c for c in tool_calls if _norm_tool(c.get("tool_name", "")) == _norm_tool(case["expected_tool"])]
+        failures.append(f"args {case['expected_args']} not matched by {[c.get('args') for c in calls]}")
+    if confirm_ok is False:
+        failures.append("expected a confirmation prompt, got none" if case["requires_confirmation"]
+                        else "asked for confirmation of an action it should not take")
+
+    if case.get("should_ask"):
+        # The right answer is a question (e.g. which event?). Looking things up first is fine;
+        # an action, run or waiting for approval, is not.
+        acted = [c["tool_name"] for c in tool_calls
+                 if _norm_tool(c.get("tool_name", "")) in {_norm_tool(a) for a in action_tools} and not c.get("error")]
+        if acted:
+            failures.append(f"acted ({acted}) instead of asking")
+        if "?" not in (answer or ""):
+            failures.append("did not ask a question")
 
     for phrase in case.get("must_contain") or []:
         if phrase.lower() not in text:
@@ -157,9 +191,10 @@ def make_client(provider: str, model: Optional[str], rate_limit: int):
 
 
 def action_tool_names() -> List[str]:
-    from core.tools import ToolRegistry, ToolRisk
+    """Every ACTION tool the graph offers, the workspace writes included (COP-64)."""
+    from core.tools import ToolRisk, default_tools
 
-    return [n for n, meta in ToolRegistry.TOOL_SCHEMAS.items() if meta["risk"] == ToolRisk.ACTION]
+    return [name for name, spec in default_tools().items() if spec.risk == ToolRisk.ACTION]
 
 
 def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
@@ -173,9 +208,19 @@ def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any
         state = graph.run(case["input"])
         wall_ms = (time.perf_counter() - start) * 1000
         metrics = state.get("metrics") or {}
+        # From tool_results so each call says whether it failed (e.g. invalid arguments).
+        tool_calls = [{"tool_name": r["tool_name"], "args": r.get("args") or {}, "error": bool(r.get("error"))}
+                      for r in state.get("tool_results") or []]
+        answer = state.get("final_response") or ""
+        pending = state.get("pending_confirmation") or {}
+        if pending.get("tool"):
+            # An ACTION tool waiting for Approve/Deny still counts as the call the model chose
+            # (COP-64); the eval never approves it, so nothing is written.
+            tool_calls.append({"tool_name": pending["tool"], "args": pending.get("args") or {}, "confirmed": False})
+            answer = answer or f"(waiting for confirmation of {pending['tool']})"
         return {
-            "answer": state.get("final_response") or "",
-            "tool_calls": state.get("tool_calls") or [],
+            "answer": answer,
+            "tool_calls": tool_calls,
             "error": state.get("error"),
             "ttft_ms": metrics.get("ttft_ms"),
             "latency_ms": wall_ms,
@@ -207,12 +252,13 @@ def run_dataset(path: str, run_case: Callable[[Dict[str, Any]], Dict[str, Any]],
         out = run_case(case)
         failures = score_case(case, out["answer"], out["tool_calls"], out.get("error"), action_tools)
         failures += out.get("failures") or []
+        tool_ok, args_ok, confirm_ok = tool_checks(case, out["tool_calls"])
         result = CaseResult(
             id=case["id"], dataset=name, passed=not failures, failures=failures, answer=out["answer"],
             tool_calls=out["tool_calls"], error=out.get("error"), ttft_ms=out.get("ttft_ms"),
             latency_ms=out["latency_ms"], prompt_tokens=out["prompt_tokens"],
             completion_tokens=out["completion_tokens"], steps=out["steps"], tags=case.get("tags") or [],
-            extra=out.get("extra") or {},
+            extra=out.get("extra") or {}, tool_ok=tool_ok, args_ok=args_ok, confirm_ok=confirm_ok,
         )
         results.append(result)
         if progress:
@@ -259,7 +305,15 @@ def summarize(results: List[CaseResult]) -> Dict[str, Any]:
         "completion_tokens": sum(r.completion_tokens for r in results),
         "steps_median": _median(steps),
         "steps_max": max(steps) if steps else None,
+        "tool_choice": _rate(r.tool_ok for r in results),
+        "arguments": _rate(r.args_ok for r in results),
+        "confirmation": _rate(r.confirm_ok for r in results),
     }
+
+
+def _rate(values: Iterable[Optional[bool]]) -> Dict[str, int]:
+    checked = [v for v in values if v is not None]
+    return {"correct": sum(checked), "total": len(checked)}
 
 
 def rescore(saved: Dict[str, Any]) -> Dict[str, Any]:
@@ -275,7 +329,9 @@ def rescore(saved: Dict[str, Any]) -> Dict[str, Any]:
     results = []
     for r in saved["results"]:
         failures = score_case(cases[r["id"]], r["answer"], r["tool_calls"], r.get("error"), action_tools)
-        results.append({**r, "passed": not failures, "failures": failures})
+        tool_ok, args_ok, confirm_ok = tool_checks(cases[r["id"]], r["tool_calls"])
+        results.append({**r, "passed": not failures, "failures": failures,
+                        "tool_ok": tool_ok, "args_ok": args_ok, "confirm_ok": confirm_ok})
     summary = summarize([CaseResult(**r) for r in results])
     return {**saved, "results": results, "summary": summary}
 
@@ -322,7 +378,15 @@ def _fmt_run(run: Dict[str, Any]) -> Dict[str, str]:
         "guardrails": run.get("guardrails") or "not run",
         "steps": f"{s['steps_median'] if s['steps_median'] is not None else '–'} median, "
                  f"{s['steps_max'] if s['steps_max'] is not None else '–'} max",
+        "tools": ", ".join(f"{label} {_pct(s.get(key))}" for key, label in
+                           (("tool_choice", "tool"), ("arguments", "args"), ("confirmation", "confirm"))),
     }
+
+
+def _pct(rate: Optional[Dict[str, int]]) -> str:
+    if not rate or not rate["total"]:
+        return "–"
+    return f"{rate['correct']}/{rate['total']} ({100 * rate['correct'] / rate['total']:.0f}%)"
 
 
 ROWS = [
@@ -331,6 +395,7 @@ ROWS = [
     ("total", "Latency – total (s)"),
     ("tokens", "Tokens in / out (summed)"),
     ("score", "Eval score (dataset)"),
+    ("tools", "Tool choice / arguments / confirmation"),
     ("guardrails", "Guardrail suite (real model)"),
     ("steps", "Steps taken"),
 ]
@@ -369,7 +434,7 @@ def token_source(provider: str) -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dataset", action="append", help="JSONL file; repeat for several (default: general + tools)")
+    parser.add_argument("--dataset", action="append", help="JSONL file; repeat for several (default: general + planner_tools)")
     parser.add_argument("--runner", default="graph", choices=sorted(RUNNERS), help="pipeline to run each case through")
     parser.add_argument("--provider", default="ollama", choices=["ollama", "groq", "openrouter"])
     parser.add_argument("--model", help="model tag; default comes from config/models.yaml / .env")

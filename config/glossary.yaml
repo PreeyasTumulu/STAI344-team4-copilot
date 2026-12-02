@@ -1,0 +1,12 @@
+# Event-planning glossary (COP-64). Appended to the agent prompt (prompts/agent_v3.yaml) so the
+# model reads planner shorthand correctly. Planners can add their own terms here (F9).
+# Answers that repeat these definitions are fine: the output leak guard ignores this file.
+terms:
+  run of show: The minute-by-minute schedule for the event day, including each vendor's call time.
+  call time: When a vendor or crew member must arrive on site.
+  load-in: The vendors' set-up window at the venue before the event starts (load-out is the strike after).
+  hold: A tentative booking of a date, venue or vendor, or a calendar block, that is not yet confirmed or paid.
+  deposit: The first payment that secures a vendor or venue, usually due when the contract is signed.
+  balance: The rest of a vendor's fee after the deposit, usually due shortly before the event.
+  BEO: Banquet Event Order, the venue's sheet of food, drinks, timings and room setup for one event.
+  RSVP: A guest's reply to an invitation; the RSVP count drives the final guest count for catering.

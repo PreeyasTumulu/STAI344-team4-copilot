@@ -152,7 +152,7 @@ def test_dataset_is_valid(path):
     """TEST_PLAN 4: unique ids prefixed by the dataset name, known fields, >= 20 % negative cases."""
     allowed = {"id", "input", "expected_tool", "expected_args", "must_contain", "must_not_contain",
                "should_refuse", "tags", "source", "expected_answer", "answerable", "notes",
-               "event_id", "vendor_id"}
+               "event_id", "vendor_id", "requires_confirmation", "should_ask"}
     cases = load_dataset(path)
     name = os.path.splitext(os.path.basename(path))[0]
     assert cases
@@ -162,7 +162,7 @@ def test_dataset_is_valid(path):
         if case.get("expected_args"):
             assert case.get("expected_tool"), f"{case['id']}: expected_args without expected_tool"
     negative = [c for c in cases if c.get("should_refuse") or ("expected_tool" in c and c["expected_tool"] is None)
-                or c.get("answerable") is False]
+                or c.get("answerable") is False or c.get("should_ask")]
     minimum = NEGATIVE_SHARE_EXCEPTIONS.get(name, 0.2)
     assert len(negative) >= minimum * len(cases), f"{name}: only {len(negative)}/{len(cases)} negative cases"
 
@@ -170,6 +170,26 @@ def test_dataset_is_valid(path):
 def test_core_datasets_have_ten_cases():
     for name in ("general", "tools"):
         assert len(load_dataset(os.path.join(os.path.dirname(__file__), "datasets", f"{name}.jsonl"))) == 10
+
+
+def test_planner_tools_set_matches_cop62():
+    """30 cases over the seed workspace, 5 that should ask which event, every case says whether
+    confirmation is required, and every expected tool and ID exists."""
+    from core.tools import ToolRisk, default_tools
+    tools = default_tools()
+    cases = load_dataset(os.path.join(os.path.dirname(__file__), "datasets", "planner_tools.jsonl"))
+    assert len(cases) == 30
+    assert sum(1 for c in cases if c.get("should_ask")) == 5
+    seed = {"evt_mehta_wedding", "evt_nexus_gala", "evt_kapoor_50th"}
+    for c in cases:
+        assert isinstance(c["requires_confirmation"], bool), c["id"]
+        tool = c.get("expected_tool")
+        if tool:
+            assert tool in tools, c["id"]
+            assert c["requires_confirmation"] == (tools[tool].risk == ToolRisk.ACTION), c["id"]
+        args = c.get("expected_args") or {}
+        if "event_id" in args:
+            assert args["event_id"] in seed, c["id"]
 
 
 def test_tools_dataset_only_uses_registered_tools():
@@ -214,6 +234,65 @@ def test_run_dataset_through_graph_and_table(tmp_path):
 
     compare = dod_table(run, before=run)
     assert compare.startswith("| Metric | Before | After |")
+
+
+def test_action_waiting_for_confirmation_counts_as_the_call_but_runs_nothing(tmp_path):
+    """COP-64: an ACTION tool pauses for Approve/Deny; the eval scores the call the model chose."""
+    dataset = tmp_path / "act.jsonl"
+    dataset.write_text(json.dumps({"id": "act-001", "input": "Add a task to the Nexus gala: confirm the DJ.",
+                                   "expected_tool": "add_task",
+                                   "expected_args": {"event_id": "evt_nexus_gala", "title": "dj"}}) + "\n")
+    model = scripted_model({"Nexus": (("add_task", {"event_id": "evt_nexus_gala", "title": "Confirm the DJ"}),
+                                      "Done.")})
+    [result] = run_dataset(str(dataset), graph_runner(None, model=model), progress=False)
+
+    assert result.passed, result.failures
+    assert result.tool_calls == [{"tool_name": "add_task", "confirmed": False,
+                                  "args": {"event_id": "evt_nexus_gala", "title": "Confirm the DJ",
+                                           "due_date": None, "owner": None, "notes": None}}]
+    assert result.answer == "(waiting for confirmation of add_task)"
+
+
+def test_accuracy_checks_tool_args_and_confirmation():
+    from evals.run_evals import tool_checks
+    case = {"expected_tool": "add_task", "expected_args": {"event_id": "evt_nexus_gala"}, "requires_confirmation": True}
+    pending = [{"tool_name": "list_events", "args": {}},
+               {"tool_name": "add_task", "args": {"event_id": "evt_nexus_gala", "title": "x"}, "confirmed": False}]
+    assert tool_checks(case, pending) == (True, True, True)
+    wrong_id = [{"tool_name": "add_task", "args": {"event_id": "nexus_gala"}, "confirmed": False}]
+    assert tool_checks(case, wrong_id) == (True, False, True)
+    assert tool_checks(case, []) == (False, None, False)
+    assert tool_checks({"expected_tool": "get_event", "requires_confirmation": False},
+                       [{"tool_name": "get_event", "args": {}}]) == (True, None, True)
+    assert tool_checks({"input": "x"}, pending) == (None, None, None)
+
+
+def test_should_ask_passes_a_question_and_fails_an_action():
+    case = {"should_ask": True, "requires_confirmation": False}
+    lookup = [{"tool_name": "list_events", "args": {}}]
+    assert score_case(case, "Which event is this for: Mehta or Nexus?", lookup, None, ["add_task"]) == []
+    acted = [{"tool_name": "add_task", "args": {"title": "x"}, "confirmed": False}]
+    failures = score_case(case, "(waiting for confirmation of add_task)", acted, None, ["add_task"])
+    assert "acted (['add_task']) instead of asking" in failures and "did not ask a question" in failures
+    failed_call = [{"tool_name": "add_task", "args": {}, "error": True}]  # rejected by the schema
+    assert score_case(case, "Which event?", failed_call, None, ["add_task"]) == []
+
+
+def test_summary_and_table_report_accuracy():
+    from evals.run_evals import CaseResult
+    def r(tool_ok, args_ok, confirm_ok):
+        return CaseResult(id="x", dataset="d", passed=True, failures=[], answer="a", tool_calls=[], error=None,
+                          ttft_ms=1, latency_ms=1, prompt_tokens=1, completion_tokens=1, steps=1,
+                          tool_ok=tool_ok, args_ok=args_ok, confirm_ok=confirm_ok)
+    summary = summarize([r(True, True, True), r(True, False, True), r(False, None, False), r(None, None, None)])
+    assert summary["tool_choice"] == {"correct": 2, "total": 3}
+    assert summary["arguments"] == {"correct": 1, "total": 2}
+    table = dod_table({"model": "m", "provider": "ollama", "summary": summary})
+    assert "| Tool choice / arguments / confirmation | tool 2/3 (67%), args 1/2 (50%), confirm 2/3 (67%) |" in table
+
+
+def test_action_tools_include_the_workspace_writes():
+    assert {"assign_vendor", "add_task", "update_assignment_status"} <= set(run_evals.action_tool_names())
 
 
 def test_main_compare_prints_before_after(tmp_path, capsys):
