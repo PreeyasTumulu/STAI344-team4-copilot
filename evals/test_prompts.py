@@ -93,3 +93,64 @@ def test_the_model_is_told_todays_date_on_every_run():
     CopilotGraph(model=FunctionModel(stream_function=answer), fallbacks=[]).run("hi")
     assert today_line() in seen[0]
     assert seen[0].startswith("You are Bicholia")
+
+
+# ---------------------------------------------------------------- event list in the instructions
+
+
+def _event(id_, title, day, status="planning", venue="Hall"):
+    from core.workspace.models import Event, EventStatus
+    return Event(id=id_, title=title, event_type="wedding", event_date=date(2026, 12, day),
+                 venue=venue, status=EventStatus(status))
+
+
+def test_events_line_lists_ids_by_date_and_skips_cancelled():
+    from core.graph.graph import events_line
+    line = events_line([_event("evt_b", "B party", 20), _event("evt_a", "A wedding", 5),
+                        _event("evt_x", "Dropped", 1, status="cancelled")])
+    assert line.splitlines() == [
+        "Events in the workspace (use these IDs; no list_events call is needed to find one):",
+        "- evt_a: A wedding (wedding) on 2026-12-05 at Hall, planning",
+        "- evt_b: B party (wedding) on 2026-12-20 at Hall, planning",
+    ]
+    assert events_line([]) == ""
+
+
+def test_events_line_is_capped():
+    from core.graph.graph import events_line
+    line = events_line([_event(f"evt_{i}", f"E{i}", 1 + i % 28) for i in range(30)], limit=25)
+    assert len(line.splitlines()) == 1 + 25 + 1
+    assert line.endswith("5 more: call list_events to see them.")
+
+
+def _instructions_seen(**graph_kwargs):
+    from pydantic_ai.models.function import FunctionModel
+    from core.graph import CopilotGraph
+
+    seen = []
+
+    async def answer(messages, info):
+        seen.append(messages[-1].instructions)
+        yield "ok"
+
+    CopilotGraph(model=FunctionModel(stream_function=answer), fallbacks=[], **graph_kwargs).run("hi")
+    return seen[0]
+
+
+def test_the_model_gets_the_event_list_on_every_run():
+    first = _instructions_seen(events=lambda: [_event("evt_a", "A wedding", 5)], tools={})
+    assert "- evt_a: A wedding (wedding) on 2026-12-05 at Hall, planning" in first
+    assert today_line() in first
+
+
+def test_a_broken_workspace_does_not_stop_the_chat():
+    def broken():
+        raise RuntimeError("database is locked")
+
+    instructions = _instructions_seen(events=broken, tools={})
+    assert "Events in the workspace" not in instructions
+    assert instructions.startswith("You are Bicholia")
+
+
+def test_custom_tools_without_an_event_source_get_no_list():
+    assert "Events in the workspace" not in _instructions_seen(tools={})
