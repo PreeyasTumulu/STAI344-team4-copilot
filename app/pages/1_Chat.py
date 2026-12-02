@@ -7,6 +7,9 @@ Two modes:
   rendered with a typewriter stream and any ``search_documents`` citations are listed below it.
 
 Errors from the model layer are shown as a readable headline + hint, never a stack trace.
+
+When a run pauses (an ACTION tool to confirm, or the privacy prompt before data leaves the laptop,
+COP-61), the question is shown as a card with buttons and the run continues with `graph.resume`.
 """
 import os
 import sys
@@ -16,7 +19,6 @@ _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-import requests
 import streamlit as st
 import yaml
 
@@ -28,6 +30,7 @@ from app.components.chat_helpers import (
 )
 from app.components.resources import get_client, get_graph, render_sidebar_status
 from core.config import get_settings
+from core.privacy import egress
 from core.llm.base import RateLimitError
 
 st.set_page_config(page_title="Chat — AI Copilot", page_icon="💬", layout="wide")
@@ -61,11 +64,11 @@ def _stream_fast(prompt: str):
                     yield token
         except RateLimitError as exc:
             captured["error"] = str(exc)
-        except requests.exceptions.HTTPError:
+        except egress.exceptions.HTTPError:
             captured["error"] = f"Model '{client.model}' not found in Ollama. Run: ollama pull {client.model}"
-        except requests.exceptions.Timeout:
+        except egress.exceptions.Timeout:
             captured["error"] = f"Request timed out after {client.timeout:g}s waiting for Ollama."
-        except requests.exceptions.ConnectionError:
+        except egress.exceptions.ConnectionError:
             captured["error"] = "Failed to connect to local Ollama. Ensure daemon is running (`ollama serve`)."
         except Exception as exc:  # last-resort: still readable, no stack trace in the UI
             captured["error"] = f"Generation failed: {exc}"
@@ -109,6 +112,54 @@ def _render_turn(turn: dict) -> None:
     _render_sources(turn.get("sources", []))
     if turn.get("metrics_line"):
         st.caption(turn["metrics_line"])
+
+
+def _render_agent_answer(state: dict, record: dict, demo_sources: bool) -> None:
+    """Render a finished agent run and fill `record` for the chat history."""
+    if state.get("error"):
+        _render_error(state["error"])
+        record["error"] = state["error"]
+        return
+    answer = state.get("final_response") or "(no response)"
+    record["content"] = st.write_stream(_typewriter(answer))
+    # PRD F6: answers from a cloud model, including fallbacks, say so (COP-7).
+    notice = (state.get("metrics") or {}).get("cloud_notice")
+    if notice:
+        st.info(notice)
+        record["cloud_notice"] = notice
+    tool_results = list(state.get("tool_results") or [])
+    if demo_sources:
+        tool_results.append(STUB_SEARCH_RESULT)
+    record["sources"] = extract_sources(tool_results)
+    _render_sources(record["sources"])
+    record["metrics_line"] = format_metrics_line(state.get("metrics"), get_client().model)
+    st.caption(record["metrics_line"])
+
+
+def _ask_card(ask: dict):
+    """The question a paused run is waiting on. Returns the user's answer, or None until they click."""
+    with st.container(border=True):
+        if ask.get("kind") == "egress":
+            # Privacy prompt (R13 5.2): nothing has been sent yet.
+            st.markdown("**🔒 Your data is about to leave this laptop**")
+            st.markdown(ask["message"])
+            if ask.get("reason"):
+                st.caption(f"Why: the local model could not answer ({ask['reason']}).")
+            st.caption(f"{ask['label']} may store it under its own terms. Every call is in the egress log.")
+            labels = ask["choice_labels"]
+            cols = st.columns(len(ask["choices"]))
+            for col, choice in zip(cols, ask["choices"]):
+                if col.button(labels[choice], key=f"egress_{choice}", type="primary" if choice == "deny" else "secondary"):
+                    return choice
+            return None
+        st.markdown(f"**Confirm action:** `{ask.get('tool')}`")
+        st.json(ask.get("args") or {})
+        approve, deny = st.columns(2)
+        if approve.button("Approve", key="tool_approve", type="primary"):
+            return True
+        if deny.button("Deny", key="tool_deny"):
+            return False
+    return None
 
 
 st.title("💬 Chat")
@@ -158,27 +209,36 @@ if prompt:
         else:
             with st.spinner("Thinking…"):
                 state = get_graph().run(prompt)
-            if state.get("error"):
-                _render_error(state["error"])
-                record["error"] = state["error"]
+            if state.get("pending_confirmation"):
+                # Paused: the card below asks, and the answer is added once the user replies.
+                st.session_state["pending_run"] = {"thread_id": state["thread_id"],
+                                                   "ask": state["pending_confirmation"]}
+                record = None
             else:
-                answer = state.get("final_response") or "(no response)"
-                record["content"] = st.write_stream(_typewriter(answer))
-                # PRD F6: answers from a cloud model, including fallbacks, say so (COP-7).
-                notice = (state.get("metrics") or {}).get("cloud_notice")
-                if notice:
-                    st.info(notice)
-                    record["cloud_notice"] = notice
-                tool_results = list(state.get("tool_results") or [])
-                if demo_sources:
-                    tool_results.append(STUB_SEARCH_RESULT)
-                record["sources"] = extract_sources(tool_results)
-                _render_sources(record["sources"])
-                record["metrics_line"] = format_metrics_line(state.get("metrics"), get_client().model)
-                st.caption(record["metrics_line"])
+                _render_agent_answer(state, record, demo_sources)
 
-    st.session_state["chat_history"].append(record)
+    if record is not None:
+        st.session_state["chat_history"].append(record)
+    else:
+        st.rerun()
+
+pending = st.session_state.get("pending_run")
+if pending:
+    decision = _ask_card(pending["ask"])
+    if decision is not None:
+        with st.spinner("Continuing…"):
+            state = get_graph().resume(pending["thread_id"], decision)
+        if state.get("pending_confirmation"):  # e.g. a tool to confirm after the privacy prompt
+            st.session_state["pending_run"] = {"thread_id": state["thread_id"], "ask": state["pending_confirmation"]}
+        else:
+            st.session_state.pop("pending_run", None)
+            record = {"role": "assistant", "content": "", "sources": [], "metrics_line": "", "error": None}
+            with st.chat_message("assistant"):
+                _render_agent_answer(state, record, demo_sources)
+            st.session_state["chat_history"].append(record)
+        st.rerun()
 
 if st.session_state["chat_history"] and st.button("Clear conversation"):
     st.session_state["chat_history"] = []
+    st.session_state.pop("pending_run", None)
     st.rerun()

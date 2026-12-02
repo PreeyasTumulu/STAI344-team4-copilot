@@ -24,3 +24,15 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "live" in item.keywords:
             item.add_marker(skip_live)
+
+
+@pytest.fixture(autouse=True)
+def egress_gate(tmp_path, monkeypatch):
+    """Every test gets its own egress gate (COP-61) in a temporary folder, so no test reads the
+    developer's privacy.json or writes to data/egress_log.jsonl. Tests can use it directly."""
+    from core.privacy import egress
+
+    monkeypatch.setenv("BICHOLIA_DATA_DIR", str(tmp_path))
+    gate = egress.configure(tmp_path)
+    yield gate
+    egress.configure(None)

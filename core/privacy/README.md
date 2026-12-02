@@ -1,0 +1,70 @@
+# Privacy layer: the egress gate (COP-61)
+
+`core/privacy/egress.py` is the only module allowed to make network calls. Design:
+[R13 section 5](../../docs/research/R13-local-first-architecture.md#5-the-egress-gate-privacy-prompt).
+`evals/test_egress.py` fails if any file in `core/`, `app/` or `scripts/` imports `requests`,
+`httpx`, `urllib.request`, `aiohttp`, `socket` or google-auth's `requests` transport.
+
+## Making a call
+
+```python
+from core.privacy import egress
+
+resp = egress.request(
+    "weather",                      # destination key: "ollama", "groq", "openrouter", "google", or your own
+    "morning brief",                # purpose, shown in the prompt and the log
+    "the city of the Mehta wedding",  # what is sent, in words (never the data itself)
+    url="https://api.open-meteo.com/v1/forecast",
+    method="GET",
+    params={...},
+    contains_user_data=False,       # public_web only: True means ask first
+    event_id="evt_mehta",           # optional, goes into the log
+)
+```
+
+Errors: catch `egress.exceptions.Timeout` / `egress.exceptions.ConnectionError` (re-exported from
+requests) and `egress.EgressError`:
+
+- `ConsentRequired`: the user has not allowed this destination. Nothing was sent.
+  `exc.prompt()` is the dict the UI shows (same shape as the chat's privacy prompt).
+- `EgressDenied`: strict local mode is on.
+
+For an httpx client (the OpenAI SDK), pass `event_hooks=egress.httpx_event_hooks(dest, purpose)`.
+`core/llm/agent_model.py` does this for the agent model.
+
+## Classes
+
+| Class | Destinations | Behaviour |
+|---|---|---|
+| `local` | Ollama on localhost or the home network | Allowed, not logged |
+| `data_api` | `google` | Ask once (when connecting), then log every call |
+| `external_ai` | `groq`, `openrouter`, Ollama on a remote host | Ask every time unless "Always for <provider>" |
+| `public_web` | anything else | Allowed when `contains_user_data=False`; otherwise ask |
+
+## Consent
+
+- In chat, the graph asks before it uses a cloud model (consent node, LangGraph interrupt):
+  **Allow once** (this run), **Always for <provider>**, or **Keep it local** (nothing sent).
+- Outside the graph: `egress.record(dest, "always")`, `egress.get_gate().revoke(dest)`,
+  `with egress.allow_once(dest): ...`, `egress.get_gate().set_mode("strict_local")` (COP-82).
+
+## Files (git-ignored, in `data/`, or `BICHOLIA_DATA_DIR`)
+
+- `privacy.json`: `{"version": 1, "mode": "ask" | "strict_local", "always": {"groq": "<when>"}}`
+- `egress_log.jsonl`: one line per non-local call. Only the host is logged, never the path,
+  query, body or keys:
+
+```json
+{"ts": "2026-12-02T18:40:11+05:30", "class": "external_ai", "dest": "api.groq.com", "destination": "groq",
+ "purpose": "chat fallback", "event_id": null, "bytes_out": 1840, "decision": "allow_once"}
+```
+
+`decision` is `allow_once`, `always`, `allowed` (public web without user data), `deny` (the user
+picked Keep it local), `blocked_ask` or `blocked_strict_local`. `get_gate().read_log()` returns the
+lines (COP-72 links to it, COP-83 charts it).
+
+## Still on their own HTTP path
+
+The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
+`AuthorizedSession`. COP-71 moves them onto the gate as destination `google`. Until then they
+are listed in `PENDING` in `evals/test_egress.py`.

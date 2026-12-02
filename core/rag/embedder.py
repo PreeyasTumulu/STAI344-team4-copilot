@@ -1,5 +1,5 @@
 import time
-import requests
+from core.privacy import egress
 from typing import List, Optional
 from core.config import get_settings
 
@@ -21,7 +21,8 @@ class EmbeddingClient:
             "prompt": text,
         }
         try:
-            resp = requests.post(self.url, json=payload, timeout=self.timeout)
+            resp = egress.request("ollama", "document embedding", "a document chunk", url=self.url,
+                                  json=payload, timeout=self.timeout)
             resp.raise_for_status()
             data = resp.json()
             return data.get("embedding", [])

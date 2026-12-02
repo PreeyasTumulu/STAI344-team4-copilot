@@ -4,30 +4,37 @@ Ollama, Groq and OpenRouter all speak the OpenAI chat API, so one OpenAIChatMode
 (R3, docs/research/R3-pydantic-ai-langgraph.md). Settings (base URL, timeout, key, cloud on/off)
 come from the same OllamaClient / GroqClient / OpenRouterClient the rest of the app uses, and
 errors are turned into the same readable messages those clients return.
+
+Every request the OpenAI SDK makes goes through the egress gate (COP-61): the httpx client gets
+the gate's event hooks, which check consent and write the audit log. The graph asks the user
+before it uses a cloud model, so the hook normally only confirms that choice.
 """
 import os
 from typing import Any, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
-import httpx
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, ModelTimeoutError
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
+from core.privacy import egress
+
 LABELS = {"ollama": "Ollama", "groq": "Groq", "openrouter": "OpenRouter"}
 
 
 def build_agent_model(
-    client: Any, http_client: Optional[httpx.AsyncClient] = None, first_token_timeout: Optional[float] = None
+    client: Any, http_client: Optional[Any] = None, first_token_timeout: Optional[float] = None
 ) -> OpenAIChatModel:
     """Returns the Pydantic AI model for `client`. Raises ValueError if the provider can't be used
     (cloud turned off, or no API key), with a message for the user.
 
     `first_token_timeout` caps the wait for the first streamed bytes (and any later silence), so a
-    local model that is too slow fails fast and the graph can fall back to the cloud (COP-7)."""
+    local model that is too slow fails fast and the graph can fall back to the cloud (COP-7).
+
+    `http_client` is for tests (a mock transport); by default the client goes through the gate."""
     provider = getattr(client, "provider", "ollama")
     if provider == "ollama":
         base_url, api_key = f"{client.base_url}/v1", "ollama"
@@ -42,7 +49,9 @@ def build_agent_model(
         if not api_key:
             raise ValueError(f"{client.key_env} is not set. Add it to .env to use {label}.")
         base_url = client.config.base_url
-    timeout = httpx.Timeout(client.timeout, read=first_token_timeout or client.timeout)
+    timeout = egress.Timeout(client.timeout, read=first_token_timeout or client.timeout)
+    if http_client is None:
+        http_client = DefaultAsyncHttpxClient(event_hooks=egress.httpx_event_hooks(provider, "chat"))
     openai_client = AsyncOpenAI(
         base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0, http_client=http_client
     )

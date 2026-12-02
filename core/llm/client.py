@@ -1,6 +1,6 @@
 import time
 import json
-import requests
+from core.privacy import egress
 from typing import Dict, Any, Optional, Generator, Tuple
 
 from core.config import get_settings, AppSettings
@@ -49,7 +49,8 @@ class OllamaClient:
         start_time = time.time()
         elapsed_ms = lambda: (time.time() - start_time) * 1000
         try:
-            response = requests.post(self.url, json=payload, stream=True, timeout=self.timeout)
+            response = egress.request("ollama", "chat", "your prompt", url=self.url, json=payload, stream=True,
+                                      timeout=self.timeout)
             duration_ms = elapsed_ms()
 
             if response.status_code == 404:
@@ -121,11 +122,11 @@ class OllamaClient:
                 completion_tokens=completion_tokens,
             )
 
-        except requests.exceptions.ConnectionError:
+        except egress.exceptions.ConnectionError:
             return self._error(
                 "Failed to connect to local Ollama. Ensure daemon is running (`ollama serve`).", elapsed_ms()
             )
-        except requests.exceptions.Timeout:
+        except egress.exceptions.Timeout:
             return self._error(f"Request timed out after {self.timeout}s waiting for Ollama.", elapsed_ms())
         except Exception as e:
             return self._error(f"Ollama generation failed: {str(e)}", elapsed_ms())
@@ -143,7 +144,8 @@ class OllamaClient:
         ttft_ms = None
         full_text = []
 
-        response = requests.post(self.url, json=payload, stream=True, timeout=self.timeout)
+        response = egress.request("ollama", "chat", "your prompt", url=self.url, json=payload, stream=True,
+                                  timeout=self.timeout)
         response.raise_for_status()
 
         final_meta = {}
@@ -180,7 +182,8 @@ class OllamaClient:
         """
         start_time = time.time()
         try:
-            resp = requests.get(f"{self.base_url}/api/tags", timeout=3.0)
+            resp = egress.request("ollama", "health check", "nothing", method="GET",
+                                  url=f"{self.base_url}/api/tags", timeout=3.0)
             latency_ms = (time.time() - start_time) * 1000
             if resp.status_code == 200:
                 data = resp.json()
@@ -208,7 +211,7 @@ class OllamaClient:
                     "available_models": [],
                     "error": f"Ollama HTTP {resp.status_code}: {resp.text}"
                 }
-        except requests.exceptions.ConnectionError:
+        except egress.exceptions.ConnectionError:
             return {
                 "status": "OFFLINE",
                 "latency_ms": round((time.time() - start_time) * 1000, 2),
@@ -217,7 +220,7 @@ class OllamaClient:
                 "available_models": [],
                 "error": "Failed to connect to local Ollama. Ensure daemon is running (`ollama serve`)."
             }
-        except requests.exceptions.Timeout:
+        except egress.exceptions.Timeout:
             return {
                 "status": "OFFLINE",
                 "latency_ms": round((time.time() - start_time) * 1000, 2),

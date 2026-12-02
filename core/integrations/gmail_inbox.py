@@ -22,10 +22,10 @@ from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Literal, Optional, Protocol
 
-import requests
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
+from core.privacy import egress
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.store import WorkspaceStore
 
@@ -94,7 +94,8 @@ def ollama_extractor(model: Optional[str] = None, base_url: Optional[str] = None
         body = {"model": model, "stream": False, "format": EmailExtraction.model_json_schema(),
                 "options": {"temperature": 0},
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-        resp = requests.post(url, json=body, timeout=timeout)  # localhost only (R13 class `local`)
+        resp = egress.request("ollama", "email extraction", "one vendor email", url=url, json=body,
+                              timeout=timeout)  # local model (R13 class `local`)
         resp.raise_for_status()
         return EmailExtraction.model_validate_json(resp.json()["message"]["content"])
 
@@ -252,7 +253,7 @@ class GmailInbox:
         for row in rows:
             try:
                 ex = self.extractor(*self.build_messages(row))
-            except (ValidationError, requests.RequestException, KeyError, ValueError):
+            except (ValidationError, egress.RequestException, KeyError, ValueError):
                 continue  # left pending; retried on the next run
             allowed = {e.id for e in self._candidates(row["vendor_id"])}
             event_id = ex.event_id if ex.event_id in allowed else None  # never trust an invented id
