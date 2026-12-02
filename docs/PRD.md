@@ -8,7 +8,7 @@
 | **Repo** | https://github.com/PreeyasTumulu/STAI344-team4-copilot |
 | **Status** | v0.2 – Bicholia pivot after the mid-term (COP-53), adopted at Sprint 5 planning (23 Nov 2026) |
 | **Owner** | Scrum Master (changes only via a ticketed PR) |
-| **Last updated** | 30 Nov 2026 |
+| **Last updated** | 2 Dec 2026 |
 
 > **What changed in v0.2.** At the mid-term demo the faculty said the copilot had no specific
 > target user. We now build for **one user: the solo or small-team event planner**, and the
@@ -104,12 +104,12 @@ Priority: **P0** = core of the pivot, needed for end-term; **P1** = end-term if 
 | **U2** | **Today dashboard widgets** (customisable) | P0 | Anton | S5 | COP-68 |
 | **U3** | **Events board and vendor directory** | P0 | Anton | S5 | COP-69 |
 | **M1** | **Phone access** (Streamlit over Tailscale / home Wi-Fi) | P0 | Megh | S5 | COP-65 |
-| F9 | Onboarding + customisation (event types, vendor fields, privacy level) | P1 | Anton | S6 | – |
-| F11 | Event timeline / run of show with vendor call times | P1 | Gayatri | S6 | – |
+| F9 | Onboarding + customisation (event types, vendor fields, privacy level) | P1 | Anton | S6 | COP-82 |
+| F11 | Event timeline / run of show with vendor call times | P1 | Gayatri | S6 | COP-78 |
 | F4 | Voice quick capture (push-to-talk, local STT from R9) | P2 | Anton | S6 | – |
-| F5 | Weather for outdoor events in the brief (public web only) | P2 | Preeyas | S6 | – |
+| F5 | Weather for outdoor events in the brief (public web only) | P2 | Preeyas | S6 | COP-76 |
 | X1 | Evaluation harness, planner eval set, red-team suite | P0 | Megh | S5–S6 | COP-62, COP-63 |
-| X2 | Observability: traces + egress dashboard | P1 | Megh + Anton | S6 | – |
+| X2 | Observability: traces + egress dashboard | P1 | Megh + Anton | S6 | COP-81, COP-83 |
 | ~~F3~~ | ~~Computer automation~~ | Dropped | – | – | R6 kept for reference |
 | ~~F7~~ | ~~Spotify~~ | Dropped | – | – | – |
 
@@ -414,7 +414,7 @@ Every major choice starts with a **timeboxed research spike** (4–8 h). Output:
 | R8 | Calendar access: Google API vs Microsoft Graph vs .ics | Preeyas | S4 |
 | R9 | Voice: speech-to-text and text-to-speech options | Anton | S4 |
 | R10 | Spotify / app integrations | Gayatri | S6 |
-| R11 | Observability: tracing tools vs our own SQLite traces | Megh | S6 |
+| R11 | Observability: tracing tools vs our own SQLite traces | Megh | S6 (COP-81) |
 | R12 | Target user: event planner persona, day, pain points | Preeyas | S5 (COP-53) |
 | R13 | Local-first architecture: models, Google, egress gate, phone | Preeyas | S5 (COP-53) |
 | R8 | Google Calendar + Gmail access for a local app (re-scoped) | Preeyas | S5 (COP-54) |
@@ -436,7 +436,7 @@ Every member owns features end-to-end (research → build → evals → docs) an
 
 ## 11. Roadmap
 
-Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pivot before the end-term.
+Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2 Dec; Sprint 6 is 1 week (30 Nov–7 Dec).
 
 | Sprint | Dates | Goal | Main outcomes |
 |---|---|---|---|
@@ -445,8 +445,8 @@ Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pi
 | S3 | 27 Oct–3 Nov | Decisions + foundation | R2–R5, config + model layer, eval harness (done) |
 | S4 | 3–10 Nov | Mid-term baseline | Chat on the new graph, RAG v1, Groq/OpenRouter, fallbacks, app shell (done; closed 22 Nov) |
 | – | 16–22 Nov | Mid-term demo and feedback | Feedback: pick one target user → Bicholia pivot |
-| **S5** | **23 Nov–7 Dec** | **Bicholia pivot** | Workspace data model + tools, Google Calendar + Gmail, egress gate, new frontend with widgets and themes, phone access, planner evals ([S5.md](sprints/S5.md)) |
-| S6 | 7–21 Dec (tentative) | **End-term** | Onboarding + customisation, timeline, red-team fixes, observability dashboard, demo script, final report |
+| S5 | 23 Nov–2 Dec | Bicholia pivot | Workspace data model + tools, Google Calendar + Gmail, per-event documents, events and vendors pages, phone access (closed 2 Dec, 42 pts; 7 tickets carried to S6) ([S5.md](sprints/S5.md)) |
+| **S6** | **30 Nov–7 Dec** | **End-term** | S5 carry-overs (egress gate, evals, prompt v3, shell, Today widgets, Connections), onboarding + customisation, timeline, observability, demo script, final report ([S6.md](sprints/S6.md)) |
 
 ## 12. Risks
 
@@ -477,3 +477,4 @@ Sprints 1–4 were 1 week. From Sprint 5 we run **2-week sprints** to fit the pi
 | 0.1 | 22 Oct 2026 | COP-21 | First draft |
 | 0.2 | 22 Nov 2026 | COP-53 | Bicholia pivot: event-planner target user, workspace and vendor features, Google Calendar + Gmail, egress gate and privacy prompt, Streamlit redesign, phone access, 2-week sprints. F3 and F7 dropped |
 | 0.2.1 | 30 Nov 2026 | COP-53 | Adopted at Sprint 5 planning; W1 tables and statuses match the COP-57 code; Streamlit 1.67 and R14 linked; accent is per install |
+| 0.2.2 | 2 Dec 2026 | COP-74 | Sprint 5 closed, Sprint 6 (30 Nov–7 Dec) in the roadmap; S6 tickets linked in the feature and spike tables |
