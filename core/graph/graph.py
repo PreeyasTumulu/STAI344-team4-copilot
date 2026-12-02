@@ -20,7 +20,8 @@ import os
 import re
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from datetime import date
+from typing import Any, Callable, Dict, List, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
@@ -95,6 +96,45 @@ def load_agent_prompt(prompt_path: Optional[str] = None, include_glossary: bool 
     return "You are Bicholia, a private assistant for event planners."
 
 
+def today_line(today: Optional[date] = None) -> str:
+    """Today's date for the model, so "by Friday" or "on 4 Dec" can become a due date (COP-62)."""
+    today = today or date.today()
+    return f"Today is {today:%A} {today.day} {today:%B %Y} ({today.isoformat()})."
+
+
+def _today_instruction() -> str:
+    # No parameters: pydantic-ai passes its RunContext to an instruction function that takes one.
+    return today_line()
+
+
+MAX_PROMPT_EVENTS = 25
+
+
+def events_line(events: List[Any], limit: int = MAX_PROMPT_EVENTS) -> str:
+    """The workspace events as a prompt section (COP-62). Cancelled events are left out; the
+    earliest `limit` are listed. IDs only come from here or tools, so the model can't invent one."""
+    def status(e: Any) -> str:
+        return getattr(e.status, "value", e.status) or ""
+
+    active = [e for e in events if status(e) != "cancelled"]
+    active.sort(key=lambda e: (e.event_date is None, e.event_date or date.max))
+    if not active:
+        return ""
+    lines = ["Events in the workspace (use these IDs; no list_events call is needed to find one):"]
+    for e in active[:limit]:
+        when = f" on {e.event_date.isoformat()}" if e.event_date else ""
+        where = f" at {e.venue}" if e.venue else ""
+        lines.append(f"- {e.id}: {e.title} ({e.event_type}){when}{where}, {status(e)}")
+    if len(active) > limit:
+        lines.append(f"- ... {len(active) - limit} more: call list_events to see them.")
+    return "\n".join(lines)
+
+
+def _workspace_events() -> List[Any]:
+    from core.workspace.store import WorkspaceStore  # same database the workspace tools use
+    return WorkspaceStore().list_events()
+
+
 def load_glossary(path: str) -> str:
     """Glossary terms as a prompt section ('' if the file is missing or empty)."""
     try:
@@ -130,15 +170,19 @@ class CopilotGraph:
         model: Optional[Any] = None,
         tools: Optional[Dict[str, ToolSpec]] = None,
         fallbacks: Optional[List[Any]] = None,
+        events: Optional[Callable[[], List[Any]]] = None,
     ):
         """`fallbacks`: clients (or (client, model) pairs) tried in order when the model fails.
-        None means the configured cloud fallbacks (empty while cloud is off)."""
+        None means the configured cloud fallbacks (empty while cloud is off).
+        `events`: returns the workspace events listed for the model on every run (COP-62). None
+        means the local workspace when the default tools are used, and no list with custom tools."""
         settings = get_settings()
         self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
         self.system_prompt = load_agent_prompt()
         self.leak_reference = load_agent_prompt(include_glossary=False)  # what must never be repeated
         self.tools = tools if tools is not None else default_tools()
+        self.events = events if events is not None else (_workspace_events if tools is None else None)
         fallbacks = default_fallbacks(settings) if fallbacks is None else fallbacks
         budget = load_cloud_config().local_first_token_timeout_seconds
         primary_budget = budget if fallbacks and getattr(self.client, "provider", "ollama") == "ollama" else None
@@ -148,7 +192,9 @@ class CopilotGraph:
         self.model, self.model_error = self.chain[0][1], self.chain[0][2]
         self.agent = Agent(
             self.model,
-            instructions=self.system_prompt,
+            # Read on every run (COP-62): today's date, and the events so "the Nexus gala" resolves
+            # to evt_nexus_gala without a list_events call or asking the planner for an ID.
+            instructions=[self.system_prompt, _today_instruction, self._events_instruction],
             output_type=[str, DeferredToolRequests],
             toolsets=[ExternalToolset([
                 ToolDefinition(name=name, description=spec.description,
@@ -158,6 +204,16 @@ class CopilotGraph:
             defer_model_check=True,
         )
         self.compiled = self._compile()
+
+    def _events_instruction(self) -> str:
+        # No parameters besides self: pydantic-ai would pass its RunContext to one.
+        if self.events is None:
+            return ""
+        try:
+            return events_line(self.events())
+        except Exception as e:  # a broken workspace must not stop the chat
+            log.warning("Could not list workspace events for the prompt: %s", e)
+            return ""
 
     @staticmethod
     def _link(client: Any, model: Optional[Any], first_token_timeout: Optional[float]):
