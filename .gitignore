@@ -9,3 +9,7 @@ venv/
 .DS_Store
 data/
 runs/
+
+# Coverage (COP-73)
+.coverage
+coverage.xml

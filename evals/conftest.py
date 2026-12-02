@@ -5,8 +5,46 @@ runs with `--live`, so CI (no Ollama) and local runs are explicit:
 
     python -m pytest evals/ -v            # unit tests only (what CI runs)
     python -m pytest evals/ -v --live     # also the real-model tests
+
+Before collecting anything it checks that requirements.txt is installed (COP-73), so a
+missing package gives one clear message instead of a page of ModuleNotFoundErrors.
 """
+import importlib.util
+
 import pytest
+
+# Import name of each package in requirements.txt that the tests import.
+REQUIRED_MODULES = {
+    "streamlit": "streamlit",
+    "pyarrow": "pyarrow",
+    "requests": "requests",
+    "yaml": "pyyaml",
+    "dotenv": "python-dotenv",
+    "pydantic": "pydantic",
+    "pydantic_settings": "pydantic-settings",
+    "fitz": "pymupdf",
+    "pypdf": "pypdf",
+    "numpy": "numpy",
+    "langgraph": "langgraph",
+    "langchain_core": "langchain-core",
+    "pydantic_ai": "pydantic-ai-slim",
+    "google_auth_oauthlib": "google-auth-oauthlib",
+}
+
+
+def missing_packages() -> list:
+    return sorted(pkg for mod, pkg in REQUIRED_MODULES.items() if importlib.util.find_spec(mod) is None)
+
+
+def pytest_sessionstart(session):
+    missing = missing_packages()
+    if missing:
+        pytest.exit(
+            "Missing packages: " + ", ".join(missing) + ".\n"
+            "Run the tests from the project venv. Create it with scripts/dev_setup.ps1 (Windows) "
+            "or scripts/dev_setup.sh (macOS/Linux), see docs/setup.md.",
+            returncode=4,
+        )
 
 
 def pytest_addoption(parser):

@@ -26,6 +26,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run pytest evals & guardrails
+      - name: Run pytest evals & guardrails, with coverage
         run: |
-          python -m pytest evals/ -v
+          python -m pytest evals/ -v --cov=core --cov=app --cov-report=term --cov-report=xml
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage.xml ]; then
+            echo "## Test coverage (core, app)" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Total: $(python -m coverage report --format=total)%**" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            python -m coverage report --format=markdown --skip-covered >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: ignore

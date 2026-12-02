@@ -49,19 +49,25 @@ ollama pull llama3.2:3b
 ollama pull nomic-embed-text
 ```
 
-```bash
-python -m venv .venv
+Set up the venv, install the requirements and run the tests in one command:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev_setup.ps1
 ```
 
+On macOS or Linux:
+
 ```bash
-pip install -r requirements.txt
+sh scripts/dev_setup.sh
 ```
+
+Then, with the venv active:
 
 ```bash
 streamlit run app/main.py
 ```
 
-Run the tests:
+Run the tests again later:
 
 ```bash
 pytest evals/ -v

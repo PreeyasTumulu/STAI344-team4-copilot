@@ -15,7 +15,8 @@ class VectorStore:
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
             base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
-            data_dir = os.path.join(base_dir, "data")
+            # BICHOLIA_DATA_DIR points tests (COP-73) at a temporary folder instead of data/
+            data_dir = os.environ.get("BICHOLIA_DATA_DIR") or os.path.join(base_dir, "data")
             os.makedirs(data_dir, exist_ok=True)
             db_path = os.path.join(data_dir, "vector_store.db")
         self.db_path = db_path
