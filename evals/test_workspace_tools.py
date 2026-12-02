@@ -22,6 +22,11 @@ class TestWorkspaceTools(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
+
+    def test_get_event_shows_assignment_and_vendor_ids(self):
+        """COP-62: update_assignment_status needs an assignment_id the model can only get from here."""
+        out = self.tools["get_event"].func(event_id="evt_mehta_wedding")
+        self.assertIn("[asg_mehta_caterer] Royal Feast Catering [ven_royal_caterers]", out)
     def test_tool_registrations_and_risks(self):
         expected_tools = {
             "list_events": ToolRisk.READ_ONLY,

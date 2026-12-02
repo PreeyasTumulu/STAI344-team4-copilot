@@ -106,7 +106,8 @@ def build_workspace_tools(
             v = store.get_vendor(a.vendor_id)
             vname = v.name if v else a.vendor_id
             amt = f"₹{a.contracted_amount:,.0f}" if a.contracted_amount else (f"Quoted ₹{a.quoted_amount:,.0f}" if a.quoted_amount else "Unpriced")
-            lines.append(f"  - {vname} ({a.role or 'Vendor'}) | {a.status.value} | {amt}")
+            # IDs shown so the model can call update_assignment_status / filter by vendor (COP-62).
+            lines.append(f"  - [{a.id}] {vname} [{a.vendor_id}] ({a.role or 'Vendor'}) | {a.status.value} | {amt}")
 
         open_tasks = [t for t in tasks if not t.is_done]
         lines.append(f"\nOpen Tasks ({len(open_tasks)} of {len(tasks)}):")
