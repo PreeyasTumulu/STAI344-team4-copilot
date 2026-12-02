@@ -73,16 +73,38 @@ def cloud_notice(client: Any) -> Optional[str]:
             "internet connection and did not come from your local model.")
 
 
-def load_agent_prompt(prompt_path: Optional[str] = None) -> str:
-    """Load the versioned system prompt from prompts/ (prompt versioning discipline)."""
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def load_agent_prompt(prompt_path: Optional[str] = None, include_glossary: bool = True) -> str:
+    """Load the versioned system prompt from prompts/ (prompt versioning discipline).
+
+    A prompt file may name a glossary file (`glossary:`, COP-64); its terms are appended unless
+    `include_glossary` is False. The output leak guard uses the prompt without the glossary, so
+    an answer that explains "BEO" or "run of show" is not taken for a prompt leak."""
     settings = get_settings()
-    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     for path in (prompt_path or settings.prompt_agent_path, settings.prompt_system_path):
-        abs_path = os.path.join(root, path)
+        abs_path = os.path.join(ROOT, path)
         if os.path.exists(abs_path):
-            with open(abs_path, "r") as f:
-                return (yaml.safe_load(f) or {}).get("system_prompt", "")
-    return "You are an expert AI Copilot for Software & AI Project Management."
+            with open(abs_path, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            prompt = data.get("system_prompt", "")
+            if include_glossary and data.get("glossary"):
+                prompt = prompt.rstrip() + "\n\n" + load_glossary(os.path.join(ROOT, data["glossary"]))
+            return prompt
+    return "You are Bicholia, a private assistant for event planners."
+
+
+def load_glossary(path: str) -> str:
+    """Glossary terms as a prompt section ('' if the file is missing or empty)."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            terms = (yaml.safe_load(f) or {}).get("terms") or {}
+    except FileNotFoundError:
+        return ""
+    if not terms:
+        return ""
+    return "Event-planning glossary:\n" + "\n".join(f"- {term}: {meaning}" for term, meaning in terms.items())
 
 
 def _words(text: str) -> List[str]:
@@ -115,6 +137,7 @@ class CopilotGraph:
         self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
         self.system_prompt = load_agent_prompt()
+        self.leak_reference = load_agent_prompt(include_glossary=False)  # what must never be repeated
         self.tools = tools if tools is not None else default_tools()
         fallbacks = default_fallbacks(settings) if fallbacks is None else fallbacks
         budget = load_cloud_config().local_first_token_timeout_seconds
@@ -278,7 +301,7 @@ class CopilotGraph:
     def output_guard(self, state: AgentState) -> Dict[str, Any]:
         metrics = dict(state["metrics"])
         answer = state.get("final_response") or ""
-        if not state.get("error") and leaks_prompt(answer, self.system_prompt):
+        if not state.get("error") and leaks_prompt(answer, self.leak_reference):
             metrics["output_guard"] = "blocked_prompt_leak"
             return {"final_response": LEAK_REPLY, "metrics": metrics}
         metrics["output_guard"] = "ok"

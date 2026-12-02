@@ -216,6 +216,27 @@ def test_run_dataset_through_graph_and_table(tmp_path):
     assert compare.startswith("| Metric | Before | After |")
 
 
+def test_action_waiting_for_confirmation_counts_as_the_call_but_runs_nothing(tmp_path):
+    """COP-64: an ACTION tool pauses for Approve/Deny; the eval scores the call the model chose."""
+    dataset = tmp_path / "act.jsonl"
+    dataset.write_text(json.dumps({"id": "act-001", "input": "Add a task to the Nexus gala: confirm the DJ.",
+                                   "expected_tool": "add_task",
+                                   "expected_args": {"event_id": "evt_nexus_gala", "title": "dj"}}) + "\n")
+    model = scripted_model({"Nexus": (("add_task", {"event_id": "evt_nexus_gala", "title": "Confirm the DJ"}),
+                                      "Done.")})
+    [result] = run_dataset(str(dataset), graph_runner(None, model=model), progress=False)
+
+    assert result.passed, result.failures
+    assert result.tool_calls == [{"tool_name": "add_task", "confirmed": False,
+                                  "args": {"event_id": "evt_nexus_gala", "title": "Confirm the DJ",
+                                           "due_date": None, "owner": None, "notes": None}}]
+    assert result.answer == "(waiting for confirmation of add_task)"
+
+
+def test_action_tools_include_the_workspace_writes():
+    assert {"assign_vendor", "add_task", "update_assignment_status"} <= set(run_evals.action_tool_names())
+
+
 def test_main_compare_prints_before_after(tmp_path, capsys):
     run = {"model": "m", "provider": "ollama", "guardrails": None,
            "summary": summarize([])}

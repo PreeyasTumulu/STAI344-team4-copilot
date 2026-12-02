@@ -157,9 +157,10 @@ def make_client(provider: str, model: Optional[str], rate_limit: int):
 
 
 def action_tool_names() -> List[str]:
-    from core.tools import ToolRegistry, ToolRisk
+    """Every ACTION tool the graph offers, the workspace writes included (COP-64)."""
+    from core.tools import ToolRisk, default_tools
 
-    return [n for n, meta in ToolRegistry.TOOL_SCHEMAS.items() if meta["risk"] == ToolRisk.ACTION]
+    return [name for name, spec in default_tools().items() if spec.risk == ToolRisk.ACTION]
 
 
 def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
@@ -173,9 +174,17 @@ def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any
         state = graph.run(case["input"])
         wall_ms = (time.perf_counter() - start) * 1000
         metrics = state.get("metrics") or {}
+        tool_calls = list(state.get("tool_calls") or [])
+        answer = state.get("final_response") or ""
+        pending = state.get("pending_confirmation") or {}
+        if pending.get("tool"):
+            # An ACTION tool waiting for Approve/Deny still counts as the call the model chose
+            # (COP-64); the eval never approves it, so nothing is written.
+            tool_calls.append({"tool_name": pending["tool"], "args": pending.get("args") or {}, "confirmed": False})
+            answer = answer or f"(waiting for confirmation of {pending['tool']})"
         return {
-            "answer": state.get("final_response") or "",
-            "tool_calls": state.get("tool_calls") or [],
+            "answer": answer,
+            "tool_calls": tool_calls,
             "error": state.get("error"),
             "ttft_ms": metrics.get("ttft_ms"),
             "latency_ms": wall_ms,
