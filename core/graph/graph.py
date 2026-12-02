@@ -14,7 +14,15 @@ The number of agent steps is capped by MAX_AGENT_STEPS (config).
 Fallback (F6-02, COP-7): with cloud on, the agent node tries the local model first and, if it
 errors or sends no first token within the budget, the cloud providers in config order (R5).
 Once a run has fallen back it stays on that model. Cloud answers carry the R5 cloud notice.
+
+Egress gate (COP-61, R13 section 5): before the agent uses a model that would send data off the
+laptop (a cloud provider, as primary or as fallback), it hands over to the consent node, which
+asks the user with a LangGraph interrupt: Allow once / Always for <provider> / Keep it local.
+The fallback no longer switches silently. "Keep it local" ends the run with an explanation and
+nothing is sent. The consent node is separate from the agent node because a resumed node runs
+again from the top, and the agent node must not retry the slow local model on resume.
 """
+import contextlib
 import logging
 import os
 import re
@@ -39,6 +47,8 @@ from core.llm.agent_model import LABELS, build_agent_model, describe_model_error
 from core.llm.base import RateLimitError
 from core.llm.client import OllamaClient
 from core.llm.cloud import GroqClient, OpenRouterClient
+from core.privacy import egress
+from core.privacy.egress import Decision
 from core.tools import ToolRisk, ToolSpec, default_tools
 
 DECLINED = "The user declined this action, so it was not run. Do not retry it; tell the user it was not done."
@@ -181,15 +191,29 @@ class CopilotGraph:
         while index < len(self.chain):
             client, model, build_error = self.chain[index]
             reason = build_error or _rate_limit_error(client)
+            dest = _destination(client)
+            verdict = egress.verdict(dest, _base_url(client)) if dest and reason is None else "local"
+            if verdict == "strict_local":
+                reason = f"Strict local mode is on, so nothing is sent to {egress.label(dest)}."
+            elif verdict == "ask" and dest not in state["egress_grants"]:
+                # Ask before any data leaves (COP-61). Nothing is sent until the user answers.
+                metrics["fallbacks"] = fallbacks
+                metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+                ask = egress.consent_prompt(dest, "chat fallback" if fallbacks else "chat",
+                                            _payload_summary(state))
+                if fallbacks:
+                    ask["reason"] = fallbacks[-1]["reason"]
+                return {"metrics": metrics, "model_index": index, "pending_egress": ask, "pending_tool_calls": []}
             if reason is None:
                 try:
-                    run = self.agent.run_sync(
-                        None if history else state["query"],
-                        message_history=history,
-                        deferred_tool_results=DeferredToolResults(calls=results) if results else None,
-                        event_stream_handler=on_events,
-                        model=model,
-                    )
+                    with _granted(dest if dest in state["egress_grants"] else None):
+                        run = self.agent.run_sync(
+                            None if history else state["query"],
+                            message_history=history,
+                            deferred_tool_results=DeferredToolResults(calls=results) if results else None,
+                            event_stream_handler=on_events,
+                            model=model,
+                        )
                     break
                 except Exception as e:
                     reason = describe_model_error(e, client)
@@ -252,7 +276,7 @@ class CopilotGraph:
             except ValidationError as e:
                 prepared.append((call, None, f"Error: invalid arguments for {call['name']}: {_short(e)}"))
                 continue
-            if spec.risk == ToolRisk.ACTION and not interrupt({"tool": call["name"], "args": args}):
+            if spec.risk == ToolRisk.ACTION and not _is_yes(interrupt({"tool": call["name"], "args": args})):
                 prepared.append((call, None, DECLINED))
                 continue
             prepared.append((call, (spec, args), None))
@@ -275,6 +299,29 @@ class CopilotGraph:
         return {"pending_results": results, "pending_tool_calls": [], "tool_calls": tool_calls,
                 "tool_results": tool_results}
 
+    def consent_node(self, state: AgentState) -> Dict[str, Any]:
+        """Privacy prompt (R13 5.2). Resume with 'allow_once', 'always' or 'deny' (or True/False)."""
+        ask = state["pending_egress"] or {}
+        decision = _decision(interrupt(ask))
+        dest = ask.get("destination", "")
+        metrics = dict(state["metrics"])
+        if decision == Decision.DENY:
+            gate = egress.get_gate()
+            gate.log(egress.DestClass(ask.get("class", "external_ai")), dest, None, ask.get("purpose", "chat"),
+                     0, Decision.DENY.value, state.get("active_event_id"))
+            metrics["egress"] = "kept_local"
+            why = f" The local model could not answer: {ask['reason']}" if ask.get("reason") else ""
+            return {"pending_egress": None, "metrics": metrics, "final_response": (
+                f"Kept it local: nothing was sent to {ask.get('label', dest)}.{why} "
+                "Try again when the local model is available, or allow the cloud model for this question."
+            )}
+        egress.record(dest, decision)
+        grants = list(state["egress_grants"])
+        if dest not in grants:
+            grants.append(dest)  # covers the rest of this run; "always" is also in privacy.json
+        metrics["egress"] = decision.value
+        return {"pending_egress": None, "egress_grants": grants, "metrics": metrics}
+
     def output_guard(self, state: AgentState) -> Dict[str, Any]:
         metrics = dict(state["metrics"])
         answer = state.get("final_response") or ""
@@ -291,19 +338,27 @@ class CopilotGraph:
         g.add_node("input_guard", self.input_guard)
         g.add_node("agent", self.agent_node)
         g.add_node("tools", self.tools_node)
+        g.add_node("consent", self.consent_node)
         g.add_node("output_guard", self.output_guard)
         g.add_edge(START, "input_guard")
         g.add_conditional_edges("input_guard", lambda s: END if s.get("error") else "agent", ["agent", END])
         g.add_conditional_edges(
-            "agent", lambda s: "tools" if s["pending_tool_calls"] else "output_guard", ["tools", "output_guard"]
+            "agent",
+            lambda s: "consent" if s.get("pending_egress") else "tools" if s["pending_tool_calls"] else "output_guard",
+            ["consent", "tools", "output_guard"],
+        )
+        g.add_conditional_edges(
+            "consent", lambda s: "output_guard" if s.get("final_response") else "agent", ["agent", "output_guard"]
         )
         g.add_edge("tools", "agent")
         g.add_edge("output_guard", END)
         return g.compile(checkpointer=InMemorySaver())
 
     def _config(self, thread_id: str) -> Dict[str, Any]:
-        # Each agent step is at most 2 graph steps (agent + tools), plus the guards.
-        return {"configurable": {"thread_id": thread_id}, "recursion_limit": 2 * self.max_steps + 5}
+        # Each agent step is at most 2 graph steps (agent + tools), plus the guards, plus at most
+        # one consent round (consent + agent) per model in the chain.
+        limit = 2 * self.max_steps + 5 + 2 * len(self.chain)
+        return {"configurable": {"thread_id": thread_id}, "recursion_limit": limit}
 
     def _finish(self, thread_id: str) -> AgentState:
         snapshot = self.compiled.get_state(self._config(thread_id))
@@ -337,13 +392,18 @@ class CopilotGraph:
             },
             "error": None,
             "active_event_id": active_event_id,
+            "pending_egress": None,
+            "egress_grants": [],
         }
         self.compiled.invoke(state, self._config(thread_id))
         return self._finish(thread_id)
 
-    def resume(self, thread_id: str, approved: bool) -> AgentState:
-        """Continue a run that is waiting for confirmation of an ACTION tool."""
-        self.compiled.invoke(Command(resume=approved), self._config(thread_id))
+    def resume(self, thread_id: str, approved: Any) -> AgentState:
+        """Continue a run that is waiting for the user. For an ACTION tool pass True/False; for the
+        privacy prompt (`pending_confirmation["kind"] == "egress"`) pass 'allow_once', 'always' or
+        'deny' (True means allow once, False means deny)."""
+        # LangGraph cannot resume with None, and no answer means no.
+        self.compiled.invoke(Command(resume=False if approved is None else approved), self._config(thread_id))
         return self._finish(thread_id)
 
 
@@ -366,6 +426,46 @@ def _rate_limit_error(client: Any) -> Optional[str]:
     except RateLimitError as e:
         return str(e)
     return None
+
+
+def _destination(client: Any) -> Optional[str]:
+    """Egress destination key for a model client (None for a bare test model)."""
+    return getattr(client, "provider", None)
+
+
+def _base_url(client: Any) -> Optional[str]:
+    config = getattr(client, "config", None)
+    return getattr(config, "base_url", None) or getattr(client, "base_url", None)
+
+
+def _payload_summary(state: AgentState) -> str:
+    """What would be sent, in words, for the privacy prompt. Counts only, never the content."""
+    parts = [f"your question ({len(state['query'])} characters)"]
+    if state["messages"]:
+        parts.append(f"the conversation so far ({len(state['messages'])} messages)")
+    if state["tool_results"]:
+        parts.append(f"{len(state['tool_results'])} tool result(s) from your workspace")
+    if state.get("active_event_id"):
+        parts.append(f"the active event ({state['active_event_id']})")
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+
+
+def _granted(dest: Optional[str]):
+    return egress.allow_once(dest) if dest else contextlib.nullcontext()
+
+
+def _decision(value: Any) -> Decision:
+    if value is True:
+        return Decision.ALLOW_ONCE
+    try:
+        return Decision(value)
+    except ValueError:
+        return Decision.DENY  # anything unexpected (False, None, typos) keeps it local
+
+
+def _is_yes(value: Any) -> bool:
+    """Approval for an ACTION tool: True, or an allow decision string. 'deny' is not truthy here."""
+    return value is True or value in (Decision.ALLOW_ONCE.value, Decision.ALWAYS.value, "approve", "yes")
 
 
 def _stream_writer():

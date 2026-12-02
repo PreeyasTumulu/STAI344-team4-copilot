@@ -25,3 +25,7 @@ class AgentState(TypedDict):
     error: Optional[str]
     # Pinned/active event in the workspace (COP-58)
     active_event_id: Optional[str]
+    # Set while the graph waits on the privacy prompt (COP-61): egress.consent_prompt(...).
+    pending_egress: Optional[Dict[str, Any]]
+    # Destinations the user allowed for this run ("Allow once" or "Always").
+    egress_grants: List[str]

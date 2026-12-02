@@ -7,15 +7,17 @@ answered, which matters on OpenRouter when it falls back to a backup model.
 
 Cloud is off by default (see core.config.cloud_enabled). API keys come from .env through
 AppSettings and are never logged, printed or put in an error message.
+
+Every call goes through the egress gate (COP-61): without the user's OK for this provider
+("Allow once" or "Always"), generate() returns a consent error and sends nothing.
 """
 import json
 import time
 from typing import Any, Dict, List, Optional
 
-import requests
-
 from core.config import AppSettings, CloudProviderConfig, cloud_enabled, get_settings, load_cloud_config
 from core.llm.base import RateLimitError, SlidingWindowLimiter, estimate_tokens, make_result
+from core.privacy import egress
 
 CONNECT_TIMEOUT_SECONDS = 10
 
@@ -70,7 +72,7 @@ class OpenAICompatibleClient:
             False, provider=self.provider, model=model or self.model, error=message, latency_ms=latency_ms
         )
 
-    def _http_error(self, response: requests.Response) -> str:
+    def _http_error(self, response: egress.Response) -> str:
         status = response.status_code
         detail = _error_detail(response)
         if status in (401, 403):
@@ -116,8 +118,11 @@ class OpenAICompatibleClient:
         first_token: Optional[float] = None
         response = None
         try:
-            response = requests.post(
-                self.url,
+            response = egress.request(
+                self.provider,
+                "chat",
+                f"your prompt ({len(prompt) + len(system_prompt)} characters)",
+                url=self.url,
                 json=self._payload(messages),
                 headers={"Authorization": f"Bearer {api_key}"},
                 stream=True,
@@ -172,9 +177,11 @@ class OpenAICompatibleClient:
                 completion_tokens=usage.get("completion_tokens") or estimate_tokens(text),
             )
 
-        except (_FirstTokenTimeout, requests.exceptions.Timeout):
+        except egress.EgressError as e:
+            return self._error(str(e), elapsed_ms())
+        except (_FirstTokenTimeout, egress.exceptions.Timeout):
             return self._timeout_error(first_token, elapsed_ms())
-        except requests.exceptions.ConnectionError as e:
+        except egress.exceptions.ConnectionError as e:
             # requests reports a read timeout during streaming as a ConnectionError.
             if "timed out" in str(e).lower():
                 return self._timeout_error(first_token, elapsed_ms())
@@ -215,7 +222,7 @@ class OpenRouterClient(OpenAICompatibleClient):
         return payload
 
 
-def _error_detail(response: requests.Response) -> str:
+def _error_detail(response: egress.Response) -> str:
     """Short provider message from an error body, if there is one."""
     try:
         error = response.json().get("error")

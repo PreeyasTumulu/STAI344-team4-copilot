@@ -23,6 +23,14 @@ def no_real_cloud_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def cloud_consent(egress_gate):
+    """These tests are about the HTTP client, so the user has already said "Always" for both
+    providers. What happens without consent is tested in test_egress.py and below."""
+    egress_gate.record("groq", "always")
+    egress_gate.record("openrouter", "always")
+
+
 def settings(**overrides):
     values = {"CLOUD_ENABLED": True, "GROQ_API_KEY": FAKE_KEY, "OPENROUTER_API_KEY": FAKE_KEY}
     values.update(overrides)
@@ -237,3 +245,28 @@ def test_ollama_result_has_same_shape():
     assert_standard_result(res)
     assert res["metrics"]["provider"] == "ollama"
     assert res["metrics"]["ttft_ms"] == 80.0
+
+
+# --- Egress gate (COP-61) ----------------------------------------------------------------
+
+def test_without_consent_nothing_is_sent_and_the_error_says_why(egress_gate):
+    egress_gate.revoke("groq")
+    with patch("requests.post") as post:
+        res = GroqClient(settings=settings()).generate("Capital of France?")
+    post.assert_not_called()
+    assert res["ok"] is False
+    assert "Groq needs your OK" in res["error"] and "Nothing was sent" in res["error"]
+    assert egress_gate.read_log()[-1]["decision"] == "blocked_ask"
+
+
+def test_allow_once_lets_one_call_through_and_logs_it(egress_gate):
+    egress_gate.revoke("groq")
+    lines = sse(delta("Paris."), {"choices": [], "usage": {"prompt_tokens": 3, "completion_tokens": 1}})
+    with patch("requests.post", return_value=fake_response(lines=lines)), egress_gate.allow_once("groq"):
+        res = GroqClient(settings=settings()).generate("Capital of France?")
+    assert res["ok"] is True
+    entry = egress_gate.read_log()[-1]
+    assert entry["class"] == "external_ai" and entry["dest"] == "api.groq.com"
+    assert entry["decision"] == "allow_once" and entry["bytes_out"] > 0
+    assert FAKE_KEY not in json.dumps(egress_gate.read_log())  # the key is never logged
+    assert egress_gate.needs_consent("groq")  # once means once

@@ -1,5 +1,8 @@
 """Fallback from the local model to cloud models (F6-02, COP-7). Mocked providers only.
 
+Consent for the cloud providers is given up front here (fixture below); the privacy prompt the
+fallback raises without it is tested in test_egress.py (COP-61).
+
 Order from R5: local qwen2.5:7b -> Groq openai/gpt-oss-20b -> OpenRouter. Only when cloud is on.
 Triggers: any model error (Ollama down, model not pulled, HTTP error) or no first token within
 the local first-token budget. Every cloud answer carries the R5 cloud notice; local answers don't.
@@ -30,6 +33,14 @@ def no_real_cloud_env(monkeypatch):
     os.environ and override what each test sets. Clear them so every test only sees its own."""
     for name in ("GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUD_ENABLED"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def cloud_consent(egress_gate):
+    """These tests are about the fallback order, so the user has already picked "Always" for both
+    providers. Since COP-61 the graph asks first otherwise: see test_egress.py."""
+    egress_gate.record("groq", "always")
+    egress_gate.record("openrouter", "always")
 
 
 def settings(**env):
