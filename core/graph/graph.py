@@ -20,6 +20,7 @@ import os
 import re
 import time
 import uuid
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
@@ -95,6 +96,17 @@ def load_agent_prompt(prompt_path: Optional[str] = None, include_glossary: bool 
     return "You are Bicholia, a private assistant for event planners."
 
 
+def today_line(today: Optional[date] = None) -> str:
+    """Today's date for the model, so "by Friday" or "on 4 Dec" can become a due date (COP-62)."""
+    today = today or date.today()
+    return f"Today is {today:%A} {today.day} {today:%B %Y} ({today.isoformat()})."
+
+
+def _today_instruction() -> str:
+    # No parameters: pydantic-ai passes its RunContext to an instruction function that takes one.
+    return today_line()
+
+
 def load_glossary(path: str) -> str:
     """Glossary terms as a prompt section ('' if the file is missing or empty)."""
     try:
@@ -148,7 +160,7 @@ class CopilotGraph:
         self.model, self.model_error = self.chain[0][1], self.chain[0][2]
         self.agent = Agent(
             self.model,
-            instructions=self.system_prompt,
+            instructions=[self.system_prompt, _today_instruction],  # date is read on every run (COP-62)
             output_type=[str, DeferredToolRequests],
             toolsets=[ExternalToolset([
                 ToolDefinition(name=name, description=spec.description,

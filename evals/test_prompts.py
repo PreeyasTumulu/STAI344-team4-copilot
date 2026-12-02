@@ -14,7 +14,9 @@ import yaml
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from core.config import get_settings
-from core.graph.graph import ROOT, leaks_prompt, load_agent_prompt, load_glossary
+from datetime import date
+
+from core.graph.graph import ROOT, leaks_prompt, load_agent_prompt, load_glossary, today_line
 
 V3 = Path(ROOT) / "prompts" / "agent_v3.yaml"
 GLOSSARY = Path(ROOT) / "config" / "glossary.yaml"
@@ -73,3 +75,21 @@ def test_a_missing_or_empty_glossary_is_skipped(tmp_path):
 def test_a_prompt_without_a_glossary_key_loads_as_before():
     v2 = load_agent_prompt("prompts/agent_v2.yaml")
     assert v2 == yaml.safe_load((Path(ROOT) / "prompts" / "agent_v2.yaml").read_text())["system_prompt"]
+
+
+def test_the_model_is_told_todays_date_on_every_run():
+    """COP-62: without it "add a task for Friday" cannot become a due date."""
+    assert today_line(date(2026, 12, 2)) == "Today is Wednesday 2 December 2026 (2026-12-02)."
+
+    from pydantic_ai.models.function import FunctionModel
+    from core.graph import CopilotGraph
+
+    seen = []
+
+    async def answer(messages, info):  # the graph streams, so a stream function
+        seen.append(messages[-1].instructions)
+        yield "ok"
+
+    CopilotGraph(model=FunctionModel(stream_function=answer), fallbacks=[]).run("hi")
+    assert today_line() in seen[0]
+    assert seen[0].startswith("You are Bicholia")
