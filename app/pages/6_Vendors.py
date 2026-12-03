@@ -26,7 +26,6 @@ from core.workspace.models import (
     VendorCategory,
 )
 
-st.set_page_config(page_title="Vendors — Bicholia", page_icon="🤝", layout="wide")
 render_sidebar_status()
 
 store = get_workspace_store()

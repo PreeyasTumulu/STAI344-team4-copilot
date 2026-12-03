@@ -1,12 +1,7 @@
-"""Settings page — model choice + cloud toggle (COP-48).
-
-Lets the user pick the chat model from config/models.yaml (persisted for the session so the
-sidebar updates), toggle cloud models (off by default), and see whether the Groq / OpenRouter
-keys are set — never their values. The toggle is session-only; .env (CLOUD_ENABLED) remains the
-authoritative switch for actually routing prompts to a provider.
-"""
+"""Settings page — models, connections, appearance, and account (COP-48 / COP-72 / COP-82)."""
 import os
 import sys
+from pathlib import Path
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if _ROOT not in sys.path:
@@ -14,24 +9,25 @@ if _ROOT not in sys.path:
 
 import streamlit as st
 
+from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
+from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
 
-st.set_page_config(page_title="Settings — AI Copilot", page_icon="⚙️", layout="wide")
 render_sidebar_status()
 
 settings = get_settings()
 roles = load_model_roles()
 cloud = load_cloud_config()
+profile = load_profile()
 
 st.title("⚙️ Settings")
-st.caption("Choose models and providers, and control cloud access. Keys live in `.env` only.")
+st.caption("Models, cloud access, connections, and appearance. Keys live in `.env` only.")
 
 # ---- Local models -----------------------------------------------------------------
 with st.container(border=True):
     st.subheader("Local models")
 
-    # Candidate chat models: configured roles + their fallbacks + anything pulled in Ollama.
     candidates = []
     for role_name in ("chat", "fast"):
         role = roles.get(role_name)
@@ -46,7 +42,7 @@ with st.container(border=True):
         pass
     candidates.append(settings.ollama_model)
     candidates.append(selected_model())
-    options = list(dict.fromkeys([c for c in candidates if c]))  # dedupe, keep order
+    options = list(dict.fromkeys([c for c in candidates if c]))
 
     index = options.index(selected_model()) if selected_model() in options else 0
     st.selectbox(
@@ -58,7 +54,6 @@ with st.container(border=True):
         on_click=lambda: st.session_state.update(selected_model=settings.ollama_model),
         help=f"Back to the configured default (`{settings.ollama_model}`).",
     )
-
     st.caption(
         f"Fast role `{settings.ollama_fast_model}` · Embeddings `{settings.ollama_embed_model}` "
         "— configured in `config/models.yaml`."
@@ -91,10 +86,65 @@ with st.container(border=True):
     for provider, env_var in (("groq", "GROQ_API_KEY"), ("openrouter", "OPENROUTER_API_KEY")):
         mark = "✅ set" if key_present[provider] else "❌ not set"
         st.markdown(f"- `{env_var}` · {mark}")
-
     st.caption("This toggle is session-only. For a permanent default set `CLOUD_ENABLED=true` in `.env`.")
 
-# ---- Vendor Category Custom Fields (COP-69 / U-12) ------------------------
+# ---- Connections (COP-72) ---------------------------------------------------------
+_GOOGLE_DATA_DIR = Path(_ROOT) / "data" / "google"
+_CALENDAR_TOKEN = _GOOGLE_DATA_DIR / "token.json"
+_GMAIL_TOKEN = _GOOGLE_DATA_DIR / "token_gmail.json"
+_EGRESS_LOG = Path(_ROOT) / "data" / "egress_log.jsonl"
+
+with st.container(border=True):
+    st.subheader("Connections")
+    st.caption("OAuth tokens are stored locally and never leave this machine.")
+
+    cal_ok = _CALENDAR_TOKEN.exists()
+    gml_ok = _GMAIL_TOKEN.exists()
+
+    col_cal, col_gml = st.columns(2)
+
+    with col_cal:
+        st.markdown("**📅 Google Calendar**")
+        if cal_ok:
+            st.success("Connected · token on disk")
+            if st.button("Disconnect Calendar", key="disc_cal"):
+                try:
+                    _CALENDAR_TOKEN.unlink()
+                    st.success("Calendar token removed.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(str(exc))
+        else:
+            st.info("Not connected")
+            st.caption("Run `python -m core.integrations.google_calendar` to authorise.")
+
+    with col_gml:
+        st.markdown("**📧 Gmail**")
+        if gml_ok:
+            st.success("Connected · token on disk")
+            if st.button("Disconnect Gmail", key="disc_gml"):
+                try:
+                    _GMAIL_TOKEN.unlink()
+                    st.success("Gmail token removed.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(str(exc))
+        else:
+            st.info("Not connected")
+            st.caption("Run `python -m core.integrations.gmail_inbox` to authorise.")
+
+    st.divider()
+    st.markdown("**Egress audit log**")
+    if _EGRESS_LOG.exists():
+        log_lines = _EGRESS_LOG.read_text().strip().splitlines()
+        st.caption(f"`{_EGRESS_LOG}` · {len(log_lines)} entries")
+        with st.expander("Show last 10 entries"):
+            for line in log_lines[-10:][::-1]:
+                st.code(line, language="json")
+    else:
+        st.caption("No external calls logged yet.")
+
+# ---- Vendor Category Custom Fields (COP-69 / U-12) --------------------------------
 with st.container(border=True):
     st.subheader("Vendor Category Custom Fields (U-12)")
     st.caption("Define category-specific fields displayed when creating or evaluating vendors.")
@@ -127,4 +177,50 @@ with st.container(border=True):
     if st.button("Update Category Template"):
         st.session_state["category_custom_templates"][cat_choice] = new_val
         st.success(f"Updated specifications for {cat_choice.title()}!")
+        st.rerun()
+
+# ---- Appearance (COP-82) ----------------------------------------------------------
+with st.container(border=True):
+    st.subheader("Appearance")
+
+    current_accent = st.session_state.get("accent", profile.get("accent", "Marigold"))
+    new_accent = st.segmented_control(
+        "Accent colour", list(ACCENTS), default=current_accent, key="accent_picker",
+    )
+    if new_accent and new_accent != current_accent:
+        st.session_state["accent"] = new_accent
+        save_profile({"accent": new_accent})
+        st.rerun()
+
+    st.divider()
+    st.markdown("**Dashboard widget order**")
+    st.caption("Drag to reorder (shown top-left → bottom-right on Today).")
+    _ALL_WIDGETS = ["agenda", "countdowns", "payments", "vendors", "tasks"]
+    current_order = st.session_state.get("widget_order", profile.get("widget_order", _ALL_WIDGETS))
+
+    new_order = st.multiselect(
+        "Active widgets (order preserved)",
+        _ALL_WIDGETS,
+        default=[w for w in current_order if w in _ALL_WIDGETS],
+        help="Remove a widget to hide it. Add it back to restore.",
+    )
+    if st.button("Save widget order"):
+        st.session_state["widget_order"] = new_order
+        save_profile({"widget_order": new_order})
+        st.success("Widget order saved.")
+
+# ---- Account (COP-82) -------------------------------------------------------------
+with st.container(border=True):
+    st.subheader("Account")
+    name = profile.get("planner_name") or "—"
+    st.markdown(f"**Planner name:** {name}")
+    st.markdown(f"**Currency:** {profile.get('currency', 'INR')} · **Locale:** {profile.get('locale', 'en-IN')}")
+    event_types = ", ".join(profile.get("event_types", []))
+    st.markdown(f"**Event types:** {event_types or '—'}")
+    st.markdown(f"**Privacy level:** `{profile.get('privacy_level', 'ask')}`")
+
+    st.divider()
+    if st.button("Re-run setup wizard", type="secondary"):
+        save_profile({"is_onboarded": False})
+        st.info("Redirecting to setup…")
         st.rerun()
