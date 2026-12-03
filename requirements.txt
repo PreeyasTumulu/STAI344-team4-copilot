@@ -1,9 +1,7 @@
 # Python 3.10 or newer (CI runs on 3.11)
 
 # UI
-streamlit==1.32.2
-# Streamlit 1.32 needs numpy < 2, and pyarrow 26+ needs numpy >= 2: st.dataframe crashed (COP-73)
-pyarrow<26
+streamlit>=1.46,<2
 
 # LLM client and config
 requests==2.31.0
