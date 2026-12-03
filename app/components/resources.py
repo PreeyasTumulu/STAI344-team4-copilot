@@ -81,14 +81,11 @@ def get_indexer() -> DocumentIndexer:
 
 
 def render_sidebar_status() -> None:
-    """Model name + live Ollama status. Rendered on every page, below Streamlit's auto nav."""
+    """Ollama status in the sidebar — shown on every page under the top nav (COP-67)."""
     with st.sidebar:
-        st.markdown(f"### {APP_ICON} {APP_TITLE}")
-        st.caption("Private, local-first desktop copilot — Team 4444")
-        st.divider()
         st.markdown(f"**Model** · `{selected_model()}`")
         if cloud_on():
-            st.caption("☁️ Cloud models ON (session) — prompts may leave this machine")
+            st.caption("☁️ Cloud ON — prompts may leave this machine")
         try:
             health = get_client().check_health()
             status = health.get("status")
@@ -101,7 +98,5 @@ def render_sidebar_status() -> None:
                 st.error("● Ollama offline")
                 st.caption("Start it with `ollama serve`")
         except Exception as exc:  # a health hiccup must never take a page down
-            st.error("● Ollama status unavailable")
+            st.error("● Ollama unavailable")
             st.caption(str(exc))
-        st.divider()
-        st.caption("Sprint 4 · mid-term baseline")

@@ -1,12 +1,8 @@
-"""AI Copilot — multipage Streamlit entry point (COP-35 / U-01).
+"""Bicholia — multipage Streamlit entry point with top navigation (COP-67).
 
 Run from the repo root:
 
     streamlit run app/main.py
-
-Built from the R2 decision (docs/research/R2-ui-mockups.md): the Option A sidebar-classic
-shell with Option C chat polish. Feature pages live in app/pages/ and Streamlit auto-lists
-them in the sidebar.
 """
 import os
 import sys
@@ -17,26 +13,27 @@ if _ROOT not in sys.path:
 
 import streamlit as st
 
-from app.components.resources import APP_ICON, APP_TITLE, PAGES, render_sidebar_status
+from app.components.profile import load_profile
+from app.components.theme import inject_theme_css
 
-st.set_page_config(page_title=f"{APP_TITLE} — Team 4444", page_icon=APP_ICON, layout="wide")
+st.set_page_config(page_title="Bicholia", page_icon="💍", layout="wide")
 
-render_sidebar_status()
+profile = load_profile()
+st.session_state.setdefault("accent", profile.get("accent", "Marigold"))
+inject_theme_css(st.session_state["accent"])
 
-st.title(f"{APP_ICON} {APP_TITLE}")
-st.markdown(
-    "A private, local-first desktop copilot. It answers from your files, summarises your day "
-    "from your calendar, looks things up on the web, and runs simple actions on your "
-    "computer — **always asking before anything risky.**"
-)
+if not profile.get("is_onboarded"):
+    pages = [
+        st.Page("pages/0_Onboarding.py", title="Setup", icon="🌸", default=True),
+    ]
+else:
+    pages = [
+        st.Page("pages/2_Today.py",     title="Today",     icon="🗓️",  default=True),
+        st.Page("pages/5_Events.py",    title="Events",    icon="🎉",  url_path="events"),
+        st.Page("pages/6_Vendors.py",   title="Vendors",   icon="🤝",  url_path="vendors"),
+        st.Page("pages/1_Chat.py",      title="Chat",      icon="💬",  url_path="chat"),
+        st.Page("pages/3_Documents.py", title="Documents", icon="📄",  url_path="documents"),
+        st.Page("pages/4_Settings.py",  title="Settings",  icon="⚙️",  url_path="settings"),
+    ]
 
-st.subheader("Pages")
-cols = st.columns(3)
-for idx, (name, icon, desc) in enumerate(PAGES):
-    with cols[idx % 3]:
-        with st.container(border=True):
-            st.markdown(f"#### {icon} {name}")
-            st.caption(desc)
-
-st.info("Pick a page from the sidebar to get started — **Events** and **Vendors** manage your celebrations and supplier directory.", icon="👈")
-st.caption("Sprint 4 · mid-term baseline · built on Ollama · LangGraph · Pydantic AI · Streamlit")
+st.navigation(pages, position="top").run()
