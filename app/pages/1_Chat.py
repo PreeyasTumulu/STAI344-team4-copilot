@@ -33,7 +33,6 @@ from core.config import get_settings
 from core.privacy import egress
 from core.llm.base import RateLimitError
 
-st.set_page_config(page_title="Chat — AI Copilot", page_icon="💬", layout="wide")
 render_sidebar_status()
 
 

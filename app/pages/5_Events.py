@@ -20,7 +20,6 @@ import streamlit as st
 from app.components.resources import get_workspace_store, render_sidebar_status
 from core.workspace.models import Assignment, AssignmentStatus, Event, EventStatus, Task
 
-st.set_page_config(page_title="Events — Bicholia", page_icon="🎉", layout="wide")
 render_sidebar_status()
 
 store = get_workspace_store()

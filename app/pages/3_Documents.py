@@ -16,7 +16,6 @@ import streamlit as st
 from app.components.resources import get_indexer, render_sidebar_status
 from core.workspace.store import WorkspaceStore
 
-st.set_page_config(page_title="Documents — AI Copilot", page_icon="📄", layout="wide")
 render_sidebar_status()
 
 indexer = get_indexer()
