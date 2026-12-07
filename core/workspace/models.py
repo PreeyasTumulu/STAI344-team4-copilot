@@ -66,6 +66,7 @@ class Event(BaseModel):
     client_id: Optional[str] = None
     event_date: Optional[date] = None
     venue: Optional[str] = None
+    outdoor: bool = False  # weather is fetched only for outdoor events (COP-76)
     guest_count: Optional[int] = None
     budget: Optional[float] = None
     status: EventStatus = EventStatus.PLANNING

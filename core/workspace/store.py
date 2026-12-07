@@ -65,6 +65,10 @@ class WorkspaceStore:
                 self._migrate_v2(conn)
                 conn.execute("INSERT INTO schema_version (version) VALUES (2)")
 
+            e_cols = [r["name"] for r in conn.execute("PRAGMA table_info(events)").fetchall()]
+            if e_cols and "outdoor" not in e_cols:
+                conn.execute("ALTER TABLE events ADD COLUMN outdoor INTEGER NOT NULL DEFAULT 0")
+
             # Column migration for vendors table
             v_cols = [r["name"] for r in conn.execute("PRAGMA table_info(vendors)").fetchall()]
             if v_cols and "custom_fields" not in v_cols:
@@ -213,10 +217,10 @@ class WorkspaceStore:
         with self._get_connection() as conn:
             conn.execute(
                 """INSERT INTO events 
-                   (id, title, event_type, client_id, event_date, venue, guest_count, budget, status, notes)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (id, title, event_type, client_id, event_date, venue, guest_count, budget, status, notes, outdoor)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (eid, event.title, event.event_type, event.client_id, date_val,
-                 event.venue, event.guest_count, event.budget, status_val, event.notes),
+                 event.venue, event.guest_count, event.budget, status_val, event.notes, int(event.outdoor)),
             )
         return self.get_event(eid)  # type: ignore
 
@@ -245,7 +249,7 @@ class WorkspaceStore:
             return res
 
     def update_event(self, event_id: str, updates: Dict[str, Any]) -> Optional[Event]:
-        allowed = {"title", "event_type", "client_id", "event_date", "venue", "guest_count", "budget", "status", "notes"}
+        allowed = {"title", "event_type", "client_id", "event_date", "venue", "guest_count", "budget", "status", "notes", "outdoor"}
         fields = {k: v for k, v in updates.items() if k in allowed}
         if not fields:
             return self.get_event(event_id)

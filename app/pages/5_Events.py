@@ -64,6 +64,7 @@ with st.expander("➕ Create New Event", expanded=False):
         budget = col_b1.number_input("Total Budget (₹)", min_value=0.0, value=1500000.0, step=50000.0)
         status_choice = col_b2.selectbox("Initial Status", [s.value for s in EventStatus], index=0)
 
+        outdoor = st.checkbox("Outdoor event (weather forecast on Today; write the venue as 'Venue, City')")
         notes = st.text_area("Event Notes / Vision", placeholder="Client preferences, theme, schedule details...")
 
         submitted = st.form_submit_button("Save Event", type="primary")
@@ -76,6 +77,7 @@ with st.expander("➕ Create New Event", expanded=False):
                     event_type=event_type,
                     event_date=event_date,
                     venue=venue.strip() if venue else None,
+                    outdoor=outdoor,
                     guest_count=int(guest_count),
                     budget=float(budget),
                     status=EventStatus(status_choice),
@@ -179,6 +181,11 @@ elif view_mode == "📑 Event Details":
                 if new_st != current_st:
                     store.update_event(current_event.id, {"status": EventStatus(new_st)})
                     st.toast(f"Status updated to {new_st}!")
+                    st.rerun()
+
+                is_outdoor = col_h2.checkbox("Outdoor", value=current_event.outdoor, key=f"outdoor_{current_event.id}")
+                if is_outdoor != current_event.outdoor:
+                    store.update_event(current_event.id, {"outdoor": is_outdoor})
                     st.rerun()
 
             # Financial Overview
