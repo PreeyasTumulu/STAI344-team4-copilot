@@ -466,7 +466,7 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 
 1. **[DECIDE]** Mock-up direction A, B or C (COP-66, Anton; the vote planned for Wed 25 Nov has
    not happened yet). The stack stays Streamlit.
-2. **[DECIDE]** Default chat model after COP-60 (qwen3:8b or keep qwen2.5:7b).
+2. **[DECIDED — COP-80]** Keep `qwen2.5:7b` as the default `chat` model (`config/models.yaml`), with `qwen3:8b` listed as an optional higher-RAM upgrade. Across COP-60 (`100%` tool choice, `95%` arg acc, `5.2 GB` RAM) and the 30-case COP-62 planner tool eval with prompt v3 (`22/30 = 73%`, `94%` argument accuracy when tool matched, `87%` confirmation accuracy, `0.31 s` median TTFT vs `llama3.2:3b` at `10/30 = 33%` / `6.48 s` TTFT), `qwen2.5:7b` delivers fast first-token latency and fits comfortably in 16 GB laptop RAM.
 3. **[DECIDE]** End-term date and whether S6 is the last sprint.
 4. **[DECIDE]** Currency and locale defaults for the demo (INR / en-IN proposed).
 5. Can we get real (anonymised) vendor emails and contracts from a planner for the eval set?
@@ -478,3 +478,4 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 | 0.2 | 22 Nov 2026 | COP-53 | Bicholia pivot: event-planner target user, workspace and vendor features, Google Calendar + Gmail, egress gate and privacy prompt, Streamlit redesign, phone access, 2-week sprints. F3 and F7 dropped |
 | 0.2.1 | 30 Nov 2026 | COP-53 | Adopted at Sprint 5 planning; W1 tables and statuses match the COP-57 code; Streamlit 1.67 and R14 linked; accent is per install |
 | 0.2.2 | 2 Dec 2026 | COP-74 | Sprint 5 closed, Sprint 6 (30 Nov–7 Dec) in the roadmap; S6 tickets linked in the feature and spike tables |
+| 0.2.3 | 7 Dec 2026 | COP-80 | Closed Open Question #2: confirmed `qwen2.5:7b` as default chat model with `qwen3:8b` optional alternative |
