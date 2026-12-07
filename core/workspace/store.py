@@ -8,17 +8,17 @@ from datetime import datetime, date
 from typing import Iterator, List, Optional, Dict, Any
 
 from core.workspace.models import (
-    Client, Event, Vendor, Assignment, Task, Payment, Note,
+    Client, Event, Vendor, Assignment, Task, Payment, Note, TimelineItem,
     EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
 )
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 class WorkspaceStore:
     """Embedded SQLite persistence store for the Bicholia event planner workspace.
 
-    Stores clients, events, vendors, assignments, tasks, payments, and notes in data/bicholia.db.
+    Stores clients, events, vendors, assignments, tasks, payments, notes, and timeline_items in data/bicholia.db.
     Zero network access, pure local storage with schema migrations table.
     """
 
@@ -61,10 +61,32 @@ class WorkspaceStore:
                 self._migrate_v1(conn)
                 conn.execute("INSERT INTO schema_version (version) VALUES (1)")
 
+            if current_version < 2:
+                self._migrate_v2(conn)
+                conn.execute("INSERT INTO schema_version (version) VALUES (2)")
+
             # Column migration for vendors table
             v_cols = [r["name"] for r in conn.execute("PRAGMA table_info(vendors)").fetchall()]
             if v_cols and "custom_fields" not in v_cols:
                 conn.execute("ALTER TABLE vendors ADD COLUMN custom_fields TEXT")
+
+    def _migrate_v2(self, conn: sqlite3.Connection) -> None:
+        """Create timeline_items table for event run-of-show (COP-78)."""
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS timeline_items (
+                id TEXT PRIMARY KEY,
+                event_id TEXT NOT NULL,
+                time TEXT NOT NULL,
+                title TEXT NOT NULL,
+                vendor_id TEXT,
+                call_time TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+                FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE SET NULL
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_timeline_event_time ON timeline_items(event_id, time)")
 
     def _migrate_v1(self, conn: sqlite3.Connection) -> None:
         conn.execute("""
@@ -483,3 +505,76 @@ class WorkspaceStore:
         with self._get_connection() as conn:
             rows = conn.execute("SELECT * FROM notes WHERE event_id = ? ORDER BY created_at DESC", (event_id,)).fetchall()
             return [Note(**dict(r)) for r in rows]
+
+    # ---------------------------------------------------------------- timeline_items (COP-78)
+    def create_timeline_item(self, item: TimelineItem) -> TimelineItem:
+        tid = item.id or f"tl_{uuid.uuid4().hex[:10]}"
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO timeline_items (id, event_id, time, title, vendor_id, call_time, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (tid, item.event_id, item.time, item.title, item.vendor_id, item.call_time, item.notes),
+            )
+        return self.get_timeline_item(tid)  # type: ignore
+
+    def get_timeline_item(self, item_id: str) -> Optional[TimelineItem]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM timeline_items WHERE id = ?", (item_id,)).fetchone()
+            if not row:
+                return None
+            return TimelineItem(**dict(row))
+
+    def list_timeline_items(self, event_id: str, vendor_id: Optional[str] = None) -> List[TimelineItem]:
+        with self._get_connection() as conn:
+            if vendor_id:
+                rows = conn.execute(
+                    "SELECT * FROM timeline_items WHERE event_id = ? AND vendor_id = ? ORDER BY time ASC",
+                    (event_id, vendor_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM timeline_items WHERE event_id = ? ORDER BY time ASC",
+                    (event_id,),
+                ).fetchall()
+            return [TimelineItem(**dict(r)) for r in rows]
+
+    def update_timeline_item(self, item_id: str, updates: Dict[str, Any]) -> Optional[TimelineItem]:
+        allowed = {"time", "title", "vendor_id", "call_time", "notes"}
+        fields = {k: v for k, v in updates.items() if k in allowed}
+        if not fields:
+            return self.get_timeline_item(item_id)
+        clauses = [f"{k} = ?" for k in fields]
+        params = list(fields.values()) + [item_id]
+        with self._get_connection() as conn:
+            conn.execute(f"UPDATE timeline_items SET {', '.join(clauses)} WHERE id = ?", params)
+        return self.get_timeline_item(item_id)
+
+    def delete_timeline_item(self, item_id: str) -> bool:
+        with self._get_connection() as conn:
+            cur = conn.execute("DELETE FROM timeline_items WHERE id = ?", (item_id,))
+            return cur.rowcount > 0
+
+    def export_vendor_run_of_show(self, event_id: str, vendor_id: str) -> str:
+        """Formats a vendor-specific run-of-show schedule with call times as copyable plain text."""
+        evt = self.get_event(event_id)
+        vendor = self.get_vendor(vendor_id)
+        if not evt or not vendor:
+            return "Event or vendor not found."
+        items = self.list_timeline_items(event_id=event_id, vendor_id=vendor_id)
+        call_times = sorted({it.call_time for it in items if it.call_time})
+        lines = [
+            f"RUN OF SHOW — {evt.title}",
+            f"Vendor: {vendor.name}",
+            f"Date: {evt.event_date or 'TBD'} | Venue: {evt.venue or 'TBD'}",
+            f"Call Time(s): {', '.join(call_times) if call_times else 'See schedule below'}",
+            "",
+            "Schedule:",
+        ]
+        if not items:
+            lines.append("- No timeline items assigned to this vendor yet.")
+        else:
+            for it in items:
+                ct = f" (Vendor call time: {it.call_time})" if it.call_time else ""
+                note = f" — {it.notes}" if it.notes else ""
+                lines.append(f"- {it.time} | {it.title}{ct}{note}")
+        return "\n".join(lines)

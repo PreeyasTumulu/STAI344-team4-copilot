@@ -18,7 +18,15 @@ if _ROOT not in sys.path:
 import streamlit as st
 
 from app.components.resources import get_workspace_store, render_sidebar_status
-from core.workspace.models import Assignment, AssignmentStatus, Event, EventStatus, Task
+from core.workspace.models import (
+    Assignment,
+    AssignmentStatus,
+    Event,
+    EventStatus,
+    PaymentStatus,
+    Task,
+    TimelineItem,
+)
 
 render_sidebar_status()
 
@@ -177,6 +185,7 @@ elif view_mode == "📑 Event Details":
             assignments = store.list_assignments(event_id=current_event.id)
             tasks = store.list_tasks(event_id=current_event.id)
             payments = store.list_payments(event_id=current_event.id)
+            timeline_items = store.list_timeline_items(event_id=current_event.id)
 
             total_planned = current_event.budget or 0.0
             total_committed = sum(a.contracted_amount or a.quoted_amount or 0.0 for a in assignments)
@@ -191,8 +200,9 @@ elif view_mode == "📑 Event Details":
             m4.metric("Remaining Buffer", f"₹{remaining_budget:,.0f}")
 
             # Sub-sections
-            tab_vendors, tab_tasks, tab_payments, tab_assign = st.tabs([
+            tab_vendors, tab_timeline, tab_tasks, tab_payments, tab_assign = st.tabs([
                 f"👥 Vendor Team ({len(assignments)})",
+                f"🕒 Timeline ({len(timeline_items)})",
                 f"✅ Checklists & Tasks ({len(tasks)})",
                 f"💳 Payments ({len(payments)})",
                 "➕ Assign Vendor",
@@ -229,7 +239,92 @@ elif view_mode == "📑 Event Details":
                                 st.toast(f"Assignment status updated to {new_asg_st}!")
                                 st.rerun()
 
-            # Tab 2: Tasks Checklist
+            # Tab 2: Timeline / Run of Show (COP-78)
+            with tab_timeline:
+                st.markdown("**Run of Show (sorted by time)**")
+                all_vendors_tl = store.list_vendors()
+                vendor_lookup = {v.id: v for v in all_vendors_tl}
+
+                if not timeline_items:
+                    st.info("No run-of-show items yet. Add your first timeline item below.")
+                else:
+                    for it in timeline_items:
+                        vendor_obj = vendor_lookup.get(it.vendor_id) if it.vendor_id else None
+                        vendor_name = vendor_obj.name if vendor_obj else None
+                        with st.container(border=True):
+                            st.markdown(f"**{it.time}** · {it.title}")
+                            meta_parts = []
+                            if vendor_name:
+                                meta_parts.append(f"🤝 {vendor_name}")
+                            if it.call_time:
+                                meta_parts.append(f"⏰ Call time: **{it.call_time}**")
+                            if meta_parts:
+                                st.caption(" · ".join(meta_parts))
+                            if it.notes:
+                                st.caption(f"📝 {it.notes}")
+
+                            with st.expander("Move / Edit / Remove", expanded=False):
+                                with st.form(f"edit_tl_{it.id}"):
+                                    col_ed1, col_ed2 = st.columns(2)
+                                    new_time = col_ed1.text_input("Time (HH:MM)", value=it.time, key=f"tlt_{it.id}")
+                                    new_call = col_ed2.text_input("Call time (HH:MM)", value=it.call_time or "", key=f"tlc_{it.id}")
+                                    col_btn1, col_btn2 = st.columns(2)
+                                    save_tl = col_btn1.form_submit_button("Update Time", type="primary")
+                                    del_tl = col_btn2.form_submit_button("Delete Item")
+                                    if save_tl:
+                                        store.update_timeline_item(it.id, {
+                                            "time": new_time.strip() or it.time,
+                                            "call_time": new_call.strip() or None,
+                                        })
+                                        st.rerun()
+                                    if del_tl:
+                                        store.delete_timeline_item(it.id)
+                                        st.rerun()
+
+                # Add timeline item form (stacks cleanly at 375px)
+                with st.expander("➕ Add Timeline Item", expanded=False):
+                    with st.form(f"add_tl_form_{current_event.id}", clear_on_submit=True):
+                        c_tl1, c_tl2 = st.columns(2)
+                        tl_time = c_tl1.text_input("Time (HH:MM)*", value="18:00", placeholder="e.g. 18:00")
+                        tl_call = c_tl2.text_input("Vendor Call Time (HH:MM)", placeholder="e.g. 16:00")
+                        tl_title = st.text_input("Item Title*", placeholder="e.g. Baraat arrival / Cocktail service")
+                        v_choices = {"(No vendor)": None}
+                        for v in all_vendors_tl:
+                            v_choices[f"{v.name} ({v.category.value.title()})"] = v.id
+                        chosen_tl_v = st.selectbox("Vendor (optional)", options=list(v_choices.keys()))
+                        tl_notes = st.text_input("Notes (optional)", placeholder="Gate access, AV requirements...")
+                        if st.form_submit_button("Add to Timeline", type="primary"):
+                            if tl_time.strip() and tl_title.strip():
+                                store.create_timeline_item(TimelineItem(
+                                    event_id=current_event.id,
+                                    time=tl_time.strip(),
+                                    title=tl_title.strip(),
+                                    vendor_id=v_choices[chosen_tl_v],
+                                    call_time=tl_call.strip() or None,
+                                    notes=tl_notes.strip() or None,
+                                ))
+                                st.rerun()
+                            else:
+                                st.error("Both Time and Item Title are required.")
+
+                # Export Run of Show for One Vendor
+                st.divider()
+                st.markdown("**📤 Export Vendor Run of Show (copyable text)**")
+                tl_vendor_ids = sorted({it.vendor_id for it in timeline_items if it.vendor_id})
+                assigned_vendor_ids = sorted({a.vendor_id for a in assignments if a.vendor_id})
+                export_vids = list(dict.fromkeys(tl_vendor_ids + assigned_vendor_ids))
+                if not export_vids:
+                    st.caption("Assign or link a vendor to a timeline item to export their call sheet.")
+                else:
+                    exp_map = {
+                        (vendor_lookup[vid].name if vid in vendor_lookup else vid): vid
+                        for vid in export_vids
+                    }
+                    sel_exp_name = st.selectbox("Select vendor to export", options=list(exp_map.keys()), key=f"exp_sel_{current_event.id}")
+                    export_text = store.export_vendor_run_of_show(current_event.id, exp_map[sel_exp_name])
+                    st.code(export_text, language=None)
+
+            # Tab 3: Tasks Checklist
             with tab_tasks:
                 col_tk1, col_tk2 = st.columns([2, 1])
                 with col_tk1:
@@ -260,20 +355,21 @@ elif view_mode == "📑 Event Details":
                                 ))
                                 st.rerun()
 
-            # Tab 3: Payments
+            # Tab 4: Payments
             with tab_payments:
                 if not payments:
                     st.caption("No payment schedules created for this event.")
                 else:
                     pay_rows = []
                     for p in payments:
-                        v = store.get_vendor(p.vendor_id) if p.vendor_id else None
+                        asg = store.get_assignment(p.assignment_id) if p.assignment_id else None
+                        v = store.get_vendor(asg.vendor_id) if asg else None
                         pay_rows.append({
                             "Vendor": v.name if v else "General",
                             "Amount": f"₹{p.amount:,.0f}",
                             "Due Date": str(p.due_date) if p.due_date else "—",
                             "Status": p.status.value,
-                            "Invoice/Ref": p.invoice_ref or "—",
+                            "Notes": p.notes or "—",
                         })
                     st.dataframe(pay_rows, use_container_width=True, hide_index=True)
 

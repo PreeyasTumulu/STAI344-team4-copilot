@@ -173,12 +173,12 @@ def test_core_datasets_have_ten_cases():
 
 
 def test_planner_tools_set_matches_cop62():
-    """30 cases over the seed workspace, 5 that should ask which event, every case says whether
-    confirmation is required, and every expected tool and ID exists."""
+    """33 cases over the seed workspace (30 COP-62 + 3 COP-78 timeline), 5 that should ask which event,
+    every case says whether confirmation is required, and every expected tool and ID exists."""
     from core.tools import ToolRisk, default_tools
     tools = default_tools()
     cases = load_dataset(os.path.join(os.path.dirname(__file__), "datasets", "planner_tools.jsonl"))
-    assert len(cases) == 30
+    assert len(cases) == 33
     assert sum(1 for c in cases if c.get("should_ask")) == 5
     seed = {"evt_mehta_wedding", "evt_nexus_gala", "evt_kapoor_50th"}
     for c in cases:

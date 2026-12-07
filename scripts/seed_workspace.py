@@ -13,7 +13,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from core.workspace.models import (
-    Client, Event, Vendor, Assignment, Task, Payment, Note,
+    Client, Event, Vendor, Assignment, Task, Payment, Note, TimelineItem,
     EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
 )
 from core.workspace.store import WorkspaceStore
@@ -159,6 +159,28 @@ def seed_workspace(db_path: str = None) -> WorkspaceStore:
     # 7. Notes
     store.create_note(Note(event_id=e1.id, content="Bride requested organic marigold flowers for the Haldi morning ceremony.", author="Gayatri"))
     store.create_note(Note(event_id=e2.id, content="Press NDA required for attendees before entering product display room.", author="Rajiv"))
+
+    # 8. Timeline / Run of Show (COP-78)
+    store.create_timeline_item(TimelineItem(
+        id="tl_mehta_florist", event_id=e1.id, time="14:00", title="Floral mandap & entrance installation",
+        vendor_id="ven_rosa_florals", call_time="11:30", notes="Service lift access via Gate B",
+    ))
+    store.create_timeline_item(TimelineItem(
+        id="tl_mehta_catering", event_id=e1.id, time="18:30", title="Chaat & cocktail canapes service opens",
+        vendor_id="ven_royal_caterers", call_time="16:00", notes="Pure Jain counter at West Lawn",
+    ))
+    store.create_timeline_item(TimelineItem(
+        id="tl_mehta_photo", event_id=e1.id, time="19:30", title="Baraat & couple portraits",
+        vendor_id="ven_stories_photo", call_time="17:30", notes="Getting-ready shots start 17:30",
+    ))
+    store.create_timeline_item(TimelineItem(
+        id="tl_nexus_av", event_id=e2.id, time="17:00", title="LED wall & keynote sound check",
+        vendor_id="ven_oberoi", call_time="15:00", notes="Test HDMI backup feed",
+    ))
+    store.create_timeline_item(TimelineItem(
+        id="tl_kapoor_jazz", event_id=e3.id, time="18:00", title="Sunset jazz first set",
+        vendor_id="ven_jazz_collective", call_time="16:30", notes="Deck terrace setup",
+    ))
 
     return store
 
