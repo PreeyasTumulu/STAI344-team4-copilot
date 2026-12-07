@@ -18,7 +18,7 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 | F10 | Gmail vendor inbox (read-only, local triage) | S5 |
 | X3 | Egress gate: privacy prompt and audit log for every outbound call | S5 |
 | U1–U3 | Streamlit redesign: themes, Today widgets, events board, vendor directory | S5 |
-| M1 | Phone access through the laptop (home Wi-Fi or Tailscale) | S5 |
+| M1 | Phone access through the laptop (Tailscale serve, passcode; [guide](docs/phone-access.md)) | S5, S6 |
 | F9 | Onboarding and customisation | End-term |
 
 ## Documentation

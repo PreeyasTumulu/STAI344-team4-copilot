@@ -13,6 +13,7 @@ if _ROOT not in sys.path:
 
 import streamlit as st
 
+from app.components.passcode import require_passcode
 from app.components.profile import load_profile
 from app.components.theme import inject_theme_css
 from core.privacy import egress
@@ -22,6 +23,10 @@ st.set_page_config(page_title="Bicholia", page_icon="💍", layout="wide")
 profile = load_profile()
 st.session_state.setdefault("accent", profile.get("accent", "Marigold"))
 inject_theme_css(st.session_state["accent"])
+
+# COP-86: other devices (the phone over `tailscale serve`) must unlock first. Runs before
+# st.navigation, so every page, a refresh and a second tab all pass through it.
+require_passcode()
 
 if profile.get("is_onboarded"):
     # The wizard's privacy choice drives the egress gate. Done here, on every run, so it also
