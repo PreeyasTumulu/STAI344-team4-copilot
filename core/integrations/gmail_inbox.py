@@ -34,7 +34,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data" / "google"  # git-ignored
 CLIENT_FILE, TOKEN_FILE = DATA_DIR / "client_secret.json", DATA_DIR / "token_gmail.json"
-PROMPT_FILE = ROOT / "prompts" / "email_extract_v1.yaml"
+PROMPT_FILE = ROOT / "prompts" / "email_extract_v2.yaml"
 FETCH_DAYS = 30
 MAX_BODY_CHARS = 4000
 
@@ -109,8 +109,11 @@ def load_prompt(prompt_file: Path = PROMPT_FILE) -> Dict[str, str]:
 def render_prompt(prompt: Dict[str, str], *, date_: str, sender: str, vendor_name: str,
                   vendor_category: str, subject: str, body: str, events: str) -> tuple[str, str]:
     """(system, user) for one email. The body is wrapped as data and cannot close the <email> tag."""
+    day = date.fromisoformat(date_)
+    # Small models get weekday arithmetic wrong, so the dates are worked out here (COP-84).
+    next_days = ", ".join(f"{d:%A} {d.isoformat()}" for d in (day + timedelta(days=n) for n in range(1, 8)))
     user = prompt["user_template"].format(
-        date=date_, sender=sender, vendor_name=vendor_name, vendor_category=vendor_category,
+        date=date_, weekday=f"{day:%A}", next_days=next_days, sender=sender, vendor_name=vendor_name, vendor_category=vendor_category,
         subject=subject, body=(body or "")[:MAX_BODY_CHARS].replace("</email>", "&lt;/email&gt;"),
         events=events or "- none")
     return prompt["system_prompt"], user
