@@ -55,9 +55,11 @@ Points from Jira on 7 Dec. A carried ticket counts as done only in the sprint wh
 | 3 | 8 / 8 | 15 / 15 |
 | 4 | 20 / 20 | 48 / 48 |
 | 5 | 15 / 22 | 42 / 66 |
-| 6 (active) | 11 / 23 | 32 / 61 |
+| 6 | 18 / 23 | 49 / 61 |
 
-**[TO FILL – Anton]** final Sprint 6 figures after the review.
+Sprint 6 at its end (Mon 7 Dec): the five open tickets were Megh's reliability and observability
+work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), all in review on 8 Dec. Review and
+retro: [S6.md section 7](../sprints/S6.md#7-sprint-review-and-retrospective).
 
 ## 6. Evaluation results
 
