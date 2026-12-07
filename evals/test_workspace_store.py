@@ -8,10 +8,10 @@ import unittest
 from datetime import date, timedelta
 
 from core.workspace.models import (
-    Client, Event, Vendor, Assignment, Task, Payment, Note,
+    Client, Event, Vendor, Assignment, Task, Payment, Note, TimelineItem,
     EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
 )
-from core.workspace.store import WorkspaceStore
+from core.workspace.store import CURRENT_SCHEMA_VERSION, WorkspaceStore
 from scripts.seed_workspace import seed_workspace
 
 
@@ -26,10 +26,9 @@ class TestWorkspaceStore(unittest.TestCase):
 
     def test_schema_version_initialized(self):
         with self.store._get_connection() as conn:
-            cursor = conn.execute("SELECT version FROM schema_version")
-            rows = cursor.fetchall()
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0][0], 1)
+            cursor = conn.execute("SELECT version FROM schema_version ORDER BY version ASC")
+            versions = [r[0] for r in cursor.fetchall()]
+            self.assertEqual(versions, list(range(1, CURRENT_SCHEMA_VERSION + 1)))
 
     def test_client_crud(self):
         cli = self.store.create_client(Client(name="Aarav Mehta", email="aarav@mehta.in", phone="1234567890", notes="VIP"))
@@ -213,6 +212,46 @@ class TestWorkspaceStore(unittest.TestCase):
 
         payments_due = s.list_payments_due(days=30)
         self.assertGreaterEqual(len(payments_due), 3)
+
+        timeline = s.list_timeline_items("evt_mehta_wedding")
+        self.assertEqual(len(timeline), 3)
+        self.assertEqual([t.time for t in timeline], sorted(t.time for t in timeline))
+
+    def test_timeline_crud_and_vendor_export(self):
+        evt = self.store.create_event(Event(title="Kapoor Sangeet", venue="Taj Lands End"))
+        vnd = self.store.create_vendor(Vendor(name="Beat Box DJ", category=VendorCategory.MUSIC_DJ))
+
+        # Insert out of chronological order to verify sorting
+        t2 = self.store.create_timeline_item(TimelineItem(
+            event_id=evt.id, time="20:00", title="After-party DJ set",
+            vendor_id=vnd.id, call_time="17:00", notes="Bring smoke machine",
+        ))
+        t1 = self.store.create_timeline_item(TimelineItem(
+            event_id=evt.id, time="18:00", title="Family performances",
+            vendor_id=vnd.id, call_time="17:00",
+        ))
+        self.assertTrue(t1.id.startswith("tl_"))
+
+        items = self.store.list_timeline_items(evt.id)
+        self.assertEqual([i.time for i in items], ["18:00", "20:00"])
+
+        # Move t2 earlier
+        moved = self.store.update_timeline_item(t2.id, {"time": "17:30", "call_time": "15:30"})
+        self.assertEqual(moved.time, "17:30")
+        self.assertEqual(moved.call_time, "15:30")
+        items_after = self.store.list_timeline_items(evt.id)
+        self.assertEqual([i.id for i in items_after], [t2.id, t1.id])
+
+        # Export run of show for vendor
+        export_txt = self.store.export_vendor_run_of_show(evt.id, vnd.id)
+        self.assertIn("Beat Box DJ", export_txt)
+        self.assertIn("Kapoor Sangeet", export_txt)
+        self.assertIn("15:30", export_txt)
+        self.assertIn("17:30 | After-party DJ set", export_txt)
+
+        # Delete
+        self.assertTrue(self.store.delete_timeline_item(t1.id))
+        self.assertIsNone(self.store.get_timeline_item(t1.id))
 
 
 if __name__ == "__main__":

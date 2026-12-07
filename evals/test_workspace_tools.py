@@ -36,6 +36,9 @@ class TestWorkspaceTools(unittest.TestCase):
             "add_task": ToolRisk.ACTION,
             "list_payments_due": ToolRisk.READ_ONLY,
             "update_assignment_status": ToolRisk.ACTION,
+            "list_timeline": ToolRisk.READ_ONLY,
+            "add_timeline_item": ToolRisk.ACTION,
+            "move_timeline_item": ToolRisk.ACTION,
         }
         for name, expected_risk in expected_tools.items():
             self.assertIn(name, self.tools)
@@ -119,6 +122,33 @@ class TestWorkspaceTools(unittest.TestCase):
 
         updated = self.store.get_assignment(target_asg.id)
         self.assertEqual(updated.status, AssignmentStatus.CONFIRMED)
+
+    def test_timeline_tools(self):
+        out = self.tools["list_timeline"].func(event_id="evt_mehta_wedding")
+        self.assertIn("14:00", out)
+        self.assertIn("Call time: 11:30", out)
+        self.assertIn("tl_mehta_florist", out)
+
+        added = self.tools["add_timeline_item"].func(
+            event_id="evt_mehta_wedding",
+            time="17:00",
+            title="DJ sound check",
+            vendor_id="ven_dj_aqeel",
+            call_time="15:30",
+        )
+        self.assertIn("Added timeline item", added)
+        self.assertIn("17:00 — DJ sound check", added)
+
+        moved = self.tools["move_timeline_item"].func(
+            item_id="tl_mehta_florist",
+            time="15:00",
+            call_time="12:30",
+        )
+        self.assertIn("Moved timeline item", moved)
+        self.assertIn("15:00", moved)
+        item = self.store.get_timeline_item("tl_mehta_florist")
+        self.assertEqual(item.time, "15:00")
+        self.assertEqual(item.call_time, "12:30")
 
 
 class TestWorkspaceGraphIntegration(unittest.TestCase):

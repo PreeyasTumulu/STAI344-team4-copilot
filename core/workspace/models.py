@@ -127,3 +127,15 @@ class Note(BaseModel):
     content: str
     author: Optional[str] = None
     created_at: Optional[datetime] = None
+
+
+class TimelineItem(BaseModel):
+    """One entry in an event's run-of-show timeline with optional vendor call time (COP-78)."""
+    id: Optional[str] = None
+    event_id: str
+    time: str  # HH:MM (24h) for chronological sorting
+    title: str
+    vendor_id: Optional[str] = None
+    call_time: Optional[str] = None  # vendor arrival/setup time e.g. "12:30"
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None

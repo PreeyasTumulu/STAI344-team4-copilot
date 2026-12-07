@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Type
 from pydantic import BaseModel, Field
 
 from core.tools.registry import ToolRisk, ToolSpec
-from core.workspace.models import AssignmentStatus, VendorCategory
+from core.workspace.models import AssignmentStatus, TimelineItem, VendorCategory
 from core.workspace.store import WorkspaceStore
 
 
@@ -60,6 +60,26 @@ class SearchDocumentsInput(BaseModel):
     query: str = Field(description="Search question or query to look up in contracts, vendor quotes, and floor plans.")
     event_id: Optional[str] = Field(default=None, description="Event ID to scope document search to. If omitted and an event is active, it is scoped automatically.")
     vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID to further filter documents to a specific vendor.")
+
+
+class ListTimelineInput(BaseModel):
+    event_id: str = Field(description="ID of the event whose run-of-show timeline to list.")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID to filter timeline items for one vendor.")
+
+
+class AddTimelineItemInput(BaseModel):
+    event_id: str = Field(description="ID of the event to add the run-of-show item to.")
+    time: str = Field(description="Scheduled start time in 24-hour HH:MM format (e.g. '14:00', '18:30').")
+    title: str = Field(description="Title of the schedule item (e.g. 'Baraat arrival', 'Cake cutting').")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID responsible for this item.")
+    call_time: Optional[str] = Field(default=None, description="Optional vendor arrival/setup call time in HH:MM format (e.g. '12:00').")
+    notes: Optional[str] = Field(default=None, description="Optional setup instructions or cue notes.")
+
+
+class MoveTimelineItemInput(BaseModel):
+    item_id: str = Field(description="ID of the timeline item to reschedule (e.g. 'tl_mehta_florist').")
+    time: str = Field(description="New scheduled time in 24-hour HH:MM format.")
+    call_time: Optional[str] = Field(default=None, description="Optional updated vendor call time in HH:MM format.")
 
 
 # ---------------------------------------------------------------- tool functions factory
@@ -118,6 +138,12 @@ def build_workspace_tools(
         lines.append(f"\nUnpaid Payments ({len(unpaid)}):")
         for p in unpaid:
             lines.append(f"  - ₹{p.amount:,.0f} (Due: {p.due_date or 'TBD'}, Status: {p.status.value})")
+
+        timeline = store.list_timeline_items(event_id=event_id)
+        lines.append(f"\nRun of Show / Timeline ({len(timeline)}):")
+        for it in timeline:
+            ct = f", Call time: {it.call_time}" if it.call_time else ""
+            lines.append(f"  - [{it.id}] {it.time} — {it.title}{ct}")
 
         return "\n".join(lines)
 
@@ -246,6 +272,64 @@ def build_workspace_tools(
             items.append(f"{hdr}\n{c['text']}")
         return "\n\n---\n\n".join(items)
 
+    def list_timeline(event_id: str, vendor_id: Optional[str] = None) -> str:
+        evt = store.get_event(event_id)
+        if not evt:
+            return f"Error: Event '{event_id}' not found."
+        items = store.list_timeline_items(event_id=event_id, vendor_id=vendor_id)
+        if not items:
+            scope = f" for vendor '{vendor_id}'" if vendor_id else ""
+            return f"No timeline items found for {evt.title}{scope}."
+        lines = [f"Run of Show — {evt.title} ({len(items)} item(s)):"]
+        for it in items:
+            vname = ""
+            if it.vendor_id:
+                v = store.get_vendor(it.vendor_id)
+                vname = f" | Vendor: {v.name if v else it.vendor_id}"
+            ct = f" | Call time: {it.call_time}" if it.call_time else ""
+            note = f" | {it.notes}" if it.notes else ""
+            lines.append(f"- [{it.id}] {it.time} | {it.title}{vname}{ct}{note}")
+        return "\n".join(lines)
+
+    def add_timeline_item(
+        event_id: str,
+        time: str,
+        title: str,
+        vendor_id: Optional[str] = None,
+        call_time: Optional[str] = None,
+        notes: Optional[str] = None,
+    ) -> str:
+        evt = store.get_event(event_id)
+        if not evt:
+            return f"Error: Event '{event_id}' not found."
+        if vendor_id and not store.get_vendor(vendor_id):
+            return f"Error: Vendor '{vendor_id}' not found."
+        item = store.create_timeline_item(TimelineItem(
+            event_id=event_id,
+            time=time.strip(),
+            title=title.strip(),
+            vendor_id=vendor_id,
+            call_time=call_time.strip() if call_time else None,
+            notes=notes.strip() if notes else None,
+        ))
+        ct_str = f" (call time {item.call_time})" if item.call_time else ""
+        return f"Added timeline item [{item.id}] to {evt.title}: {item.time} — {item.title}{ct_str}."
+
+    def move_timeline_item(
+        item_id: str,
+        time: str,
+        call_time: Optional[str] = None,
+    ) -> str:
+        existing = store.get_timeline_item(item_id)
+        if not existing:
+            return f"Error: Timeline item '{item_id}' not found."
+        updates: Dict[str, Any] = {"time": time.strip()}
+        if call_time is not None:
+            updates["call_time"] = call_time.strip()
+        updated = store.update_timeline_item(item_id, updates)
+        ct_str = f" (call time {updated.call_time})" if updated and updated.call_time else ""
+        return f"Moved timeline item '{existing.title}' [{item_id}] from {existing.time} to {updated.time}{ct_str}."
+
     return {
         "list_events": ToolSpec(
             schema=ListEventsInput,
@@ -294,5 +378,23 @@ def build_workspace_tools(
             risk=ToolRisk.READ_ONLY,
             description="Search per-event contracts, vendor quotes, and floor plans. Scoped to the event's documents.",
             func=search_documents
+        ),
+        "list_timeline": ToolSpec(
+            schema=ListTimelineInput,
+            risk=ToolRisk.READ_ONLY,
+            description="List the run-of-show timeline for an event sorted by time, including vendor call times.",
+            func=list_timeline
+        ),
+        "add_timeline_item": ToolSpec(
+            schema=AddTimelineItemInput,
+            risk=ToolRisk.ACTION,
+            description="[ACTION] Add an item with time and optional vendor call time to an event's run of show. Requires user confirmation.",
+            func=add_timeline_item
+        ),
+        "move_timeline_item": ToolSpec(
+            schema=MoveTimelineItemInput,
+            risk=ToolRisk.ACTION,
+            description="[ACTION] Move/reschedule an existing run-of-show timeline item to a new time or vendor call time. Requires user confirmation.",
+            func=move_timeline_item
         ),
     }
