@@ -20,9 +20,6 @@ langgraph>=1.2,<2
 langchain-core>=1.6,<2
 # Typed agent node with native tool calls (R3, COP-32); OpenAI-compatible API for Ollama, Groq and OpenRouter
 pydantic-ai-slim[openai]==2.62.0
-# httpx2 2.17 rejects the httpx.Timeout that core/llm/agent_model.py passes to the openai client
-# (test_fallback fails on a fresh install); remove once agent_model.py is updated (COP-73)
-httpx2<2.17
 
 # Google Calendar and Gmail (R8, COP-55/56). Plain REST through google-auth; not
 # google-api-python-client, whose google-api-core needs protobuf >= 6 (Streamlit 1.32 needs < 5)

@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
-from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient, Timeout
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, ModelTimeoutError
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.settings import ModelSettings
@@ -49,7 +49,7 @@ def build_agent_model(
         if not api_key:
             raise ValueError(f"{client.key_env} is not set. Add it to .env to use {label}.")
         base_url = client.config.base_url
-    timeout = egress.Timeout(client.timeout, read=first_token_timeout or client.timeout)
+    timeout = Timeout(client.timeout, read=first_token_timeout or client.timeout)
     if http_client is None:
         http_client = DefaultAsyncHttpxClient(event_hooks=egress.httpx_event_hooks(provider, "chat"))
     openai_client = AsyncOpenAI(
