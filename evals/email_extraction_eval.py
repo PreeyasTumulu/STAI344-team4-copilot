@@ -1,9 +1,11 @@
 """Field-level accuracy of vendor email extraction (COP-56) on evals/datasets/vendor_emails.jsonl.
 
-Uses the same prompt (prompts/email_extract_v1.yaml) and the same Ollama structured-output call
+Uses the app's prompt (or each --prompt given) and the same Ollama structured-output call
 as core/integrations/gmail_inbox.py. Needs Ollama running locally.
 
     python -m evals.email_extraction_eval --model qwen3:4b-instruct --model llama3.2:3b
+    python -m evals.email_extraction_eval --model qwen3:4b-instruct \
+        --prompt prompts/email_extract_v1.yaml --prompt prompts/email_extract_v2.yaml
 """
 from __future__ import annotations
 
@@ -13,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Dict, List
 
-from core.integrations.gmail_inbox import load_prompt, ollama_extractor, render_prompt
+from core.integrations.gmail_inbox import PROMPT_FILE, load_prompt, ollama_extractor, render_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "evals" / "datasets" / "vendor_emails.jsonl"
@@ -37,8 +39,8 @@ def score(pred: Dict, gold: Dict) -> Dict[str, bool]:
     }
 
 
-def run(model: str, rows: List[Dict]) -> Dict:
-    prompt, extract = load_prompt(), ollama_extractor(model=model)
+def run(model: str, rows: List[Dict], prompt_file: Path = PROMPT_FILE) -> Dict:
+    prompt, extract = load_prompt(prompt_file), ollama_extractor(model=model, timeout=600)
     per_email, latencies = [], []
     for row in rows:
         events = "\n".join(f"- {e}: {EVENTS[e]}" for e in row["events"])
@@ -58,6 +60,7 @@ def run(model: str, rows: List[Dict]) -> Dict:
     n = len(rows)
     return {
         "model": model,
+        "prompt": prompt_file.stem,
         "emails": n,
         "field_accuracy": {f: round(sum(e["ok"][f] for e in per_email) / n, 3) for f in FIELDS},
         "all_fields_correct": round(sum(all(e["ok"].values()) for e in per_email) / n, 3),
@@ -70,15 +73,16 @@ def run(model: str, rows: List[Dict]) -> Dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", action="append", required=True, help="Ollama model; repeat to compare")
+    parser.add_argument("--prompt", action="append", type=Path, help="prompt YAML; repeat to compare")
     args = parser.parse_args()
     rows = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
-    results = [run(m, rows) for m in args.model]
+    results = [run(m, rows, p) for p in args.prompt or [PROMPT_FILE] for m in args.model]
     RESULTS.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("\n| Model | " + " | ".join(FIELDS) + " | all fields | schema failures | mean s/email |")
-    print("|---|" + "---|" * (len(FIELDS) + 3))
+    print("\n| Prompt | Model | " + " | ".join(FIELDS) + " | all fields | schema failures | mean s/email |")
+    print("|---|---|" + "---|" * (len(FIELDS) + 3))
     for r in results:
         acc = r["field_accuracy"]
-        print(f"| {r['model']} | " + " | ".join(f"{acc[f]:.0%}" for f in FIELDS)
+        print(f"| {r['prompt']} | {r['model']} | " + " | ".join(f"{acc[f]:.0%}" for f in FIELDS)
               + f" | {r['all_fields_correct']:.0%} | {r['schema_failures']} | {r['mean_latency_s']} |")
 
 
