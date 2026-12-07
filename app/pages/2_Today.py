@@ -12,6 +12,7 @@ import streamlit as st
 from app.components.profile import load_profile
 from app.components.resources import get_workspace_store, render_sidebar_status
 from app.components.theme import render_event_header
+from core.integrations import weather
 from core.workspace.models import AssignmentStatus, Note
 from core.workspace.today import (
     event_countdowns,
@@ -141,6 +142,22 @@ for row_start in range(0, len(visible), 2):
     for col, key in zip(cols, visible[row_start:row_start + 2]):
         with col:
             _RENDERERS[key]()
+
+# ---- Weather for outdoor events (COP-76) -------------------------------------
+outdoor = [e for e in weather.outdoor_events(store, today) if not active_id or e.id == active_id]
+if outdoor:
+    with st.container(border=True):
+        st.markdown("**🌦️ Weather for outdoor events**")
+        if st.button("Update forecast", help="Sends only the city name and event date to Open-Meteo."):
+            for problem in weather.refresh(store, today):
+                st.warning(problem)
+        saved = weather.forecasts(store, event_id=active_id, today=today)
+        for item in saved:
+            st.markdown(f"- {weather.describe(item)}")
+            st.caption(f"Fetched {item['fetched_at'].replace('T', ' ')}")
+        if not saved:
+            st.caption("No saved forecast yet.")
+        st.caption(weather.CREDIT)
 
 # ---- Quick capture -----------------------------------------------------------
 st.divider()

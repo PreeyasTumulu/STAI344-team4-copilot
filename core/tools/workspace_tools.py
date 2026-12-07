@@ -82,6 +82,10 @@ class MoveTimelineItemInput(BaseModel):
     call_time: Optional[str] = Field(default=None, description="Optional updated vendor call time in HH:MM format.")
 
 
+class EventWeatherInput(BaseModel):
+    event_id: Optional[str] = Field(default=None, description="Only this outdoor event. Omit for all of them.")
+
+
 # ---------------------------------------------------------------- tool functions factory
 
 def build_workspace_tools(
@@ -92,6 +96,13 @@ def build_workspace_tools(
     """Builds the workspace tools bound to a WorkspaceStore and VectorStore instance."""
     if store is None:
         store = WorkspaceStore()
+
+    def get_event_weather(event_id: Optional[str] = None) -> str:
+        from core.integrations import weather
+        saved = weather.forecasts(store, event_id=event_id)
+        if not saved:
+            return "No saved forecast. The planner can update it on the Today page (outdoor events within 15 days)."
+        return "\n".join(f"{weather.describe(i)} (fetched {i['fetched_at']})" for i in saved)
 
     def list_events(status: Optional[str] = None) -> str:
         events = store.list_events(status=status)
@@ -331,6 +342,12 @@ def build_workspace_tools(
         return f"Moved timeline item '{existing.title}' [{item_id}] from {existing.time} to {updated.time}{ct_str}."
 
     return {
+        "get_event_weather": ToolSpec(
+            schema=EventWeatherInput,
+            risk=ToolRisk.READ_ONLY,
+            description="Saved weather forecast for outdoor events (rain, temperature, wind).",
+            func=get_event_weather
+        ),
         "list_events": ToolSpec(
             schema=ListEventsInput,
             risk=ToolRisk.READ_ONLY,
