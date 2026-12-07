@@ -209,10 +209,13 @@ def test_default_fallbacks_follow_config_order_and_need_cloud_on_and_a_key():
 
 
 def test_local_model_gets_the_first_token_budget_when_fallbacks_exist():
+    from openai import Timeout as OpenAITimeout
+
     client = OllamaClient(settings=settings(), model_name="qwen2.5:7b")
     budget = load_cloud_config().local_first_token_timeout_seconds
     with_fallback = build_agent_model(client, first_token_timeout=budget)
     timeout = with_fallback.client.timeout
+    assert isinstance(timeout, OpenAITimeout)
     assert timeout.read == budget
     assert build_agent_model(client).client.timeout.read == client.timeout
 
