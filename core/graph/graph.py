@@ -48,6 +48,7 @@ from core.llm.agent_model import LABELS, build_agent_model, describe_model_error
 from core.llm.base import RateLimitError
 from core.llm.client import OllamaClient
 from core.llm.cloud import GroqClient, OpenRouterClient
+from core.observability import traces
 from core.privacy import egress
 from core.privacy.egress import Decision
 from core.tools import ToolRisk, ToolSpec, default_tools
@@ -181,14 +182,17 @@ class CopilotGraph:
         tools: Optional[Dict[str, ToolSpec]] = None,
         fallbacks: Optional[List[Any]] = None,
         events: Optional[Callable[[], List[Any]]] = None,
+        record_traces: bool = True,
     ):
         """`fallbacks`: clients (or (client, model) pairs) tried in order when the model fails.
         None means the configured cloud fallbacks (empty while cloud is off).
         `events`: returns the workspace events listed for the model on every run (COP-62). None
-        means the local workspace when the default tools are used, and no list with custom tools."""
+        means the local workspace when the default tools are used, and no list with custom tools.
+        `record_traces`: store each finished run in traces.db for the Traces page (COP-83)."""
         settings = get_settings()
         self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
+        self.record_traces = record_traces
         self.system_prompt = load_agent_prompt()
         self.leak_reference = load_agent_prompt(include_glossary=False)  # what must never be repeated
         self.tools = tools if tools is not None else default_tools()
@@ -365,16 +369,20 @@ class CopilotGraph:
         for call, runnable, observation in prepared:
             error = observation is not None and observation != DECLINED
             args = runnable[1] if runnable is not None else call.get("args") or {}
+            duration_ms = None
             if runnable is not None:
                 spec, args = runnable
+                started = time.perf_counter()
                 try:
                     observation, error = str(spec.func(**args)), False
                 except Exception as e:
                     observation, error = f"Error: {call['name']} failed: {type(e).__name__}: {e}", True
+                duration_ms = round((time.perf_counter() - started) * 1000, 2)
             results[call["id"]] = observation
             tool_calls.append({"tool_name": call["name"], "args": args})
             tool_results.append({"tool_name": call["name"], "args": args, "observation": observation,
-                                 "error": error})
+                                 "error": error, "declined": observation == DECLINED,
+                                 "duration_ms": duration_ms})
         return {"pending_results": results, "pending_tool_calls": [], "tool_calls": tool_calls,
                 "tool_results": tool_results}
 
@@ -447,7 +455,17 @@ class CopilotGraph:
         state["metrics"] = {**state["metrics"], "steps_taken": state["step_count"]}
         if not snapshot.next:
             self.compiled.checkpointer.delete_thread(thread_id)
+            self._trace(state)
         return state  # type: ignore[return-value]
+
+    def _trace(self, state: Dict[str, Any]) -> None:
+        """Store the finished run for the Traces page (COP-83). Never breaks the chat."""
+        if not self.record_traces:
+            return
+        try:
+            traces.get_store().record(state)
+        except Exception as e:  # a full disk or a locked file must not lose the answer
+            log.warning("Could not store the trace: %s", e)
 
     def run(self, query: str, active_event_id: Optional[str] = None) -> AgentState:
         thread_id = uuid.uuid4().hex
@@ -474,7 +492,8 @@ class CopilotGraph:
             "pending_egress": None,
             "egress_grants": [],
         }
-        self.compiled.invoke(state, self._config(thread_id))
+        with traces.tracing(thread_id):  # egress lines written during the run carry this id
+            self.compiled.invoke(state, self._config(thread_id))
         return self._finish(thread_id)
 
     def resume(self, thread_id: str, approved: Any) -> AgentState:
@@ -482,7 +501,8 @@ class CopilotGraph:
         privacy prompt (`pending_confirmation["kind"] == "egress"`) pass 'allow_once', 'always' or
         'deny' (True means allow once, False means deny)."""
         # LangGraph cannot resume with None, and no answer means no.
-        self.compiled.invoke(Command(resume=False if approved is None else approved), self._config(thread_id))
+        with traces.tracing(thread_id):
+            self.compiled.invoke(Command(resume=False if approved is None else approved), self._config(thread_id))
         return self._finish(thread_id)
 
 

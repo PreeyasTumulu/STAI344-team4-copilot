@@ -42,6 +42,7 @@ else:
         st.Page("pages/1_Chat.py",      title="Chat",      icon="💬",  url_path="chat"),
         st.Page("pages/3_Documents.py", title="Documents", icon="📄",  url_path="documents"),
         st.Page("pages/4_Settings.py",  title="Settings",  icon="⚙️",  url_path="settings"),
+        st.Page("pages/7_Traces.py",    title="Traces",    icon="🔎",  url_path="traces"),
     ]
 
 st.navigation(pages, position="top").run()

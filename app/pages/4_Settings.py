@@ -135,6 +135,11 @@ with st.container(border=True):
 
     st.divider()
     st.markdown("**Egress audit log**")
+    try:
+        st.page_link("pages/7_Traces.py", label="Open Traces: answers and outside calls, by event and connector",
+                     icon="🔎")
+    except Exception:  # the page runs on its own (AppTest), outside st.navigation
+        st.caption("See the Traces page for answers and outside calls, by event and connector.")
     if _EGRESS_LOG.exists():
         log_lines = _EGRESS_LOG.read_text().strip().splitlines()
         st.caption(f"`{_EGRESS_LOG}` · {len(log_lines)} entries")

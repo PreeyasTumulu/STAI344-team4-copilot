@@ -56,8 +56,12 @@ For an httpx client (the OpenAI SDK), pass `event_hooks=egress.httpx_event_hooks
 
 ```json
 {"ts": "2026-12-02T18:40:11+05:30", "class": "external_ai", "dest": "api.groq.com", "destination": "groq",
- "purpose": "chat fallback", "event_id": null, "bytes_out": 1840, "decision": "allow_once"}
+ "purpose": "chat fallback", "event_id": null, "bytes_out": 1840, "decision": "allow_once",
+ "trace_id": "9f2c…"}
 ```
+
+`trace_id` is the chat run that made the call (COP-83), or `null` outside a chat (weather refresh,
+Google sync). The Traces page uses it to link a call to its answer.
 
 `decision` is `allow_once`, `always`, `allowed` (public web without user data), `deny` (the user
 picked Keep it local), `blocked_ask` or `blocked_strict_local`. `get_gate().read_log()` returns the
