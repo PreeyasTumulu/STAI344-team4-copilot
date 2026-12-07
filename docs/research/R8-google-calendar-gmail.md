@@ -120,8 +120,8 @@ This also suits the egress gate: every call is a plain `requests` call to a know
 | Installs into the project venv without conflicts | ✓ (`pip check`: no broken requirements) |
 | Test suite after install | ✓ 159 passed, 1 skipped |
 | Runs up to the consent step without credentials | ✓ fails cleanly on the missing `data/google/client_secret.json` |
-| Live run on one member's account (today's events + 10 subjects) | **Pending**: needs the team's OAuth client (§5.2) |
-| Loopback consent on each laptop | **Pending**: Preeyas ☐ · Gayatri ☐ · Megh ☐ · Anton ☐ |
+| Live run on one member's account (today's events + 10 subjects) | ✓ 30 Nov 2026, Preeyas's laptop, client in **Testing** mode |
+| Loopback consent on each laptop | Preeyas ☑ · Gayatri ☐ · Megh ☐ · Anton ☐ (all four added as test users on 30 Nov) |
 
 ### 5.2 Setup for the live run (once per team, about 10 minutes)
 
@@ -156,6 +156,18 @@ Step-by-step for every member, with fixes for common errors: [docs/google-setup.
   - put `bicholia-dev` in Production on the day of the live run;
   - re-run the prototype 8 days later without re-consenting;
   - record the result here and in COP-55.
+
+#### Token check (COP-75)
+
+Consent was given on 30 Nov 2026 at 12:37 IST with the client in **Testing** mode.
+Run [`r8_token_check.py`](r8_token_check.py) to repeat the check.
+
+| When | Age | Result |
+|---|---|---|
+| 7 Dec 2026, 11:27 IST | 6 days 23 h | Refresh worked. **Not conclusive**: the 7 days end at 12:37 IST |
+| _after 7 Dec, 12:37 IST_ | 7 days + | _to be recorded_ |
+
+The Production-mode half of the plan above has not been run: the client is still in Testing.
 
 ### 5.4 Where tokens live
 
@@ -198,6 +210,16 @@ What we lose:
 
 - **Decided:** _option_ on _date_ by _who was present_
 - **Reason:**
+
+**Proposal to agree or change** (it describes what is on `main` today, it is not yet a team decision):
+
+| Question | Proposal | Why |
+|---|---|---|
+| Access method | Option A, plain REST with `google-auth` | Built and merged in COP-55 and COP-56 |
+| Testing or Production | Stay in **Testing** until the end-term | Five known accounts, and reconnecting once before the demo is enough |
+| Gmail restricted scope | Unverified app, team accounts only, `gmail.readonly` | Verification needs a security assessment, out of scope this term |
+| IMAP fallback | No | An app password opens the whole mailbox |
+| Token storage | `data/google/` for now; OS keyring later | The keyring in §6 is not implemented |
 - **Follow-up tickets:** COP-55 (Calendar sync and holds), COP-56 (Gmail vendor inbox), COP-61 (egress gate: `data_api` class)
 
 ## Sources
