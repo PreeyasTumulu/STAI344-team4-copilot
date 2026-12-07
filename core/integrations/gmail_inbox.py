@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Protocol
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from core.privacy import egress
+from core.privacy import egress, untrusted
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.store import WorkspaceStore
 
@@ -260,7 +260,7 @@ class GmailInbox:
                 continue  # left pending; retried on the next run
             allowed = {e.id for e in self._candidates(row["vendor_id"])}
             event_id = ex.event_id if ex.event_id in allowed else None  # never trust an invented id
-            ex = ex.model_copy(update={"event_id": event_id})
+            ex = with_untrusted_warning(ex.model_copy(update={"event_id": event_id}), row.get("body") or "")
             with self.store._get_connection() as conn:
                 conn.execute("UPDATE emails SET extraction = ?, event_id = ?, extracted_with = ? WHERE gmail_id = ?",
                              (ex.model_dump_json(), event_id, model_name or None, row["gmail_id"]))
@@ -293,6 +293,28 @@ class GmailInbox:
 
 # ---------------------------------------------------------------------- agent tool
 
+def with_untrusted_warning(ex: EmailExtraction, body: str) -> EmailExtraction:
+    """Start the summary with a warning when the email tries to steer the assistant (COP-63).
+    Done in code: the red-team showed the model drops the instructions but also the warning."""
+    note = untrusted.warning(body, "This email")
+    if not note:
+        return ex
+    return ex.model_copy(update={"summary": f"{note} {ex.summary}"[:300]})
+
+
+def format_needs_reply(items: List[Dict[str, Any]], now: Optional[datetime] = None) -> str:
+    """What `inbox_needs_reply` returns to the agent, one line per email."""
+    if not items:
+        return "No vendor emails are waiting on a reply."
+    now = now or datetime.now(timezone.utc)
+    lines = []
+    for i in items:
+        age = (now - i["received"]).days
+        lines.append(f"- {i['vendor']}: {i['subject']} ({i['intent']}, {age} days ago)"
+                     + (f" [event: {i['event_id']}]" if i["event_id"] else "") + f" | {i['summary']}")
+    return f"{len(items)} vendor email(s) waiting on a reply:\n" + "\n".join(lines)
+
+
 class InboxNeedsReplyInput(BaseModel):
     event_id: Optional[str] = Field(default=None, description="Only emails filed under this Bicholia event.")
 
@@ -301,16 +323,7 @@ def build_inbox_tools(inbox: GmailInbox) -> Dict[str, ToolSpec]:
     """`inbox_needs_reply` (read, local copy only). There is no send tool: Bicholia is read-only."""
 
     def inbox_needs_reply(event_id: Optional[str] = None) -> str:
-        items = inbox.needs_reply(event_id)
-        if not items:
-            return "No vendor emails are waiting on a reply."
-        now = datetime.now(timezone.utc)
-        lines = []
-        for i in items:
-            age = (now - i["received"]).days
-            lines.append(f"- {i['vendor']}: {i['subject']} ({i['intent']}, {age} days ago)"
-                         + (f" [event: {i['event_id']}]" if i["event_id"] else "") + f" | {i['summary']}")
-        return f"{len(items)} vendor email(s) waiting on a reply:\n" + "\n".join(lines)
+        return format_needs_reply(inbox.needs_reply(event_id))
 
     return {"inbox_needs_reply": ToolSpec(InboxNeedsReplyInput, ToolRisk.READ_ONLY,
                                           "List vendor emails that are waiting on the planner's reply, "

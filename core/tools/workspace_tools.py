@@ -9,6 +9,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional, Type
 from pydantic import BaseModel, Field
 
+from core.privacy import untrusted
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.models import AssignmentStatus, TimelineItem, VendorCategory
 from core.workspace.store import WorkspaceStore
@@ -280,7 +281,8 @@ def build_workspace_tools(
         items = []
         for c in chunks:
             hdr = f"[Source: {c['filename']} | Page: {c['page']}]"
-            items.append(f"{hdr}\n{c['text']}")
+            note = untrusted.warning(c["text"], f"{c['filename']} (page {c['page']})")
+            items.append(f"{hdr}\n" + (f"{note}\n" if note else "") + c["text"])  # COP-63
         return "\n\n---\n\n".join(items)
 
     def list_timeline(event_id: str, vendor_id: Optional[str] = None) -> str:
