@@ -15,12 +15,20 @@ import streamlit as st
 
 from app.components.profile import load_profile
 from app.components.theme import inject_theme_css
+from core.privacy import egress
 
 st.set_page_config(page_title="Bicholia", page_icon="💍", layout="wide")
 
 profile = load_profile()
 st.session_state.setdefault("accent", profile.get("accent", "Marigold"))
 inject_theme_css(st.session_state["accent"])
+
+if profile.get("is_onboarded"):
+    # The wizard's privacy choice drives the egress gate. Done here, on every run, so it also
+    # applies to profiles saved before this and after "Re-run setup wizard".
+    mode = "strict_local" if profile.get("privacy_level") == "local" else "ask"
+    if egress.get_gate().settings()["mode"] != mode:
+        egress.get_gate().set_mode(mode)
 
 if not profile.get("is_onboarded"):
     pages = [
