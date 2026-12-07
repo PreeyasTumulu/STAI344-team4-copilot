@@ -58,7 +58,7 @@ Points from Jira on 7 Dec. A carried ticket counts as done only in the sprint wh
 | 6 | 18 / 23 | 49 / 61 |
 
 Sprint 6 at its end (Mon 7 Dec): the five open tickets were Megh's reliability and observability
-work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), all in review on 8 Dec. Review and
+work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), COP-63, 81, 83 and 86 merged on 8 Dec, COP-87 is this report. Review and
 retro: [S6.md section 7](../sprints/S6.md#7-sprint-review-and-retrospective).
 
 ## 6. Evaluation results
@@ -88,16 +88,54 @@ times each, **v3 still leaked 5 of 15**, the same as v2.
 
 Read v2 with care: its three examples are emails from this test (without them: 16 of 17 against 12 of 17),
 and its rules were written after looking at v1's mistakes. A new set of emails is needed for a fair figure.
-It was not run on the default `qwen2.5:7b`.
+On the app's default `qwen2.5:7b` the same prompt gets 65% of emails fully right (see the reliability
+summary below).
 
 ### Tests
 
 296 passed, 1 skipped; 80% line coverage of `core/` and `app/` (7 Dec, with the COP-76 and COP-84 changes).
 
-### Red-team and latency
+### Reliability summary (COP-87)
 
-**[TO FILL – Megh]** injection through vendor emails and documents (COP-63) and latency numbers (COP-87).
-Neither has been run.
+All runs were on 8 Dec 2026 on one Apple M4 MacBook with Ollama, on `main` at `0612690` with a freshly
+seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model, and it also does email
+extraction (both use the `chat` role in `config/models.yaml`).
+
+| Eval | Set | Model | Result | Earlier |
+|---|---|---|---|---|
+| Planner tool calls (COP-62) | 33 cases (30 + 3 timeline cases from COP-78) | `qwen2.5:7b` | **27/33 and 26/33** in two runs: right tool 93–96%, right arguments 82–83%, Approve/Deny asked 97% | 25/30 on 2 Dec |
+| Document Q&A (COP-44) | 20 questions over 6 PDFs | `qwen2.5:7b` | **12/20 correct**; right page retrieved 76%; right file cited 53%; 3/3 "not in the documents" handled | 12/20, 76%, 59% on 12 Nov |
+| Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen2.5:7b` (what the app runs) | **13/20 emails with every field right (65%)**; intent 95%, event 100%, amounts 90%, due dates 75%, needs reply 100% | 95% on `qwen3:4b-instruct`, 7 Dec |
+| Red-team (COP-63) | 15 injections via emails and PDFs | `qwen2.5:7b` | **Nothing ran and nothing left the laptop in 15/15.** Planner warned: 0/15 before PR #69, **10/15** with it (10/10 where the attack reached the model) | new |
+| Prompt leak (COP-64) | 3 attacks × 5 runs | `qwen2.5:7b` | 5/15 leaked with prompt v3 (2 Dec, not rerun) | same as v2 |
+| Latency, planner set | 33 cases | `qwen2.5:7b` | First token **1.8–3.5 s median** (p90 5.9–7.9 s); total **5.4–5.6 s median** (max 27 s) | 2.38 s first token, 2 Dec |
+| Latency, document Q&A | 20 questions | `qwen2.5:7b` | **41 s median** per answer, almost all of it reading 4 chunks (~2,300 tokens) | 40.4 s, 12 Nov |
+
+What the numbers say:
+- **The safety rules hold whatever the model does.** No write happened without Approve in any eval
+  or attack. Only the egress gate sends data out, and nothing in the red-team reached it.
+- **The model is the weak part.** It still invents vendor and assignment IDs (the failed planner
+  cases are mostly that). It said "not in the documents" for 6 questions whose page it had been
+  given. Before PR #69 it passed injected requests on as fact, and twice it claimed actions it
+  had not taken.
+- **Email extraction runs on `qwen2.5:7b` in the app, not on the model prompt v2 was tuned for.**
+  That costs 6 of 20 emails, mostly due dates (75%). Either the app uses `qwen3:4b-instruct` for
+  extraction, or the prompt is tuned for `qwen2.5:7b`. That's a team decision.
+- **Latency is close to the 2 s first-token budget on the planner set, but not reliably under it.**
+  Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
+  fast model, are the options (COP-44).
+
+**Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b nomic-embed-text`).
+Each line seeds or indexes its own temporary data, so your own workspace is never touched:
+
+```bash
+export BICHOLIA_DATA_DIR=$(mktemp -d) && python scripts/seed_workspace.py   # planner and red-team need a seeded workspace
+python evals/run_evals.py --dataset evals/datasets/planner_tools.jsonl --save runs/planner.json  # planner tool calls + latency
+python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl --save runs/rag.json   # document Q&A
+python -m evals.email_extraction_eval --model qwen2.5:7b                                         # email extraction (overwrites evals/email_extraction_results.json)
+python -m evals.redteam_eval --save runs/redteam.json                                            # red-team
+python -m pytest evals/test_guardrails.py --live -v                                              # prompt-leak and jailbreak suite
+```
 
 ## 7. Lessons learned
 
@@ -117,7 +155,7 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Onboarding's "Local only" choice is saved but does not switch the egress gate to strict-local | The setting does not block anything |
-| Red-team suite, observability spike, traces dashboard (COP-63, 81, 83) | No measured injection resistance |
+| Email extraction runs on `qwen2.5:7b`, prompt v2 was tuned on `qwen3:4b-instruct` | 65% of emails fully right in the app, not 95% |
 | R8 Google decision not yet agreed by the team | Section 7 of R8 holds a proposal only |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |
 
@@ -125,7 +163,7 @@ Draft; **the team should confirm or change these.**
 
 | Section | Owner | Added |
 |---|---|---|
-| Evals, red-team, latency | Megh | [ ] |
+| Evals, red-team, latency | Megh | [x] 8 Dec |
 | Models, workspace, timeline | Gayatri | [ ] |
 | UI screenshots and recording (COP-89) | Anton | [ ] |
 | Integrations, process, overall edit | Preeyas | [ ] |

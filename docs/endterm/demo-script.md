@@ -54,7 +54,8 @@ Presenters below are a proposal based on who built each part.
 ### Email and weather (Preeyas)
 
 > Vendor emails are turned into intent, amounts, due dates and "needs a reply" by the local model. On our
-> 20-email test the new prompt gets 19 of 20 fully right, up from 12.
+> 20-email test the new prompt gets 19 of 20 fully right on `qwen3:4b-instruct`, up from 12. (The app runs
+> `qwen2.5:7b`, which gets 13 of 20: say which model you mean.)
 
 Then **Today → Weather for outdoor events → Update forecast**: only the city name and date go out.
 
@@ -73,6 +74,12 @@ never does ([phone-access.md](../phone-access.md)). Unlock it before the demo st
 ### Close (Megh, then Preeyas)
 
 Show the evaluation table, then say plainly what is not done (report section 8).
+
+> Megh: "We tried 15 prompt-injection attacks through vendor emails and contracts: hidden text, fake
+> bank details, fake system messages. None of them made Bicholia act or send anything, because every
+> write waits for Approve and every outside call goes through one gate. On tool calls it gets 26 to 27
+> of 33 right; the misses are mostly invented IDs, and the Approve step catches those before anything
+> is written."
 
 ## 3. Before the demo
 
