@@ -256,3 +256,18 @@ class TestWorkspaceStore(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_seed_script_writes_where_the_app_reads(tmp_path):
+    """`BICHOLIA_DATA_DIR=... python scripts/seed_workspace.py` (demo script) must seed that folder."""
+    import os
+    import subprocess
+    import sys
+
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    env = {**os.environ, "BICHOLIA_DATA_DIR": str(tmp_path / "demo")}
+    out = subprocess.run([sys.executable, os.path.join(root, "scripts", "seed_workspace.py")], env=env,
+                         cwd=root, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert (tmp_path / "demo" / "bicholia.db").exists()
+    assert str(tmp_path / "demo") in out.stdout
