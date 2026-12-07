@@ -12,7 +12,14 @@ import streamlit as st
 from app.components.profile import load_profile
 from app.components.resources import get_workspace_store, render_sidebar_status
 from app.components.theme import render_event_header
-from core.workspace.models import AssignmentStatus, Note, PaymentStatus
+from core.workspace.models import AssignmentStatus, Note
+from core.workspace.today import (
+    event_countdowns,
+    open_tasks,
+    payments_due,
+    today_agenda,
+    vendors_awaiting_reply,
+)
 
 render_sidebar_status()
 store = get_workspace_store()
@@ -41,26 +48,30 @@ widget_order: list[str] = st.session_state.get(
 def _widget_agenda() -> None:
     with st.container(border=True):
         st.markdown("**📅 Today's agenda**")
-        upcoming = [e for e in all_events if e.event_date and e.event_date >= today]
-        upcoming.sort(key=lambda e: e.event_date)
-        if upcoming:
-            for e in upcoming[:5]:
-                days = (e.event_date - today).days
-                label = "today" if days == 0 else f"in {days}d"
-                st.markdown(f"- **{e.title}** · {e.event_date.strftime('%d %b')} ({label})")
+        agenda_items = today_agenda(store, event_id=active_id, for_date=today)
+        if agenda_items:
+            for item in agenda_items[:6]:
+                who = f" · {item['vendor_name']}" if item.get("vendor_name") else ""
+                call = f" (call {item['call_time']})" if item.get("call_time") else ""
+                st.markdown(f"- **{item['time']}** · {item['title']}{who}{call}")
         else:
-            st.caption("No upcoming events.")
+            upcoming = event_countdowns(store, event_id=active_id, reference_date=today, limit=5)
+            if upcoming:
+                for e in upcoming:
+                    label = "today" if e["days_left"] == 0 else f"in {e['days_left']}d"
+                    dt_str = dt.date.fromisoformat(e["event_date"]).strftime("%d %b")
+                    st.markdown(f"- **{e['title']}** · {dt_str} ({label})")
+            else:
+                st.caption("No calendar items or upcoming events.")
 
 
 def _widget_countdowns() -> None:
     with st.container(border=True):
         st.markdown("**⏳ Event countdowns**")
-        future = [e for e in all_events if e.event_date and e.event_date >= today]
-        future.sort(key=lambda e: e.event_date)
+        future = event_countdowns(store, event_id=active_id, reference_date=today, limit=4)
         if future:
-            for e in future[:4]:
-                days = (e.event_date - today).days
-                st.html(f'<span class="bi-big">{days}</span>&nbsp; days · {e.title}')
+            for e in future:
+                st.html(f'<span class="bi-big">{e["days_left"]}</span>&nbsp; days · {e["title"]}')
         else:
             st.caption("No upcoming events to count down.")
 
@@ -68,14 +79,12 @@ def _widget_countdowns() -> None:
 def _widget_payments() -> None:
     with st.container(border=True):
         st.markdown("**💸 Payments due (7 days)**")
-        due = store.list_payments_due(days=7)
-        pending = [p for p in due if p.status == PaymentStatus.PENDING]
+        pending = payments_due(store, days=7, event_id=active_id, reference_date=today)
         if pending:
             for p in pending:
-                evt = next((e for e in all_events if e.id == p.event_id), None)
-                evt_label = evt.title if evt else "unknown event"
-                due_str = p.due_date.strftime("%d %b") if p.due_date else "no date"
-                st.markdown(f"- {currency} {p.amount:,.0f} · {evt_label} · due {due_str}")
+                evt_label = p["event_title"] or "unknown event"
+                due_str = dt.date.fromisoformat(p["due_date"]).strftime("%d %b") if p["due_date"] else "no date"
+                st.markdown(f"- {currency} {p['amount']:,.0f} · {evt_label} · due {due_str}")
         else:
             st.caption("No payments due in the next 7 days. ✅")
 
@@ -83,12 +92,16 @@ def _widget_payments() -> None:
 def _widget_vendors() -> None:
     with st.container(border=True):
         st.markdown("**🤝 Vendors awaiting reply**")
+        email_replies = vendors_awaiting_reply(store, event_id=active_id)
         assignments = store.list_assignments(event_id=active_id)
         waiting = [
             a for a in assignments
             if a.status in (AssignmentStatus.INQUIRY, AssignmentStatus.QUOTED)
         ]
-        if waiting:
+        if email_replies:
+            for r in email_replies[:5]:
+                st.markdown(f"- **{r['vendor_name']}** · {r['subject']} ({r['intent']})")
+        elif waiting:
             for a in waiting:
                 vendor = store.get_vendor(a.vendor_id)
                 vname = vendor.name if vendor else a.vendor_id
@@ -100,14 +113,14 @@ def _widget_vendors() -> None:
 def _widget_tasks() -> None:
     with st.container(border=True):
         st.markdown("**✅ My tasks**")
-        tasks = store.list_tasks(event_id=active_id, is_done=False)
+        tasks = open_tasks(store, event_id=active_id, limit=6)
         if tasks:
-            for task in tasks[:6]:
+            for task in tasks:
                 col_check, col_label = st.columns([1, 10])
-                done = col_check.checkbox("", key=f"task_{task.id}", value=False)
-                col_label.markdown(task.title)
+                done = col_check.checkbox("", key=f"task_{task['task_id']}", value=False)
+                col_label.markdown(task["title"])
                 if done:
-                    store.set_task_done(task.id, True)
+                    store.set_task_done(task["task_id"], True)
                     st.rerun()
         else:
             st.caption("No open tasks for the active event.")
