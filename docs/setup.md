@@ -48,11 +48,12 @@ ollama pull nomic-embed-text
 
 | Role | Model | Size | Used for |
 |---|---|---|---|
-| chat | `qwen2.5:7b` | 4.7 GB | Copilot answers and tool calls |
+| chat (default) | `qwen2.5:7b` | 4.7 GB | Copilot answers and workspace tool calls (confirmed in COP-80) |
+| chat (optional) | `qwen3:8b` | 5.1–8.0 GB | Higher-RAM option (`ollama pull qwen3:8b`, selectable in Settings) |
 | fast | `llama3.2:3b` | 2.0 GB | Quick tasks; also the low-RAM option for chat |
 | embed | `nomic-embed-text` | 0.3 GB | Document search (RAG) |
 
-Less than 16 GB RAM? Use the fast model for chat: set `OLLAMA_MODEL=llama3.2:3b` in `.env` (step 7).
+Less than 16 GB RAM? Use the fast model for chat: set `OLLAMA_MODEL=llama3.2:3b` in `.env` (step 7). Have 24+ GB RAM and want `qwen3:8b`? Run `ollama pull qwen3:8b` and pick it in Settings (or set `OLLAMA_MODEL=qwen3:8b`).
 
 Check they are installed:
 

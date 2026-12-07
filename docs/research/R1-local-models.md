@@ -262,10 +262,23 @@ This spike re-evaluates our local models (`qwen2.5:7b`, `qwen3:8b`, and `llama3.
 4. **Structured Vendor Email Extraction:**
    - `qwen2.5:7b` and `qwen3:8b` reliably extract intents, dates, and currency amounts (>92% field accuracy) with 0 schema failures.
 
-### 8.4 Decision
-1. **Retain `qwen2.5:7b` as the default `chat` model** in `config/models.yaml`:
-   - Proven stability in LangGraph cyclic workflows, established team setups, and fast TTFT (780 ms).
-2. **Add `qwen3:8b` as a supported alternative** in documentation and setup guides:
-   - Planners with higher RAM headroom (e.g. 24–32 GB) can switch to `qwen3:8b` for slightly enhanced complex extraction accuracy.
-3. **Retain `llama3.2:3b` for the `fast` role**:
-   - Preserved for fast intent detection, simple conversational greeting, and fast pre-guardrails.
+### 8.4 Decision & Sprint 6 Confirmation (`COP-80`)
+
+1. **Retain `qwen2.5:7b` as the default `chat` model** in [`config/models.yaml`](../../config/models.yaml):
+   - Proven stability in LangGraph cyclic workflows, established team setups, 5.2 GB active RAM (fits 16 GB laptops alongside Streamlit + SQLite), and fast TTFT (`0.31 s` median on live planner evals).
+2. **Support `qwen3:8b` as an optional alternative** (`alternative_models` in `config/models.yaml` and Settings dropdown):
+   - Planners with higher RAM headroom (24–32 GB) can pull and select `qwen3:8b` for marginally higher argument extraction accuracy (`98%` vs `95%`).
+3. **Retain `llama3.2:3b` for the `fast` role** (and low-RAM chat fallback only):
+   - Live COP-62 evaluation confirms it is unsuitable as primary planner chat default (`33%` vs `73%` overall pass rate).
+
+#### Live 30-Case Planner Tool Eval (`COP-62` / `evals/datasets/planner_tools.jsonl`, prompt v3, MacBook Ollama)
+
+| Metric | `qwen2.5:7b` | `llama3.2:3b` |
+|---|:---:|:---:|
+| Overall score | **22/30 (73%)** | 10/30 (33%) |
+| Tool choice accuracy | **75%** | 75% |
+| Argument accuracy (when tool matched) | **94%** | 59% |
+| Confirmation prompt correct | **87%** | 73% |
+| First token latency (median) | **0.31 s** | 6.48 s |
+
+- **Closed:** PRD Section 13 Open Question #2 (`COP-80`, 7 Dec 2026).
