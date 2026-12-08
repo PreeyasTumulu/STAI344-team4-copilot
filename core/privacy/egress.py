@@ -41,6 +41,8 @@ from urllib.parse import urlparse
 import httpx
 import requests
 
+from core.observability import traces
+
 # Re-exported so callers never import requests/httpx themselves (the import guard test enforces it).
 exceptions = requests.exceptions
 RequestException = requests.RequestException
@@ -291,7 +293,8 @@ class EgressGate:
         so no message content or token ends up in the log."""
         line = {"ts": _now(), "class": cls.value, "dest": urlparse(url).hostname if url else destination,
                 "destination": destination, "purpose": purpose, "event_id": event_id,
-                "bytes_out": int(bytes_out or 0), "decision": decision}
+                "bytes_out": int(bytes_out or 0), "decision": decision,
+                "trace_id": traces.current_trace()}  # the chat run that caused it (COP-83)
         with self._lock:
             self.data_dir.mkdir(parents=True, exist_ok=True)
             with self.log_path.open("a", encoding="utf-8") as f:
