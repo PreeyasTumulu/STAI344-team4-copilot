@@ -150,7 +150,7 @@ Go to the PR → **Files changed** → comment on lines → **Review changes** �
 
 Review within **24 hours** of being requested. Be specific and kind ("Could we move this prompt to `prompts/brief_v1.yaml`?"), not vague ("bad").
 
-**QA review for model-logic PRs.** If a PR touches prompts, models, the graph or tools, also request the **QA owner** (Megh, see [PRD section 10](PRD.md#10-team-and-ownership)) as a reviewer; if the QA owner is the author, the default review partner takes this role. The QA reviewer checks the extra items in [TEST_PLAN.md section 7](TEST_PLAN.md#7-pr-review--qa-checklist): DoD numbers for before *and* after, guardrail suite run with the real model, tests and eval cases added, prompt changes versioned. One approval is still enough to merge (3.5), as long as it covers these checks.
+**QA review for model-logic PRs.** If a PR touches prompts, models, the graph or tools, also request the **QA owner** (Megh, see [PRD section 10](PRD.md#10-team-and-ownership)) as a reviewer; if the QA owner is the author, the default review partner takes this role. The QA reviewer checks the extra items in [TEST_PLAN.md section 8](TEST_PLAN.md#8-pr-review--qa-checklist): DoD numbers for before *and* after, guardrail suite run with the real model, tests and eval cases added, prompt changes versioned. One approval is still enough to merge (3.5), as long as it covers these checks.
 
 ### 3.5 Merge rule for `main` (team agreement)
 `main` has no technical branch protection (private repo on a free account), so this is a team rule everyone follows:
