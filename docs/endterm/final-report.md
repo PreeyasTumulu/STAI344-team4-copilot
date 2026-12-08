@@ -117,7 +117,6 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Onboarding's "Local only" choice is saved but does not switch the egress gate to strict-local | The setting does not block anything |
-| No passcode for phone access, although the PRD asks for one | Anyone on the same private network can open the app |
 | Red-team suite, observability spike, traces dashboard (COP-63, 81, 83) | No measured injection resistance |
 | R8 Google decision not yet agreed by the team | Section 7 of R8 holds a proposal only |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |

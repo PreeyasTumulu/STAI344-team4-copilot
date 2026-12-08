@@ -14,3 +14,9 @@ textColor                = "#FAFAFA"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+# COP-86: listen on the laptop only. The phone reaches the app through `tailscale serve`
+# (a proxy on this laptop), never directly over Wi-Fi. See docs/phone-access.md.
+address = "127.0.0.1"
+port = 8501

@@ -67,7 +67,8 @@ Open the laptop's `tailscale serve` HTTPS address on the phone and show Today.
 
 > Ollama stays on the laptop; the phone only sees the web page, over our private network.
 
-There is no passcode screen yet, so do not say there is one.
+The phone asks for the passcode (`BICHOLIA_PASSCODE` in `.env`) once per browser session; the laptop
+never does ([phone-access.md](../phone-access.md)). Unlock it before the demo starts.
 
 ### Close (Megh, then Preeyas)
 
@@ -89,6 +90,7 @@ Show the evaluation table, then say plainly what is not done (report section 8).
 - [ ] Ask one question in Chat so the model is loaded.
 - [ ] Click **Update forecast** once, so a saved forecast exists if the network drops.
 - [ ] Phone and laptop on Tailscale; `tailscale serve --bg 8501`. Never use Funnel.
+- [ ] `BICHOLIA_PASSCODE` is set in `.env`; the phone is unlocked before the demo.
 - [ ] Never open `.env` or `data/google/` on screen.
 
 ## 4. If something fails
