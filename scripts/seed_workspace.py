@@ -187,7 +187,10 @@ def seed_workspace(db_path: str = None) -> WorkspaceStore:
 
 
 if __name__ == "__main__":
-    db_file = os.path.join(REPO_ROOT, "data", "bicholia.db")
+    # Same folder the app reads (BICHOLIA_DATA_DIR, else data/), as the demo script expects.
+    data_dir = os.environ.get("BICHOLIA_DATA_DIR") or os.path.join(REPO_ROOT, "data")
+    os.makedirs(data_dir, exist_ok=True)
+    db_file = os.path.join(data_dir, "bicholia.db")
     print(f"Seeding Bicholia workspace into {db_file}...")
     s = seed_workspace(db_file)
     events = s.list_events()
