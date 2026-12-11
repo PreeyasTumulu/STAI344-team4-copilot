@@ -142,7 +142,7 @@ def _pdf_text(data: bytes) -> tuple:
     import pymupdf
 
     doc = pymupdf.open("pdf", data)
-    text = "".join(page.get_text() for page in doc)
+    text = " ".join(" ".join(page.get_text().split()) for page in doc)  # undo line wrapping
     fonts = {font[3] for page in doc for font in page.get_fonts()}
     doc.close()
     return text, fonts
