@@ -72,3 +72,15 @@ lines (COP-72 links to it, COP-83 charts it).
 The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
 `AuthorizedSession`. COP-71 moves them onto the gate as destination `google`. Until then they
 are listed in `PENDING` in `evals/test_egress.py`.
+
+## Client privacy notice (COP-109)
+
+`notice.py` builds the notice a planner shares with each client before collecting their details
+(DPDP Act 2023 s5): what is collected, why, who receives it, how long it is kept, how to withdraw
+consent or have data erased, and how to complain (grievance contact first, then the Data
+Protection Board of India). It comes in English and Hindi, as copyable text and as a PDF
+(Hindi uses the bundled Noto Sans Devanagari font, SIL OFL, see `fonts/OFL.txt`). Settings →
+Client privacy notice shows it; the business name and grievance contact are asked for in
+onboarding. Each wording gets a version ID (`notice_version`), recorded in
+`data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
+The Hindi wording should be checked by a native speaker before clients see it.
