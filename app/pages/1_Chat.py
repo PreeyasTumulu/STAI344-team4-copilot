@@ -144,6 +144,11 @@ def _ask_card(ask: dict):
             st.markdown(ask["message"])
             if ask.get("reason"):
                 st.caption(f"Why: the local model could not answer ({ask['reason']}).")
+            if ask.get("redacted_preview"):
+                # COP-96: names, phones, emails and bank numbers are swapped for placeholders first;
+                # the real values are put back in the answer on this laptop.
+                with st.expander("Exactly what will be sent (personal data replaced)"):
+                    st.code(ask["redacted_preview"], language=None, wrap_lines=True)
             st.caption(f"{ask['label']} may store it under its own terms. Every call is in the egress log.")
             labels = ask["choice_labels"]
             cols = st.columns(len(ask["choices"]))
