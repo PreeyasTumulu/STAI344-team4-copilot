@@ -1,4 +1,5 @@
 """Settings page — models, connections, appearance, and account (COP-48 / COP-72 / COP-82)."""
+import json
 import os
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
+from core.privacy import retention
 
 render_sidebar_status()
 
@@ -148,6 +150,36 @@ with st.container(border=True):
                 st.code(line, language="json")
     else:
         st.caption("No external calls logged yet.")
+
+# ---- Data retention (COP-97, DPDP s8(7)) ------------------------------------------
+with st.container(border=True):
+    st.subheader("Data retention")
+    st.caption("After an event, its personal data has served its purpose. Bicholia erases the event "
+               "(tasks, payments, notes, timeline, documents, and the client if no other event uses them) "
+               "this many days after the event date. Checked every time the app starts.")
+    _labels = {d: (f"{d} days after the event" if d else "Never delete") for d in retention.CHOICES}
+    _current = retention.get_days()
+    _options = retention.CHOICES if _current in retention.CHOICES else [_current, *retention.CHOICES]
+    _choice = st.selectbox("Delete event data", _options, index=_options.index(_current),
+                           format_func=lambda d: _labels.get(d, f"{d} days after the event"))
+    if _choice is None:
+        st.warning("Keeping clients' data forever goes against the DPDP Act: erase it once the event "
+                   "is over and the client no longer needs you. Choose a period unless you have a reason.")
+    if _choice != _current:
+        retention.set_days(_choice)
+        st.success("Saved. It applies at the next start, or now with the button below.")
+    st.caption("Question text in traces is cleared after the same period. Egress-log lines are kept for "
+               "one year (for investigating a breach), then dropped.")
+    if st.button("Run clean-up now"):
+        report = retention.run_cleanup()
+        st.info(f"Erased {report['events_erased']} event(s) and {report['documents_erased']} document(s); "
+                f"cleared {report['trace_texts_cleared']} trace question(s); "
+                f"dropped {report['egress_lines_dropped']} egress line(s).")
+    _runs = retention.read_log(limit=5)
+    if _runs:
+        with st.expander("Last clean-ups (counts only, no names)"):
+            for run in _runs[::-1]:
+                st.code(json.dumps(run), language="json")
 
 # ---- Vendor Category Custom Fields (COP-69 / U-12) --------------------------------
 with st.container(border=True):
