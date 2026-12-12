@@ -14,6 +14,11 @@ _DEFAULTS: dict[str, Any] = {
     "accent": "Marigold",
     "widget_order": ["agenda", "countdowns", "payments", "vendors", "tasks"],
     "privacy_level": "ask",   # "local" | "ask" | "allow"
+    # Client privacy notice and grievance contact (COP-109, DPDP Act s5, s8(10)).
+    "business_name": "",
+    "grievance_name": "",
+    "grievance_email": "",
+    "grievance_phone": "",
 }
 
 

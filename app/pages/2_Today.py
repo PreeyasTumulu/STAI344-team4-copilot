@@ -11,7 +11,7 @@ import streamlit as st
 
 from app.components.profile import load_profile
 from app.components.resources import get_workspace_store, render_sidebar_status
-from app.components.theme import render_event_header
+from app.components.theme import active_event_id, render_event_header
 from core.integrations import weather
 from core.workspace.models import AssignmentStatus, Note
 from core.workspace.today import (
@@ -32,9 +32,8 @@ render_event_header(all_events)
 st.title("🗓️ Today")
 
 today = dt.date.today()
-active_title = st.session_state.get("active_event")
-active_event = next((e for e in all_events if e.title == active_title), None)
-active_id = active_event.id if active_event else None
+active_id = active_event_id(all_events)
+active_event = next((e for e in all_events if e.id == active_id), None)
 
 currency = profile.get("currency", "INR")
 

@@ -205,7 +205,9 @@ def graph_runner(client, model=None) -> Callable[[Dict[str, Any]], Dict[str, Any
     def run(case: Dict[str, Any]) -> Dict[str, Any]:
         graph = CopilotGraph(client=client, model=model)
         start = time.perf_counter()
-        state = graph.run(case["input"])
+        # COP-91: a case may set "active_event_id" (the event chosen in the Chat switcher). The
+        # planner_tools cases set none, so "which event?" cases keep their meaning.
+        state = graph.run(case["input"], active_event_id=case.get("active_event_id"))
         wall_ms = (time.perf_counter() - start) * 1000
         metrics = state.get("metrics") or {}
         # From tool_results so each call says whether it failed (e.g. invalid arguments).
