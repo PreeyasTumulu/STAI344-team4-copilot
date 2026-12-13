@@ -488,6 +488,27 @@ class WorkspaceStore:
                 res.append(Payment(**d))
             return res
 
+    def mark_payment_paid(
+        self,
+        payment_id: str,
+        paid_on: Optional[date] = None,
+        amount: Optional[float] = None,
+    ) -> Optional[Payment]:
+        """Mark an existing payment as paid on the given date (defaults to today) with optional amount override."""
+        existing = self.get_payment(payment_id)
+        if not existing:
+            return None
+        if amount is not None and amount <= 0:
+            raise ValueError("Paid amount must be greater than zero.")
+        paid_date_val = (paid_on or date.today()).isoformat()
+        new_amount = float(amount) if amount is not None else existing.amount
+        with self._get_connection() as conn:
+            conn.execute(
+                "UPDATE payments SET status = ?, paid_date = ?, amount = ? WHERE id = ?",
+                (PaymentStatus.PAID.value, paid_date_val, new_amount, payment_id),
+            )
+        return self.get_payment(payment_id)
+
     # ---------------------------------------------------------------- notes
     def create_note(self, note: Note) -> Note:
         nid = note.id or f"not_{uuid.uuid4().hex[:10]}"

@@ -87,6 +87,12 @@ class EventWeatherInput(BaseModel):
     event_id: Optional[str] = Field(default=None, description="Only this outdoor event. Omit for all of them.")
 
 
+class MarkPaymentPaidInput(BaseModel):
+    payment_id: str = Field(description="ID of the payment to mark as paid (e.g. 'pay_mehta_rosa_adv').")
+    paid_on: Optional[str] = Field(default=None, description="Payment date in YYYY-MM-DD format. Defaults to today if omitted.")
+    amount: Optional[float] = Field(default=None, gt=0, description="Optional final paid amount override if different from scheduled amount.")
+
+
 # ---------------------------------------------------------------- tool functions factory
 
 def build_workspace_tools(
@@ -149,7 +155,7 @@ def build_workspace_tools(
         unpaid = [p for p in payments if p.status.value != "paid"]
         lines.append(f"\nUnpaid Payments ({len(unpaid)}):")
         for p in unpaid:
-            lines.append(f"  - ₹{p.amount:,.0f} (Due: {p.due_date or 'TBD'}, Status: {p.status.value})")
+            lines.append(f"  - [{p.id}] ₹{p.amount:,.0f} (Due: {p.due_date or 'TBD'}, Status: {p.status.value})")
 
         timeline = store.list_timeline_items(event_id=event_id)
         lines.append(f"\nRun of Show / Timeline ({len(timeline)}):")
@@ -343,6 +349,25 @@ def build_workspace_tools(
         ct_str = f" (call time {updated.call_time})" if updated and updated.call_time else ""
         return f"Moved timeline item '{existing.title}' [{item_id}] from {existing.time} to {updated.time}{ct_str}."
 
+    def mark_payment_paid(
+        payment_id: str,
+        paid_on: Optional[str] = None,
+        amount: Optional[float] = None,
+    ) -> str:
+        parsed_date = None
+        if paid_on:
+            try:
+                parsed_date = date.fromisoformat(paid_on.strip())
+            except ValueError:
+                return f"Error: Invalid paid_on format '{paid_on}'. Expected YYYY-MM-DD."
+        try:
+            updated = store.mark_payment_paid(payment_id=payment_id, paid_on=parsed_date, amount=amount)
+        except ValueError as e:
+            return f"Error: {e}"
+        if not updated:
+            return f"Error: Payment '{payment_id}' does not exist."
+        return f"Payment [{updated.id}] of ₹{updated.amount:,.0f} marked as paid on {updated.paid_date}."
+
     return {
         "get_event_weather": ToolSpec(
             schema=EventWeatherInput,
@@ -385,6 +410,12 @@ def build_workspace_tools(
             risk=ToolRisk.READ_ONLY,
             description="List all upcoming or overdue payments due within N days across events.",
             func=list_payments_due
+        ),
+        "mark_payment_paid": ToolSpec(
+            schema=MarkPaymentPaidInput,
+            risk=ToolRisk.ACTION,
+            description="[ACTION] Mark a vendor payment as paid with payment date and optional amount override. Requires user confirmation.",
+            func=mark_payment_paid
         ),
         "update_assignment_status": ToolSpec(
             schema=UpdateAssignmentStatusInput,
