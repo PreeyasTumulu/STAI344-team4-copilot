@@ -98,3 +98,31 @@ lines (COP-72 links to it, COP-83 charts it).
 The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
 `AuthorizedSession`. COP-71 moves them onto the gate as destination `google`. Until then they
 are listed in `PENDING` in `evals/test_egress.py`.
+
+## Retention and auto-delete (COP-97)
+
+`core/privacy/retention.py`, run once when the app starts and from Settings → Data retention.
+
+- **Events:** erased N days after the event date (default 90; 30/90/180/365 or "never", which
+  Settings warns against). Erasing removes the event's tasks, assignments, payments, notes, timeline,
+  weather cache and document chunks, and the client if no other event uses them
+  (`WorkspaceStore.erase_event`, `VectorStore.delete_event`). Vendors stay.
+- **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
+  so originals anywhere else (the planner's folders, the repo) are never touched.
+- **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
+- **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
+- **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
+  event ID, title or name.
+- Files: `retention.json` (`{"days": 90}`), `retention_log.jsonl`, both in the data folder.
+
+## Client privacy notice (COP-109)
+
+`notice.py` builds the notice a planner shares with each client before collecting their details
+(DPDP Act 2023 s5): what is collected, why, who receives it, how long it is kept, how to withdraw
+consent or have data erased, and how to complain (grievance contact first, then the Data
+Protection Board of India). It comes in English and Hindi, as copyable text and as a PDF
+(Hindi uses the bundled Noto Sans Devanagari font, SIL OFL, see `fonts/OFL.txt`). Settings →
+Client privacy notice shows it; the business name and grievance contact are asked for in
+onboarding. Each wording gets a version ID (`notice_version`), recorded in
+`data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
+The Hindi wording should be checked by a native speaker before clients see it.

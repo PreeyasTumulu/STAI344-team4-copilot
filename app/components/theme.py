@@ -43,15 +43,29 @@ def inject_theme_css(accent: str = "Marigold") -> None:
     st.html(_CSS.format(accent=tok["accent"], accent_soft=soft))
 
 
+def event_id_for_title(events: list, title) -> str | None:
+    """The ID of the event the switcher shows (`st.session_state["active_event"]` holds its title),
+    or None when nothing matches, e.g. "(no events yet)" or an event that was deleted (COP-91)."""
+    return next((e.id for e in events if e.title == title), None)
+
+
+def active_event_id(events: list) -> str | None:
+    """The ID of the event chosen in the header switcher, for pages that pass it on (COP-91)."""
+    return event_id_for_title(events, st.session_state.get("active_event"))
+
+
 def render_event_header(events: list) -> None:
     """Event switcher + privacy pill shown at the top of every content page."""
     left, right = st.columns([3, 1], vertical_alignment="center")
     with left:
         options = [e.title for e in events] if events else ["(no events yet)"]
-        default = st.session_state.get("active_event", options[0])
-        idx = options.index(default) if default in options else 0
+        # Streamlit drops a widget's state on a page that doesn't draw it, so the choice made on
+        # Today would be lost on Chat. Writing it back as plain session state before the widget is
+        # drawn keeps it across pages (COP-91). An unknown title falls back to the first event.
+        current = st.session_state.get("active_event")
+        st.session_state["active_event"] = current if current in options else options[0]
         st.selectbox(
-            "Active event", options, index=idx,
+            "Active event", options,
             key="active_event", label_visibility="collapsed",
         )
     with right:

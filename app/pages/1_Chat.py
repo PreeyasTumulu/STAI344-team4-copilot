@@ -10,6 +10,9 @@ Errors from the model layer are shown as a readable headline + hint, never a sta
 
 When a run pauses (an ACTION tool to confirm, or the privacy prompt before data leaves the laptop,
 COP-61), the question is shown as a card with buttons and the run continues with `graph.resume`.
+
+The event chosen in the header switcher is passed to the agent as the active event (COP-91), so
+"what's pending?" is scoped to it.
 """
 import os
 import sys
@@ -28,12 +31,15 @@ from app.components.chat_helpers import (
     extract_sources,
     format_metrics_line,
 )
-from app.components.resources import get_client, get_graph, render_sidebar_status
+from app.components.resources import get_client, get_graph, get_workspace_store, render_sidebar_status
+from app.components.theme import active_event_id, render_event_header
 from core.config import get_settings
 from core.privacy import egress
 from core.llm.base import RateLimitError
 
 render_sidebar_status()
+_events = get_workspace_store().list_events()
+render_event_header(_events)
 
 
 @st.cache_data(show_spinner=False)
@@ -212,7 +218,9 @@ if prompt:
                 st.caption(record["metrics_line"])
         else:
             with st.spinner("Thinking…"):
-                state = get_graph().run(prompt)
+                # COP-91: the event chosen in the header switcher scopes the run. Tools that take an
+                # event_id default to it, and the trace is filed under it.
+                state = get_graph().run(prompt, active_event_id=active_event_id(_events))
             if state.get("pending_confirmation"):
                 # Paused: the card below asks, and the answer is added once the user replies.
                 st.session_state["pending_run"] = {"thread_id": state["thread_id"],
