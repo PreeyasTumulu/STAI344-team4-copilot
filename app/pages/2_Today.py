@@ -171,4 +171,5 @@ with st.expander("📝 Quick capture"):
             st.success("Note saved.")
             st.rerun()
     else:
-        st.caption("Select an active event above to capture a note.")
+        st.caption("Select an active event above to capture a note."
+                   if all_events else "Create an event on the Events page to capture notes for it.")
