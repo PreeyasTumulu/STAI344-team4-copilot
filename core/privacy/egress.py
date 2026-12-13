@@ -345,10 +345,23 @@ def _body_size(kwargs: Dict[str, Any]) -> int:
     return 0
 
 
+def _is_own_address(address: str) -> bool:
+    """The operating system only lets a program bind to an address this laptop has."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind((address, 0))
+            return True
+    except OSError:
+        return False
+
+
 def own_port_open(address: str, port: int, timeout: float = 0.5) -> bool:
     """True if a port on one of this laptop's own addresses accepts connections (COP-92). It connects
     and closes without sending anything, and the traffic never leaves the laptop, so it needs no
-    consent and is not logged. It lives here because only this module may open connections."""
+    consent and is not logged. Any other address raises ValueError before a connection is made. It
+    lives here because only this module may open connections."""
+    if not _is_own_address(address):
+        raise ValueError(f"{address} is not one of this laptop's addresses")
     try:
         with socket.create_connection((address, port), timeout=timeout):
             return True

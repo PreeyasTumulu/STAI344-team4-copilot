@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,9 +75,17 @@ def test_the_probe_sees_open_and_closed_ports_even_in_strict_local_mode(egress_g
 def test_a_tailscale_address_is_flagged_in_strict_local_mode(egress_gate, monkeypatch):
     # 100.64.0.0/10 is not a "private" range, so the normal gate would block the probe and hide this.
     egress_gate.set_mode("strict_local")
+    monkeypatch.setattr(egress, "_is_own_address", lambda address: True)
     monkeypatch.setattr(egress.socket, "create_connection", lambda addr, timeout: contextlib.nullcontext())
     (warning,) = oe.check("http://localhost:11434", addresses=["100.101.102.103"], probe=egress.own_port_open)
     assert "100.101.102.103:11434" in warning
+
+
+def test_the_probe_refuses_an_address_that_is_not_this_laptop(monkeypatch):
+    monkeypatch.setattr(egress.socket, "create_connection", lambda *a, **k: pytest.fail("connected"))
+    with pytest.raises(ValueError):
+        egress.own_port_open("203.0.113.7", 11434)  # reserved for documentation, never a real host
+    assert oe.check("http://localhost:11434", addresses=["203.0.113.7"], probe=egress.own_port_open) == []
 
 
 def test_a_missing_command_means_no_addresses(monkeypatch):
@@ -86,6 +95,7 @@ def test_a_missing_command_means_no_addresses(monkeypatch):
 
 @pytest.mark.parametrize("warnings", [[], ["Ollama answers on `192.168.1.23:11434`"]])
 def test_settings_shows_the_warning_only_when_there_is_one(warnings, monkeypatch):
+    st.cache_data.clear()
     monkeypatch.setattr(oe, "check", lambda base_url: warnings)
     at = AppTest.from_file(str(ROOT / "app" / "pages" / "4_Settings.py"), default_timeout=30).run()
     assert not at.exception

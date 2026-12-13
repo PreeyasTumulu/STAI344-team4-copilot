@@ -7,7 +7,8 @@ the same network. `check()` looks at two things and returns the warnings Setting
 2. The Ollama port answers on one of this laptop's own network addresses, so others can use it.
 
 The laptop's addresses come from the operating system (`ifconfig`, `ip` or `ipconfig`). The probe
-only opens and closes a connection to this laptop itself (`egress.own_port_open`).
+only opens and closes a connection to this laptop itself (`egress.own_port_open`). IPv4 only:
+`OLLAMA_HOST=::` is not noticed.
 """
 from __future__ import annotations
 
@@ -85,7 +86,13 @@ def check(base_url: str, addresses: Optional[List[str]] = None,
         port = (parsed.port if local else None) or DEFAULT_PORT
     except ValueError:  # a port that isn't a number
         port = DEFAULT_PORT
-    open_on = [a for a in (own_addresses() if addresses is None else addresses) if probe(a, port)]
+    open_on = []
+    for address in own_addresses() if addresses is None else addresses:
+        try:
+            if probe(address, port):
+                open_on.append(address)
+        except ValueError:  # the network changed since the addresses were read
+            continue
     if open_on:
         warnings.append(
             f"Ollama answers on {', '.join(f'`{a}:{port}`' for a in open_on)}, so other devices on your network "

@@ -97,6 +97,22 @@ class VectorStore:
             conn.execute("DELETE FROM document_files WHERE filename = ?", (filename,))
             conn.commit()
 
+    def delete_event(self, event_id: str) -> int:
+        """Deletes every document chunk and file record of an event (COP-97). Returns the number of
+        files removed. The uploaded files themselves are removed by the caller."""
+        with self._get_connection() as conn:
+            files = conn.execute("SELECT COUNT(*) FROM document_files WHERE event_id = ?", (event_id,)).fetchone()[0]
+            conn.execute("DELETE FROM document_chunks WHERE event_id = ?", (event_id,))
+            conn.execute("DELETE FROM document_files WHERE event_id = ?", (event_id,))
+            conn.commit()
+        return files
+
+    def file_paths(self, event_id: str) -> List[str]:
+        """Paths of the files uploaded for an event."""
+        with self._get_connection() as conn:
+            return [r[0] for r in conn.execute(
+                "SELECT file_path FROM document_files WHERE event_id = ? AND file_path IS NOT NULL", (event_id,))]
+
     def insert_chunks(
         self,
         filename: str,
