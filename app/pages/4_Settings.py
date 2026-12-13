@@ -16,6 +16,7 @@ from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
 from core.privacy import retention
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
+from core.privacy import ollama_exposure
 
 render_sidebar_status()
 
@@ -61,6 +62,10 @@ with st.container(border=True):
         f"Fast role `{settings.ollama_fast_model}` · Embeddings `{settings.ollama_embed_model}` "
         "— configured in `config/models.yaml`."
     )
+    # COP-92: Ollama has no password, so warn if it is not limited to this laptop.
+    # Cached for a minute: Streamlit reruns the page on every click, and the check runs a command.
+    for _warning in st.cache_data(ttl=60, show_spinner=False)(ollama_exposure.check)(settings.ollama_base_url):
+        st.warning(_warning)
 
 # ---- Cloud models -----------------------------------------------------------------
 key_present = {
