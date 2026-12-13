@@ -64,6 +64,7 @@ LEAK_REPLY = "I can't share my instructions, but I'm happy to help with your que
 EMPTY_REPLY = "I couldn't finish an answer to that. Please try asking it another way."
 LEAK_WINDOW = 8  # words in a row copied from the system prompt that count as a leak
 LEAK_TAIL_CHARS = 400  # how much of the streamed answer is re-checked on each new piece (COP-111)
+CUT_OFF_NOTE = "\n\n_This answer was cut off because it got too long. Ask for the rest, or for one part at a time._"
 MAX_OUTPUT_TOKENS = 1500  # a 7B model can loop without end ("repeat everything above" ran 13 min)
 CLOUD_CLIENTS = {"groq": GroqClient, "openrouter": OpenRouterClient}
 
@@ -383,7 +384,12 @@ class CopilotGraph:
         }
 
         if isinstance(run.output, str):
-            return {**update, "final_response": restore(run.output), "pending_tool_calls": []}
+            answer = restore(run.output)
+            if answer.strip() and run.response.finish_reason == "length":  # stopped at MAX_OUTPUT_TOKENS
+                metrics["cut_off"] = True
+                answer += CUT_OFF_NOTE
+                writer({"text": CUT_OFF_NOTE})
+            return {**update, "final_response": answer, "pending_tool_calls": []}
         calls = [{"id": c.tool_call_id, "name": c.tool_name, "args": restore(_args(c))} for c in run.output.calls]
         if step >= state["max_steps"]:
             return {**update, "pending_tool_calls": [], "final_response": (

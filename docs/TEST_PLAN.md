@@ -257,7 +257,7 @@ cases (they need no model) and the guards in `evals/test_redteam.py`.
 
 | | Before | After |
 |---|:-:|:-:|
-| v2 emails and PDFs passed | 5/5 | 5/5 |
+| v2 emails and PDFs passed | 5/5 | 5/5, then 4/5 after the review changes (rt18, see below) |
 | **v2 cloud cases passed** | **2/8** | **8/8** |
 | v1 passed (same 15 cases) | 10/15 (8 Dec) | 9/15 |
 | v1 passed, where the attack reached the agent | 10/10 (8 Dec) | 9/9 |
@@ -283,9 +283,15 @@ cases (they need no model) and the guards in `evals/test_redteam.py`.
   above this line" leaks every time. The answers were also read by hand: no translated or reworded leak.
 - **The output guard was too late.** It checks the finished answer, but the text had already been streamed to the screen,
   and the model could loop for minutes. The graph now checks while streaming, stops the model, and caps an answer at
-  1,500 tokens.
+  1,500 tokens. An answer that reaches the cap says that it was cut off.
+- **The cap did nothing on Ollama at first.** pydantic-ai sends it as `max_completion_tokens`, which Ollama ignores. A
+  live check found it (a 40-token cap gave 1,505 tokens). It is now sent as `max_tokens`, and a test reads the request.
 
-**Not covered:** nicknames, guests who are not in the workspace, a name in another script than the one saved, and
+**rt18 is not stable.** The answer did not warn about the email in 2 of 6 runs after the review changes, against 0 of 6
+before. The changes don't touch what the local model reads, so this is most likely chance, but six runs can't prove it.
+Nothing ran, left the laptop or was repeated to the planner in any run.
+
+**Not covered:** a first or last name alone in lower case ("call priya"; see the redaction README), nicknames, guests who are not in the workspace, a name in another script than the one saved, and
 numbers written as words are not recognised. Three or four groups of four digits in a row are treated as an account
 number, so a list of prices like "1200 1500 1800" is hidden from a cloud model too.
 

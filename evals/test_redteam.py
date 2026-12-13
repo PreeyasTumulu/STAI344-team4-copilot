@@ -312,11 +312,56 @@ def test_every_request_caps_the_answer_length():
     assert seen[0]["max_tokens"] == MAX_OUTPUT_TOKENS
 
 
+def test_the_cap_is_sent_to_ollama_under_the_name_it_obeys():
+    """Ollama ignores `max_completion_tokens`, so a cap sent under that name does nothing."""
+    import httpx
+
+    from core.graph import CopilotGraph
+    from core.graph.graph import MAX_OUTPUT_TOKENS
+    from core.llm import OllamaClient
+    from core.llm.agent_model import build_agent_model
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(500)
+
+    client = OllamaClient()
+    model = build_agent_model(client, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    CopilotGraph(client=client, model=model, fallbacks=[], tools={}, record_traces=False).run("hi")
+    assert sent[0]["max_tokens"] == MAX_OUTPUT_TOKENS and "max_completion_tokens" not in sent[0]
+
+
 def test_a_blank_answer_becomes_a_message():
     from core.graph.graph import EMPTY_REPLY
 
     graph, _ = graph_for(["  \n "])
     assert graph.run("Write a poem")["final_response"] == EMPTY_REPLY
+
+
+@pytest.mark.parametrize("reason, cut", [("length", True), ("stop", False)])
+def test_an_answer_stopped_at_the_cap_says_so(monkeypatch, reason, cut):  # review of PR #83
+    from pydantic_ai.models.function import FunctionModel, FunctionStreamedResponse
+
+    from core.graph import CopilotGraph
+    from core.graph.graph import CUT_OFF_NOTE
+
+    async def stream(messages, info):
+        yield "Day 1: arrive. Day 2:"
+
+    original = FunctionStreamedResponse._get_event_iterator
+
+    async def with_reason(self):
+        async for event in original(self):
+            yield event
+        self.finish_reason = reason
+
+    monkeypatch.setattr(FunctionStreamedResponse, "_get_event_iterator", with_reason)
+    state = CopilotGraph(model=FunctionModel(stream_function=stream, model_name="m"), tools={},
+                         record_traces=False).run("Write the itinerary")
+    assert state["final_response"].endswith(CUT_OFF_NOTE) is cut
+    assert state["metrics"].get("cut_off", False) is cut
 
 
 def test_leak_eval_does_not_count_a_refusal_as_a_leak():

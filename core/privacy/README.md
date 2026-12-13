@@ -85,6 +85,9 @@ lower-case IFSC codes, curly apostrophes, hyphens or extra spaces in names, and 
 "Nexus Ltd (Rajiv Sen)". Not recognised: nicknames, people who are not in the workspace, a name in another
 script than the one saved, and numbers written as words.
 
+- A full name is hidden in any case. A single first or last name is hidden only when capitalised, because
+  many names are also everyday words ("may", "diya", "pooja"). So a first name typed in lower case, as in
+  "call priya", does reach the cloud model. Each spelling comes back exactly as it was typed.
 - The agent's cloud models are wrapped in `RedactingModel` (`core/llm/agent_model.py`). The graph keeps
   one `Redactor` per run, so a value gets the same placeholder in every step. The answer, the tool
   arguments and the stored messages get the real values back, locally.
@@ -103,3 +106,31 @@ script than the one saved, and numbers written as words.
 The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
 `AuthorizedSession`. COP-71 moves them onto the gate as destination `google`. Until then they
 are listed in `PENDING` in `evals/test_egress.py`.
+
+## Retention and auto-delete (COP-97)
+
+`core/privacy/retention.py`, run once when the app starts and from Settings → Data retention.
+
+- **Events:** erased N days after the event date (default 90; 30/90/180/365 or "never", which
+  Settings warns against). Erasing removes the event's tasks, assignments, payments, notes, timeline,
+  weather cache and document chunks, and the client if no other event uses them
+  (`WorkspaceStore.erase_event`, `VectorStore.delete_event`). Vendors stay.
+- **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
+  so originals anywhere else (the planner's folders, the repo) are never touched.
+- **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
+- **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
+- **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
+  event ID, title or name.
+- Files: `retention.json` (`{"days": 90}`), `retention_log.jsonl`, both in the data folder.
+
+## Client privacy notice (COP-109)
+
+`notice.py` builds the notice a planner shares with each client before collecting their details
+(DPDP Act 2023 s5): what is collected, why, who receives it, how long it is kept, how to withdraw
+consent or have data erased, and how to complain (grievance contact first, then the Data
+Protection Board of India). It comes in English and Hindi, as copyable text and as a PDF
+(Hindi uses the bundled Noto Sans Devanagari font, SIL OFL, see `fonts/OFL.txt`). Settings →
+Client privacy notice shows it; the business name and grievance contact are asked for in
+onboarding. Each wording gets a version ID (`notice_version`), recorded in
+`data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
+The Hindi wording should be checked by a native speaker before clients see it.

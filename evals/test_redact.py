@@ -51,7 +51,8 @@ def test_same_value_same_placeholder_across_calls():
     r = Redactor(PEOPLE)
     first, second = r.redact("Call Priya Mehta"), r.redact("PRIYA MEHTA said yes; call 98765-43210")
     assert first == "Call [PERSON_1]"
-    assert second.startswith("[PERSON_1] said yes")
+    assert second.startswith("[PERSON_1_2] said yes")  # same person, her name spelled another way
+    assert r.restore(f"{first} / {second}").startswith("Call Priya Mehta / PRIYA MEHTA said yes")
     assert r.redact("9876543210") == r.redact("98765 43210") == "[PHONE_1]"  # spacing doesn't matter
 
 
@@ -59,6 +60,24 @@ def test_first_or_last_name_alone_is_redacted_but_short_parts_are_not():
     r = Redactor([Person("Om Prakash")])
     assert r.redact("Prakash called") == "[PERSON_1] called"
     assert r.redact("Om called") == "Om called"  # 2 letters: too many false hits
+
+
+def test_names_that_are_everyday_words_are_hidden_only_when_capitalised():  # review of PR #77
+    r = Redactor([Person("May Lin"), Person("Dev Sharma"), Person("diya kapoor")])
+    text = "You may book Dev for May 20. The dev build is ready. Light a diya; Diya will call."
+    out = r.redact(text)
+    assert out == ("You may book [PERSON_1] for [PERSON_2] 20. The dev build is ready. "
+                   "Light a diya; [PERSON_3] will call.")
+    assert r.restore(out) == text
+
+
+def test_full_names_are_hidden_in_any_case_and_each_spelling_comes_back():
+    r = Redactor([Person("May Lin")])
+    text = "may lin, MAY LIN and May Lin"
+    out = r.redact(text)
+    assert "lin" not in out.lower()
+    assert r.restore(out) == text
+    assert r.count == 1  # one person, three spellings
 
 
 def test_ordinary_planner_text_is_left_alone():

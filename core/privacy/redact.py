@@ -54,7 +54,7 @@ MIN_NAME_PART = 3  # "Priya Mehta" also hides "Priya" and "Mehta" on their own; 
 # Words in a client or company name that identify nobody.
 NAME_STOPWORDS = frozenset({"and", "the", "ltd", "pvt", "llp", "inc", "company", "family", "mrs"})
 _NAME_SPLIT = re.compile(r"[&/,()\[\]+]|\band\b", re.IGNORECASE)  # "Aarav & Priya Mehta", "Nexus Ltd (Rajiv Sen)"
-PLACEHOLDER = re.compile(r"\[(PERSON|PHONE|EMAIL|UPI|IFSC|ACCOUNT)_\d+\]")
+PLACEHOLDER = re.compile(r"\[(PERSON|PHONE|EMAIL|UPI|IFSC|ACCOUNT)_\d+(?:_\d+)?\]")
 # Fields of a pydantic-ai message dump that are never personal data and must stay as they are.
 SKIP_KEYS = frozenset({"part_kind", "kind", "tool_name", "tool_call_id", "timestamp", "id", "run_id",
                        "provider_name", "tool_kind", "conversation_id", "model_name", "finish_reason",
@@ -80,28 +80,41 @@ class Person:
 
 class Redactor:
     """Swaps personal data for placeholders and back. One instance per conversation, so the same
-    value always gets the same placeholder."""
+    value always gets the same placeholder.
+
+    A full name is hidden however it is typed. A first or last name on its own is hidden only when it
+    is capitalised, because many names are also everyday words ("may", "diya", "pooja"). The cost: a
+    first name typed in lower case ("call priya") is sent as it is.
+
+    Each spelling of a name is put back exactly as it was. "Priya Mehta" is `[PERSON_1]` and "PRIYA
+    MEHTA" is `[PERSON_1_2]`: same number, so the model can tell it is the same person."""
 
     def __init__(self, people: Iterable[Person | str] = ()):
         self._to_placeholder: Dict[str, str] = {}
         self._to_value: Dict[str, str] = {}
         self._counts: Dict[str, int] = {}
+        self._spellings: Dict[str, List[str]] = {}  # base placeholder -> the spellings seen, in order
         people = [_person(p) for p in people]
-        everyone, minors = set(), set()
+        full_names, single, minors = set(), set(), set()
         for p in people:
             for person in _NAME_SPLIT.split(p.name):
                 words = _name_words(person)
                 full = " ".join(words)
                 if len(full) < MIN_NAME_PART:
                     continue
-                everyone.add(full)
-                everyone.update(w for w in words if len(w) >= MIN_NAME_PART and w.lower() not in NAME_STOPWORDS)
+                if len(words) > 1:
+                    full_names.add(full)
+                for word in words:
+                    if len(word) >= MIN_NAME_PART and word.lower() not in NAME_STOPWORDS:
+                        single.update(_capitalised(word))
                 # A minor's full name blocks the call. Their single first or last name alone is redacted
                 # but does not block: "Mehta" may be the parent who signed the contract.
                 if p.is_minor:
                     minors.add(full)
-        self._names = _names_pattern(everyone)
-        self._minors = _names_pattern(minors)
+        # Full names come first, so they win over the single names inside them.
+        parts = ([f"(?i:{_any_of(full_names)})"] if full_names else []) + ([_any_of(single)] if single else [])
+        self._names = _whole_words("|".join(parts)) if parts else None
+        self._minors = _whole_words(f"(?i:{_any_of(minors)})") if minors else None
 
     # ------------------------------------------------------------------ text
 
@@ -118,7 +131,16 @@ class Redactor:
             placeholder = f"[{kind}_{self._counts[kind]}]"
             self._to_placeholder[key] = placeholder
             self._to_value[placeholder] = value
-        return self._to_placeholder[key]
+            self._spellings[placeholder] = [value]
+        base = self._to_placeholder[key]
+        if kind != "PERSON":  # a phone number or email is the same value however it is spaced
+            return base
+        seen = self._spellings[base]
+        if value not in seen:
+            seen.append(value)
+            self._to_value[f"{base[:-1]}_{len(seen)}]"] = value
+        n = seen.index(value)
+        return base if n == 0 else f"{base[:-1]}_{n + 1}]"
 
     def mentions_minor(self, text: str) -> bool:
         return bool(self._minors and text and self._minors.search(text))
@@ -140,7 +162,7 @@ class Redactor:
     @property
     def count(self) -> int:
         """How many distinct values were replaced so far."""
-        return len(self._to_value)
+        return len(self._to_placeholder)
 
     # ------------------------------------------------------------------ nested data
 
@@ -165,14 +187,22 @@ def _name_words(name: str) -> List[str]:
     return [w for w in (w.strip("'’\"`:;*") for w in re.split(r"[\s.-]+", name)) if w]
 
 
-def _names_pattern(names: Iterable[str]) -> Optional[re.Pattern]:
-    """Matches any of the names, longest first so full names win. Words may be joined by any spacing,
-    a hyphen or a dot, and either apostrophe ("Kabir  Mehta", "kabir-mehta", "D’Souza")."""
-    ordered = sorted(names, key=lambda n: (-len(n), n))
-    if not ordered:
-        return None
+def _any_of(names: Iterable[str]) -> str:
+    """A pattern for any of the names, longest first. Words may be joined by any spacing, a hyphen or
+    a dot, and either apostrophe ("Kabir  Mehta", "kabir-mehta", "D’Souza")."""
     one = lambda n: r"[\s.-]+".join(re.sub("['’]", "['’]", re.escape(w)) for w in n.split(" "))
-    return re.compile(r"(?<!\w)(" + "|".join(one(n) for n in ordered) + r")(?!\w)", re.IGNORECASE)
+    return "|".join(one(n) for n in sorted(names, key=lambda n: (-len(n), n)))
+
+
+def _whole_words(pattern: str) -> re.Pattern:
+    return re.compile(r"(?<!\w)(?:" + pattern + r")(?!\w)")
+
+
+def _capitalised(word: str) -> set:
+    """How a single name is written as a name: "May" and "MAY", but not "may". A register entry typed
+    in lower case still gives "May". Scripts without capitals (Hindi) match as they are."""
+    forms = {word[:1].upper() + word[1:], word.upper()}
+    return forms | {word} if word != word.lower() or word == word.upper() else forms
 
 
 def _person(p: Person | str) -> Person:
