@@ -170,6 +170,20 @@ class TraceStore:
             traces = [t for t in traces if connector in t["connectors"]]
         return traces[:limit]
 
+    def forget_text_before(self, cutoff: datetime) -> int:
+        """Clear the question text and tool arguments of traces older than `cutoff` (COP-97). The
+        numbers (latency, tokens, model, status) stay for the Traces page. Returns how many."""
+        if not self.path.exists():
+            return 0
+        when = cutoff.astimezone().isoformat(timespec="seconds")
+        with self._lock, contextlib.closing(self._connect()) as conn, conn:
+            ids = [r[0] for r in conn.execute(
+                "SELECT id FROM traces WHERE ts < ? AND (query IS NOT NULL OR id IN "
+                "(SELECT trace_id FROM tool_calls WHERE args IS NOT NULL))", (when,))]
+            conn.executemany("UPDATE traces SET query = NULL WHERE id = ?", [(i,) for i in ids])
+            conn.executemany("UPDATE tool_calls SET args = NULL WHERE trace_id = ?", [(i,) for i in ids])
+        return len(ids)
+
     def clear(self) -> None:
         if self.path.exists():
             with self._lock, contextlib.closing(self._connect()) as conn, conn:
