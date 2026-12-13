@@ -77,6 +77,26 @@ def test_event_past_retention_is_erased_with_everything_tied_to_it(stores):
     assert report["rows_erased"] >= 7  # event, client, task, note, payment, assignment, timeline
 
 
+def test_original_files_outside_the_data_folder_are_kept(stores, tmp_path_factory):
+    ws, vs, ts, folder = stores
+    old, _ = add_event(ws, "evt_old", "Mehta Wedding", NOW.date() - timedelta(days=91), "Priya Mehta")
+    own = tmp_path_factory.mktemp("planner") / "contract.pdf"
+    own.write_text("contract")
+    tracked = retention.ROOT / "evals" / "datasets" / "rag_docs" / "prd.pdf"  # in the repo, tracked by git
+    removed = []
+    real_unlink = retention.Path.unlink
+    with pytest.MonkeyPatch.context() as mp:  # if the guard breaks, record it instead of deleting the sample
+        mp.setattr(retention.Path, "unlink",
+                   lambda self, **kw: removed.append(self) if self == tracked else real_unlink(self, **kw))
+        for i, path in enumerate((own, tracked)):
+            vs.insert_chunks(path.name, str(path), f"h{i}", [{"chunk_id": f"c{i}", "text": "Mehta", "page": 1,
+                             "chunk_index": 0, "raw_text": "Mehta"}], [[0.1, 0.2]], event_id=old.id)
+        report = run(stores)
+
+    assert report["documents_erased"] == 2 and vs.file_paths(old.id) == []  # the index forgets both
+    assert own.exists() and removed == []
+
+
 def test_a_client_with_another_event_is_kept(stores):
     ws, *_ = stores
     old, client_id = add_event(ws, "evt_old", "Mehta Engagement", NOW.date() - timedelta(days=200), "Priya Mehta")

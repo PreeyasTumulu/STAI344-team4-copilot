@@ -2,7 +2,9 @@
 
 Once an event is over, its personal data has served its purpose. N days after the event date
 (default 90), the clean-up erases the event: its tasks, assignments, payments, notes, timeline,
-weather cache, document chunks and uploaded files, and its client if no other event uses them.
+weather cache and document chunks, and its client if no other event uses them. Files are deleted
+only inside the data folder: the Documents page indexes PDFs where they are, so originals in the
+planner's own folders are left alone (Settings says so).
 It also clears the question text of traces older than N days, and drops egress-log lines older
 than one year (the DPDP Rules ask for one year of logs for investigations, so not N days).
 
@@ -105,7 +107,7 @@ def run_cleanup(
             paths = vectors.file_paths(event.id)
             report["documents_erased"] += vectors.delete_event(event.id)
             for path in paths:
-                _remove_file(path)
+                _remove_file(path, folder)
             counts = store.erase_event(event.id)
             report["events_erased"] += 1
             report["rows_erased"] += sum(counts.values())
@@ -127,11 +129,12 @@ def run_cleanup(
     return report
 
 
-def _remove_file(path: str) -> None:
-    """Delete an uploaded document, but only inside the data folder or the repo."""
+def _remove_file(path: str, folder: Path) -> None:
+    """Delete an event's document, but only inside the data folder. Anything else is an original
+    the planner (or git) owns."""
     try:
         target = Path(path).resolve()
-        if ROOT in target.parents or _data_dir().resolve() in target.parents:
+        if folder.resolve() in target.parents:
             target.unlink(missing_ok=True)
     except OSError as e:
         log.warning("Could not delete an uploaded document: %s", type(e).__name__)

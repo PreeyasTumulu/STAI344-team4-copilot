@@ -158,6 +158,8 @@ with st.container(border=True):
     st.caption("After an event, its personal data has served its purpose. Bicholia erases the event "
                "(tasks, payments, notes, timeline, documents, and the client if no other event uses them) "
                "this many days after the event date. Checked every time the app starts.")
+    st.caption("Original PDFs outside Bicholia's data folder are not deleted: Bicholia forgets what it "
+               "read from them, but the files stay where you keep them. Delete those yourself.")
     _labels = {d: (f"{d} days after the event" if d else "Never delete") for d in retention.CHOICES}
     _current = retention.get_days()
     _options = retention.CHOICES if _current in retention.CHOICES else [_current, *retention.CHOICES]

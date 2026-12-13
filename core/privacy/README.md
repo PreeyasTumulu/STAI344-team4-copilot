@@ -79,8 +79,10 @@ are listed in `PENDING` in `evals/test_egress.py`.
 
 - **Events:** erased N days after the event date (default 90; 30/90/180/365 or "never", which
   Settings warns against). Erasing removes the event's tasks, assignments, payments, notes, timeline,
-  weather cache, document chunks and uploaded files, and the client if no other event uses them
+  weather cache and document chunks, and the client if no other event uses them
   (`WorkspaceStore.erase_event`, `VectorStore.delete_event`). Vendors stay.
+- **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
+  so originals anywhere else (the planner's folders, the repo) are never touched.
 - **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
 - **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
 - **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
