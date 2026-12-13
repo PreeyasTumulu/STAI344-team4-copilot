@@ -5,13 +5,13 @@ from typing import List, Dict, Any
 def chunk_document_pages(
     filename: str,
     pages: List[Dict[str, Any]],
-    target_chunk_chars: int = 1800,
-    overlap_chars: int = 350,
+    target_chunk_chars: int = 900,
+    overlap_chars: int = 180,
 ) -> List[Dict[str, Any]]:
     """Chunks extracted PDF pages with section/page attribution.
 
     Each chunk is prefixed with: `[Source: {filename} | Page: {page}]`
-    Target chunk size: ~500 tokens (~1800 characters) with ~100 token overlap (~350 characters).
+    Target chunk size: ~225 tokens (900 characters) with ~45 token overlap (180 characters) (COP-115).
     """
     chunks = []
     chunk_index = 0

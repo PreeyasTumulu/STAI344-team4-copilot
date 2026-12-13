@@ -1,8 +1,29 @@
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from typing import List, Dict, Any, Iterator, Optional
 import numpy as np
+
+_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for",
+    "from", "how", "i", "in", "is", "it", "me", "my", "of", "on", "or", "our",
+    "that", "the", "their", "this", "to", "us", "was", "we", "what", "when",
+    "where", "which", "who", "will", "with", "you", "your",
+})
+
+
+def _tokenize_keywords(text: str) -> List[str]:
+    return [t for t in re.findall(r"[a-z0-9]{2,}", (text or "").lower()) if t not in _STOPWORDS]
+
+
+def _lexical_score(query_tokens: List[str], doc_text: str) -> float:
+    if not query_tokens or not doc_text:
+        return 0.0
+    doc_lower = doc_text.lower()
+    doc_tokens = set(re.findall(r"[a-z0-9]{2,}", doc_lower))
+    matched = sum(1 for qt in query_tokens if qt in doc_tokens or qt in doc_lower)
+    return matched / len(query_tokens)
 
 
 class VectorStore:
@@ -143,8 +164,9 @@ class VectorStore:
         top_k: int = 3,
         event_id: Optional[str] = None,
         vendor_id: Optional[str] = None,
+        query_text: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """Finds top-k most similar chunks using vectorized cosine similarity.
+        """Finds top-k most similar chunks using vectorized cosine similarity + optional lexical rerank.
         Optionally pre-filters chunks by event_id and/or vendor_id before ranking.
         """
         sql = "SELECT chunk_id, filename, page, chunk_index, text, raw_text, embedding, event_id, vendor_id FROM document_chunks"
@@ -170,12 +192,13 @@ class VectorStore:
         if q_norm == 0:
             return []
 
-        ids, filenames, pages, texts, vectors, ev_ids, vn_ids = [], [], [], [], [], [], []
+        ids, filenames, pages, texts, raw_texts, vectors, ev_ids, vn_ids = [], [], [], [], [], [], [], []
         for r in rows:
             ids.append(r["chunk_id"])
             filenames.append(r["filename"])
             pages.append(r["page"])
             texts.append(r["text"])
+            raw_texts.append(r["raw_text"] or r["text"])
             vectors.append(np.frombuffer(r["embedding"], dtype=np.float32))
             ev_ids.append(r["event_id"])
             vn_ids.append(r["vendor_id"])
@@ -186,8 +209,14 @@ class VectorStore:
 
         # Cosine similarities: dot product / (q_norm * doc_norms)
         similarities = np.dot(doc_matrix, q_vec) / (q_norm * doc_norms)
+        scores = similarities
 
-        top_indices = np.argsort(similarities)[::-1][:top_k]
+        q_tokens = _tokenize_keywords(query_text) if query_text else []
+        if q_tokens:
+            lex = np.array([_lexical_score(q_tokens, rt) for rt in raw_texts], dtype=np.float32)
+            scores = 0.68 * np.clip(similarities, 0.0, 1.0) + 0.32 * lex
+
+        top_indices = np.argsort(scores)[::-1][:top_k]
 
         results = []
         for idx in top_indices:
@@ -196,7 +225,7 @@ class VectorStore:
                 "filename": filenames[idx],
                 "page": pages[idx],
                 "text": texts[idx],
-                "score": float(similarities[idx]),
+                "score": float(scores[idx]),
                 "event_id": ev_ids[idx],
                 "vendor_id": vn_ids[idx],
             })
