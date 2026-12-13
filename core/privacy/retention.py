@@ -28,7 +28,7 @@ import os
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +96,11 @@ def run_cleanup(
                               "events_erased": 0, "rows_erased": 0, "documents_erased": 0,
                               "trace_texts_cleared": 0, "egress_lines_dropped": 0}
 
+    if traces_store is None:
+        from core.observability import traces
+        traces_store = traces.get_store()
+
+    erased: List[str] = []
     if days is not None:
         if store is None:
             from core.workspace.store import WorkspaceStore
@@ -108,17 +113,16 @@ def run_cleanup(
             report["documents_erased"] += vectors.delete_event(event.id)
             for path in paths:
                 _remove_file(path, folder)
+            traces_store.forget_event(event.id)
+            erased.append(event.id)
             counts = store.erase_event(event.id)
             report["events_erased"] += 1
             report["rows_erased"] += sum(counts.values())
 
-        if traces_store is None:
-            from core.observability import traces
-            traces_store = traces.get_store()
         report["trace_texts_cleared"] = traces_store.forget_text_before(current - timedelta(days=days))
 
     # Egress-log lines are kept one year whatever the setting, and dropped after that even on "never".
-    report["egress_lines_dropped"] = _trim_egress_log(folder, current - timedelta(days=EGRESS_LOG_DAYS))
+    report["egress_lines_dropped"] = _trim_egress_log(folder, current - timedelta(days=EGRESS_LOG_DAYS), erased)
 
     removed = sum(report[k] for k in ("events_erased", "documents_erased", "trace_texts_cleared",
                                       "egress_lines_dropped"))
@@ -140,16 +144,21 @@ def _remove_file(path: str, folder: Path) -> None:
         log.warning("Could not delete an uploaded document: %s", type(e).__name__)
 
 
-def _trim_egress_log(folder: Path, cutoff: datetime) -> int:
+def _trim_egress_log(folder: Path, cutoff: datetime, erased: Sequence[str] = ()) -> int:
+    """Drop lines older than `cutoff`. Lines of erased events stay (one-year rule) without their
+    event ID, which is made from the title and can hold a name (COP-110)."""
     path = folder / "egress_log.jsonl"
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return 0
-    keep = []
+    keep, changed = [], False
     for line in lines:
         try:
-            ts = datetime.fromisoformat(json.loads(line)["ts"])
+            entry = json.loads(line)
+            ts = datetime.fromisoformat(entry["ts"])
+            if erased and entry.get("event_id") in erased:
+                line, changed = json.dumps({**entry, "event_id": None}), True
         except (ValueError, KeyError, TypeError):
             keep.append(line)  # never drop a line we can't read
             continue
@@ -158,7 +167,7 @@ def _trim_egress_log(folder: Path, cutoff: datetime) -> int:
         if ts >= cutoff:
             keep.append(line)
     dropped = len(lines) - len(keep)
-    if dropped:
+    if dropped or changed:
         from core.privacy import egress  # the gate's lock: no line is written while we rewrite
         with egress.get_gate()._lock:
             tmp = path.with_suffix(".tmp")
