@@ -84,9 +84,16 @@ are listed in `PENDING` in `evals/test_egress.py`.
 - **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
   so originals anywhere else (the planner's folders, the repo) are never touched.
 - **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
+  An erased event's traces are cleared at once, whatever their age (`TraceStore.forget_event`).
 - **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
+  Lines of an erased event stay, without their event ID (IDs are made from titles).
 - **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
   event ID, title or name.
+- **Proof (COP-110):** `evals/test_erasure.py` puts a made-up name in every store, erases the event and
+  searches the raw bytes of every file in the data folder. Rows are deleted with SQLite's
+  `secure_delete` on, because a plain `DELETE` leaves the text readable in the file. Rows deleted
+  before this change are not overwritten until SQLite reuses their space. Still open: the Gmail and
+  Calendar copies (COP-106) and erase/export of one person (COP-101).
 - Files: `retention.json` (`{"days": 90}`), `retention_log.jsonl`, both in the data folder.
 
 ## Client privacy notice (COP-109)
