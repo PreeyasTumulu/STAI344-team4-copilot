@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from core.privacy import untrusted
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.models import AssignmentStatus, TimelineItem, VendorCategory
+from core.workspace.resolve import resolve_assignment, resolve_event, resolve_vendor
 from core.workspace.store import WorkspaceStore
 
 
@@ -22,17 +23,17 @@ class ListEventsInput(BaseModel):
 
 
 class GetEventInput(BaseModel):
-    event_id: str = Field(description="ID of the event to retrieve (e.g. 'evt_mehta_wedding').")
+    event_id: str = Field(description="Event ID or title (e.g. 'evt_mehta_wedding' or 'Mehta Royal Wedding').")
 
 
 class FindVendorsInput(BaseModel):
     category: Optional[str] = Field(default=None, description="Vendor category to filter by: venue, catering, photography, videography, florist, decor, music_dj, hair_makeup, invitations, transport, other.")
-    event_id: Optional[str] = Field(default=None, description="Optional event ID context.")
+    event_id: Optional[str] = Field(default=None, description="Optional event ID or title context.")
 
 
 class AssignVendorInput(BaseModel):
-    event_id: str = Field(description="ID of the event to assign the vendor to.")
-    vendor_id: str = Field(description="ID of the vendor to assign.")
+    event_id: str = Field(description="Event ID or title to assign the vendor to.")
+    vendor_id: str = Field(description="Vendor ID or vendor name (e.g. 'ven_dj_aqeel' or 'DJ Aqeel').")
     role: Optional[str] = Field(default=None, description="Specific role or service provided (e.g., 'Floral Mandap', 'Grand Ballroom').")
     quoted_amount: Optional[float] = Field(default=None, ge=0, description="Estimated or quoted amount in local currency (e.g. INR).")
     contracted_amount: Optional[float] = Field(default=None, ge=0, description="Final agreed contracted amount if signed.")
@@ -40,7 +41,7 @@ class AssignVendorInput(BaseModel):
 
 
 class AddTaskInput(BaseModel):
-    event_id: str = Field(description="ID of the event to add the task to.")
+    event_id: str = Field(description="Event ID or title to add the task to.")
     title: str = Field(description="Description/title of the action item or task.")
     due_date: Optional[str] = Field(default=None, description="Due date in YYYY-MM-DD format.")
     owner: Optional[str] = Field(default=None, description="Person responsible for executing this task.")
@@ -49,30 +50,30 @@ class AddTaskInput(BaseModel):
 
 class ListPaymentsDueInput(BaseModel):
     days: int = Field(default=30, ge=1, le=365, description="Number of days ahead to look for due or overdue payments.")
-    event_id: Optional[str] = Field(default=None, description="Optional event ID filter.")
+    event_id: Optional[str] = Field(default=None, description="Optional event ID or title filter.")
 
 
 class UpdateAssignmentStatusInput(BaseModel):
-    assignment_id: str = Field(description="ID of the assignment to update.")
+    assignment_id: str = Field(description="Assignment ID or vendor name/role (e.g. 'asg_mehta_caterer' or 'Royal Feast Catering').")
     status: str = Field(description="New status: inquiry, quoted, contracted, confirmed, completed, cancelled.")
 
 
 class SearchDocumentsInput(BaseModel):
     query: str = Field(description="Search question or query to look up in contracts, vendor quotes, and floor plans.")
-    event_id: Optional[str] = Field(default=None, description="Event ID to scope document search to. If omitted and an event is active, it is scoped automatically.")
-    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID to further filter documents to a specific vendor.")
+    event_id: Optional[str] = Field(default=None, description="Event ID or title to scope document search to. If omitted and an event is active, it is scoped automatically.")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID or vendor name to further filter documents to a specific vendor.")
 
 
 class ListTimelineInput(BaseModel):
-    event_id: str = Field(description="ID of the event whose run-of-show timeline to list.")
-    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID to filter timeline items for one vendor.")
+    event_id: str = Field(description="Event ID or title whose run-of-show timeline to list.")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID or vendor name to filter timeline items for one vendor.")
 
 
 class AddTimelineItemInput(BaseModel):
-    event_id: str = Field(description="ID of the event to add the run-of-show item to.")
+    event_id: str = Field(description="Event ID or title to add the run-of-show item to.")
     time: str = Field(description="Scheduled start time in 24-hour HH:MM format (e.g. '14:00', '18:30').")
     title: str = Field(description="Title of the schedule item (e.g. 'Baraat arrival', 'Cake cutting').")
-    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID responsible for this item.")
+    vendor_id: Optional[str] = Field(default=None, description="Optional vendor ID or vendor name responsible for this item.")
     call_time: Optional[str] = Field(default=None, description="Optional vendor arrival/setup call time in HH:MM format (e.g. '12:00').")
     notes: Optional[str] = Field(default=None, description="Optional setup instructions or cue notes.")
 
@@ -117,12 +118,13 @@ def build_workspace_tools(
         return "\n".join(items)
 
     def get_event(event_id: str) -> str:
-        evt = store.get_event(event_id)
-        if not evt:
-            return f"Error: Event '{event_id}' not found."
-        assignments = store.list_assignments(event_id=event_id)
-        tasks = store.list_tasks(event_id=event_id)
-        payments = store.list_payments(event_id=event_id)
+        evt, err = resolve_event(store, event_id)
+        if err:
+            return err
+        resolved_event_id = evt.id
+        assignments = store.list_assignments(event_id=resolved_event_id)
+        tasks = store.list_tasks(event_id=resolved_event_id)
+        payments = store.list_payments(event_id=resolved_event_id)
 
         lines = [
             f"Event: {evt.title} ({evt.id})",
@@ -151,7 +153,7 @@ def build_workspace_tools(
         for p in unpaid:
             lines.append(f"  - ₹{p.amount:,.0f} (Due: {p.due_date or 'TBD'}, Status: {p.status.value})")
 
-        timeline = store.list_timeline_items(event_id=event_id)
+        timeline = store.list_timeline_items(event_id=resolved_event_id)
         lines.append(f"\nRun of Show / Timeline ({len(timeline)}):")
         for it in timeline:
             ct = f", Call time: {it.call_time}" if it.call_time else ""
@@ -174,18 +176,18 @@ def build_workspace_tools(
     def assign_vendor(event_id: str, vendor_id: str, role: Optional[str] = None,
                       quoted_amount: Optional[float] = None, contracted_amount: Optional[float] = None,
                       notes: Optional[str] = None) -> str:
-        evt = store.get_event(event_id)
-        if not evt:
-            return f"Error: Cannot assign vendor. Event '{event_id}' does not exist."
-        ven = store.get_vendor(vendor_id)
-        if not ven:
-            return f"Error: Cannot assign vendor. Vendor '{vendor_id}' does not exist."
+        evt, err = resolve_event(store, event_id)
+        if err:
+            return err
+        ven, verr = resolve_vendor(store, vendor_id)
+        if verr:
+            return verr
 
         from core.workspace.models import Assignment, AssignmentStatus
         st = AssignmentStatus.CONTRACTED if contracted_amount is not None else (AssignmentStatus.QUOTED if quoted_amount is not None else AssignmentStatus.INQUIRY)
         asg = store.create_assignment(Assignment(
-            event_id=event_id,
-            vendor_id=vendor_id,
+            event_id=evt.id,
+            vendor_id=ven.id,
             role=role,
             quoted_amount=quoted_amount,
             contracted_amount=contracted_amount,
@@ -197,9 +199,9 @@ def build_workspace_tools(
 
     def add_task(event_id: str, title: str, due_date: Optional[str] = None,
                  owner: Optional[str] = None, notes: Optional[str] = None) -> str:
-        evt = store.get_event(event_id)
-        if not evt:
-            return f"Error: Cannot add task. Event '{event_id}' does not exist."
+        evt, err = resolve_event(store, event_id)
+        if err:
+            return err
 
         parsed_date = None
         if due_date:
@@ -210,7 +212,7 @@ def build_workspace_tools(
 
         from core.workspace.models import Task
         t = store.create_task(Task(
-            event_id=event_id,
+            event_id=evt.id,
             title=title.strip(),
             due_date=parsed_date,
             owner=owner,
@@ -221,9 +223,15 @@ def build_workspace_tools(
         return f"Task added to {evt.title}: '{t.title}'{due_str}{owner_str}. Task ID: {t.id}."
 
     def list_payments_due(days: int = 30, event_id: Optional[str] = None) -> str:
-        payments = store.list_payments_due(days=days)
+        resolved_event_id = event_id
         if event_id:
-            payments = [p for p in payments if p.event_id == event_id]
+            evt, err = resolve_event(store, event_id)
+            if err:
+                return err
+            resolved_event_id = evt.id
+        payments = store.list_payments_due(days=days)
+        if resolved_event_id:
+            payments = [p for p in payments if p.event_id == resolved_event_id]
         if not payments:
             return f"No payments due within the next {days} days."
         items = []
@@ -241,9 +249,9 @@ def build_workspace_tools(
         return "\n".join(items)
 
     def update_assignment_status(assignment_id: str, status: str) -> str:
-        asg = store.get_assignment(assignment_id)
-        if not asg:
-            return f"Error: Assignment '{assignment_id}' does not exist."
+        asg, err = resolve_assignment(store, assignment_id)
+        if err:
+            return err
         clean_status = status.strip().lower()
         try:
             valid_status = AssignmentStatus(clean_status)
@@ -251,8 +259,8 @@ def build_workspace_tools(
             valid_options = ", ".join(s.value for s in AssignmentStatus)
             return f"Error: Invalid assignment status '{status}'. Valid options: {valid_options}."
 
-        updated = store.update_assignment_status(assignment_id, valid_status)
-        return f"Assignment '{assignment_id}' updated to {updated.status.value}."
+        updated = store.update_assignment_status(asg.id, valid_status)
+        return f"Assignment '{asg.id}' updated to {updated.status.value}."
 
     def search_documents(
         query: str,
@@ -260,6 +268,19 @@ def build_workspace_tools(
         vendor_id: Optional[str] = None,
     ) -> str:
         nonlocal vector_store, embedder
+        if event_id and not store.get_event(event_id) and store.list_events():
+            evt, err = resolve_event(store, event_id)
+            if evt:
+                event_id = evt.id
+            elif err and ("Multiple" in err or "Ambiguous" in err):
+                return err
+        if vendor_id and not store.get_vendor(vendor_id) and store.list_vendors():
+            ven, verr = resolve_vendor(store, vendor_id)
+            if ven:
+                vendor_id = ven.id
+            elif verr and ("Multiple" in verr or "Ambiguous" in verr):
+                return verr
+
         if vector_store is None:
             from core.rag.store import VectorStore
             vector_store = VectorStore()
@@ -286,12 +307,18 @@ def build_workspace_tools(
         return "\n\n---\n\n".join(items)
 
     def list_timeline(event_id: str, vendor_id: Optional[str] = None) -> str:
-        evt = store.get_event(event_id)
-        if not evt:
-            return f"Error: Event '{event_id}' not found."
-        items = store.list_timeline_items(event_id=event_id, vendor_id=vendor_id)
+        evt, err = resolve_event(store, event_id)
+        if err:
+            return err
+        resolved_vendor_id = vendor_id
+        if vendor_id:
+            ven, verr = resolve_vendor(store, vendor_id)
+            if verr:
+                return verr
+            resolved_vendor_id = ven.id
+        items = store.list_timeline_items(event_id=evt.id, vendor_id=resolved_vendor_id)
         if not items:
-            scope = f" for vendor '{vendor_id}'" if vendor_id else ""
+            scope = f" for vendor '{resolved_vendor_id}'" if resolved_vendor_id else ""
             return f"No timeline items found for {evt.title}{scope}."
         lines = [f"Run of Show — {evt.title} ({len(items)} item(s)):"]
         for it in items:
@@ -312,16 +339,20 @@ def build_workspace_tools(
         call_time: Optional[str] = None,
         notes: Optional[str] = None,
     ) -> str:
-        evt = store.get_event(event_id)
-        if not evt:
-            return f"Error: Event '{event_id}' not found."
-        if vendor_id and not store.get_vendor(vendor_id):
-            return f"Error: Vendor '{vendor_id}' not found."
+        evt, err = resolve_event(store, event_id)
+        if err:
+            return err
+        resolved_vendor_id = None
+        if vendor_id:
+            ven, verr = resolve_vendor(store, vendor_id)
+            if verr:
+                return verr
+            resolved_vendor_id = ven.id
         item = store.create_timeline_item(TimelineItem(
-            event_id=event_id,
+            event_id=evt.id,
             time=time.strip(),
             title=title.strip(),
-            vendor_id=vendor_id,
+            vendor_id=resolved_vendor_id,
             call_time=call_time.strip() if call_time else None,
             notes=notes.strip() if notes else None,
         ))
