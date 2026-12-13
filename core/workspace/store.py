@@ -38,6 +38,7 @@ class WorkspaceStore:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA secure_delete = ON")  # overwrite deleted rows, or the file keeps their text (COP-110)
         try:
             with conn:
                 yield conn
@@ -263,6 +264,27 @@ class WorkspaceStore:
         with self._get_connection() as conn:
             conn.execute(f"UPDATE events SET {', '.join(clauses)} WHERE id = ?", params)
         return self.get_event(event_id)
+
+    def erase_event(self, event_id: str) -> Dict[str, int]:
+        """Delete an event and everything tied to it (COP-97, DPDP s8(7)): its tasks, assignments,
+        payments, notes, timeline items and weather cache go with it (ON DELETE CASCADE). Its client
+        is deleted too if no other event uses them. Vendors stay: the directory is shared across
+        events. Returns row counts per table. COP-101 builds per-person export and erase on this."""
+        counts: Dict[str, int] = {}
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT client_id FROM events WHERE id = ?", (event_id,)).fetchone()
+            if row is None:
+                return counts
+            for table in ("tasks", "assignments", "payments", "notes", "timeline_items"):
+                counts[table] = conn.execute(
+                    f"SELECT COUNT(*) FROM {table} WHERE event_id = ?", (event_id,)).fetchone()[0]
+            conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+            counts["events"] = 1
+            client_id = row["client_id"]
+            if client_id and not conn.execute(
+                    "SELECT 1 FROM events WHERE client_id = ? LIMIT 1", (client_id,)).fetchone():
+                counts["clients"] = conn.execute("DELETE FROM clients WHERE id = ?", (client_id,)).rowcount
+        return counts
 
     # ---------------------------------------------------------------- vendors
     def _row_to_vendor(self, row: sqlite3.Row) -> Vendor:

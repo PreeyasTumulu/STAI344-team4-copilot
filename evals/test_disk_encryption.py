@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,9 +75,21 @@ def test_other_systems_are_unknown_and_run_nothing(monkeypatch):
 @pytest.mark.parametrize("state, kind, text", [
     ("on", "success", "is on"), ("off", "warning", "is off"), ("unknown", "info", "Could not check")])
 def test_settings_shows_the_status(monkeypatch, state, kind, text):
+    st.cache_data.clear()
     monkeypatch.setattr(de, "status", lambda: state)
     at = AppTest.from_file(str(ROOT / "app" / "pages" / "4_Settings.py"), default_timeout=30).run()
     assert not at.exception
     assert any(text in m.value for m in getattr(at, kind))
     if state == "off":
         assert any(de.how_to_enable() in m.value for m in at.warning)
+
+
+@pytest.mark.parametrize("platform, shown", [("win32", True), ("linux", False)])
+def test_the_administrator_hint_is_only_for_windows(monkeypatch, platform, shown):
+    st.cache_data.clear()
+    monkeypatch.setattr(de, "status", lambda: "unknown")
+    monkeypatch.setattr(sys, "platform", platform)
+    at = AppTest.from_file(str(ROOT / "app" / "pages" / "4_Settings.py"), default_timeout=30).run()
+    assert not at.exception
+    (info,) = [m.value for m in at.info if "Could not check" in m.value]
+    assert ("administrator" in info) is shown
