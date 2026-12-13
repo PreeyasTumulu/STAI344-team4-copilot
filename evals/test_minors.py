@@ -166,6 +166,9 @@ def test_events_page_shows_people_and_badges_a_timeline_item_naming_a_minor(stor
     at = AppTest.from_file(EVENTS, default_timeout=30)
     at.session_state["selected_event_id"] = event_id
     at.run()
+    # The page opens on the board; the People tab is in the event's detail view.
+    view = next(r for r in at.radio if "📑 Event Details" in r.options)
+    view.set_value("📑 Event Details").run()
     assert not at.exception, [e.message for e in at.exception]
     shown = " ".join(m.value for m in at.markdown)
     assert "Aria Kapoor · 🧒 Minor" in shown
