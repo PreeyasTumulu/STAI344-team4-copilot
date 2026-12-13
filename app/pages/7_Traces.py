@@ -57,7 +57,7 @@ with answers_tab:
     for t in rows:
         icon = {"answered": "✅", "error": "⚠️", "kept_local": "🔒"}.get(t["status"], "•")
         when = t["ts"][:16].replace("T", " ")
-        title = f"{icon} {when} · {t['query'] or '(empty)'}"
+        title = f"{icon} {when} · {t['query'] or '(question removed by retention)'}"
         with st.expander(title):
             c1, c2, c3, c4 = st.columns(4)
             c1.metric("First token", _ms(t["ttft_ms"]))
