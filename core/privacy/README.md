@@ -104,7 +104,7 @@ are listed in `PENDING` in `evals/test_egress.py`.
 
 ## Retention and auto-delete (COP-97)
 
-`core/privacy/retention.py`, run once when the app starts and from Settings → Data retention.
+`core/privacy/retention.py`, run once when the app starts and from Settings → Privacy centre → Data retention.
 
 - **Events:** erased N days after the event date (default 90; 30/90/180/365 or "never", which
   Settings warns against). Erasing removes the event's tasks, assignments, payments, notes, timeline,
@@ -149,6 +149,16 @@ and closes a connection to the laptop itself and sends nothing.
 Bicholia does not encrypt its own files: the workspace database, documents and logs are plain files
 in the data folder. Our position for DPDP s8(5) is to rely on full-disk encryption (FileVault on
 macOS, BitLocker on Windows) and to tell the planner when it is off. `disk_encryption.status()` asks
-the operating system and returns `on`, `off` or `unknown`; Settings → Privacy: disk encryption shows
+the operating system and returns `on`, `off` or `unknown`; Settings → Privacy centre → Disk encryption shows
 it. On Windows the check needs administrator rights, so a normal start shows "could not check".
 Encrypting the database itself is not done: the key would sit on the same disk.
+
+## Privacy centre (COP-108)
+
+Settings groups the planner-facing DPDP panels under one **Privacy centre** heading, in this order:
+Data retention (COP-97), Client privacy notice (COP-109), Disk encryption (COP-112), and Records
+(a link to the egress log on the Traces page, and the breach-response runbook from COP-98,
+`docs/breach-response.md`, shown in an expander). The notice is built from the profile plus the live
+retention setting (`retention.get_days()`), so it states the period the clean-up actually uses,
+and changing the period records a new notice version. The consent register and the export and
+erase buttons moved to Sprint 8 with COP-100 and COP-101.
