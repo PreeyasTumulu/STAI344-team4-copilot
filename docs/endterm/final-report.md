@@ -125,6 +125,9 @@ What the numbers say:
   Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
   fast model, are the options (COP-44).
 
+**For the final numbers**, run everything in one go on the frozen commit: `python scripts/final_evals.py`
+(COP-113). It writes the output and a summary to `runs/final-<commit>/`.
+
 **Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b nomic-embed-text`).
 Each line seeds or indexes its own temporary data, so your own workspace is never touched:
 
@@ -146,17 +149,17 @@ their laptop and gives them a tool for each duty; the team never receives the da
 | Duty | Feature | Proof | Status |
 |---|---|---|---|
 | Notice (s5) | Client privacy notice in English and Hindi | `evals/test_privacy_notice.py`, Settings | Merged (#75) |
-| Consent, withdrawal (s6) | People and consent register | – | Not started (COP-100) |
+| Consent, withdrawal (s6) | People and consent register | – | In review, changes asked (#84, COP-100) |
 | Only what is needed leaves (s4, s6) | Names, phones, emails and bank details replaced before a cloud call | `evals/test_redact.py`, red-team v2 cloud cases | In review (#77, COP-111) |
 | Processors under control (s8(1)) | Egress gate: consent per destination, audit log | `evals/test_egress.py`, Traces page | Merged (COP-61, COP-83) |
 | Security safeguards (s8(5)) | Phone passcode, injected-text checks | `evals/test_passcode.py`, `evals/test_redteam.py` | Merged (COP-86, COP-63) |
-| | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | In review (#79, #80) |
+| | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | Merged (#79, #80) |
 | | Google tokens in the OS keyring | – | Not started (COP-106) |
-| Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | In review (#74) |
-| Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | In review (#76, #81) |
+| Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | Merged (#74) |
+| Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | Merged (#76, #81) |
 | Grievance contact (s8(9), s13) | Asked in onboarding, printed on the notice | `evals/test_privacy_notice.py` | Merged (#75) |
-| Children's data (s9) | A request naming a minor is never sent to the cloud | `evals/test_redact.py` | In review (#77); the flag itself is COP-100 |
-| Copy of one's data, erasure on request (s11, s12) | Export and erase per person | – | Not started (COP-101) |
+| Children's data (s9) | A request naming a minor is never sent to the cloud | `evals/test_redact.py` | In review (#77); the flag itself is COP-100 (#84) |
+| Copy of one's data, erasure on request (s11, s12) | Export and erase per person | `evals/test_erasure.py`, person tests (#90) | In review, changes asked (#85, COP-101) |
 | Nominee (s14) | Field in the register | – | Sprint 8 (COP-126) |
 
 ## 7. Lessons learned

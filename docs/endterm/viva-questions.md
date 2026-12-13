@@ -87,12 +87,12 @@ strict local, and the egress log. **(check)**
 **15. Is Bicholia DPDP compliant?** (Megh)
 Software can't be compliant by itself. The planner decides why the data is used, so the planner is the Data
 Fiduciary. We give them the tools for each duty and make the safe choice the default. Most duties take
-effect on 13 May 2027. *Show:* the R14 table. **(check: R14 is in PR #72)**
+effect on 13 May 2027. *Show:* the [R14 table](../research/R14-dpdp.md).
 
 **16. A client asks you to delete everything about them. What happens?** (Gayatri, Megh)
 Erasing an event removes it from every store, and a test searches the raw files for leftovers. That test
 found that deleted rows stay readable in a SQLite file, and we fixed it. Erasing one person across events is
-COP-101. **(check: PRs #76 and #81, COP-101)**
+COP-101. **(check: COP-101, PR #85)**
 
 **17. What about children at a wedding?** (Anton)
 A person can be marked as a minor. A request that names them is never sent to a cloud model, not even with
@@ -101,12 +101,12 @@ the name hidden. The guardian's consent is recorded by the planner. **(check: PR
 **18. If I allow the cloud model, what does it see?** (Megh)
 Names, phone numbers, emails and bank details are replaced with placeholders, and put back on the laptop.
 The prompt shows the exact text before it is sent. Nicknames, and guests who are not in the workspace, are
-not recognised by name. **(check: PR #77, COP-111)**
+not recognised by name, and neither is a first name typed in lower case. **(check: PRs #77 and #83)**
 
 **19. What if the laptop is stolen?** (Megh)
 We don't encrypt the database ourselves, because the key would sit on the same disk. We rely on FileVault
 or BitLocker, Settings warns if it is off, and there is a breach runbook with the 72-hour report.
-**(check: PRs #74 and #80)**
+*Show:* Settings → Privacy: disk encryption.
 
 ## Process and limits
 
