@@ -118,9 +118,16 @@ are listed in `PENDING` in `evals/test_egress.py`.
 - **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
   so originals anywhere else (the planner's folders, the repo) are never touched.
 - **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
+  An erased event's traces are cleared at once, whatever their age (`TraceStore.forget_event`).
 - **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
+  Lines of an erased event stay, without their event ID (IDs are made from titles).
 - **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
   event ID, title or name.
+- **Proof (COP-110):** `evals/test_erasure.py` puts a made-up name in every store, erases the event and
+  searches the raw bytes of every file in the data folder. Rows are deleted with SQLite's
+  `secure_delete` on, because a plain `DELETE` leaves the text readable in the file. Rows deleted
+  before this change are not overwritten until SQLite reuses their space. Still open: the Gmail and
+  Calendar copies (COP-106) and erase/export of one person (COP-101).
 - Files: `retention.json` (`{"days": 90}`), `retention_log.jsonl`, both in the data folder.
 
 ## Client privacy notice (COP-109)
@@ -134,3 +141,19 @@ Client privacy notice shows it; the business name and grievance contact are aske
 onboarding. Each wording gets a version ID (`notice_version`), recorded in
 `data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
 The Hindi wording should be checked by a native speaker before clients see it.
+
+## Ollama exposure check (COP-92)
+
+Ollama has no password. `ollama_exposure.check()` warns in Settings → Local models when
+`OLLAMA_BASE_URL` is not this laptop, or when the Ollama port accepts connections on one of the
+laptop's own network addresses (`OLLAMA_HOST=0.0.0.0`). The probe, `egress.own_port_open()`, opens
+and closes a connection to the laptop itself and sends nothing.
+
+## Disk encryption (COP-112)
+
+Bicholia does not encrypt its own files: the workspace database, documents and logs are plain files
+in the data folder. Our position for DPDP s8(5) is to rely on full-disk encryption (FileVault on
+macOS, BitLocker on Windows) and to tell the planner when it is off. `disk_encryption.status()` asks
+the operating system and returns `on`, `off` or `unknown`; Settings → Privacy: disk encryption shows
+it. On Windows the check needs administrator rights, so a normal start shows "could not check".
+Encrypting the database itself is not done: the key would sit on the same disk.
