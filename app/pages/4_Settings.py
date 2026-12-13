@@ -1,5 +1,6 @@
 """Settings page — models, connections, privacy centre, appearance, and account (COP-48 / COP-72 / COP-82 / COP-108)."""
 import json
+from datetime import datetime
 import os
 import sys
 from pathlib import Path
@@ -11,13 +12,15 @@ if _ROOT not in sys.path:
 import streamlit as st
 
 from app.components.profile import load_profile, save_profile
-from app.components.resources import get_client, render_sidebar_status, selected_model
+from app.components.resources import get_client, get_workspace_store, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
 from core.privacy import disk_encryption
+from core.privacy import minors
 from core.privacy import retention
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
 from core.privacy import ollama_exposure
+from core.workspace.models import ConsentSource, Person, PersonRole
 
 render_sidebar_status()
 
@@ -250,6 +253,78 @@ with st.container(border=True):
             file_name=f"privacy-notice-{lang}-{entry['version']}.pdf",
             mime="application/pdf", key="notice_pdf",
         )
+
+# ---- People and guardians (COP-121, DPDP s9) --------------------------------------
+_CONSENT_SOURCES = {"form": "Signed form", "email": "Email", "verbal": "Said so (verbal)", "other": "Other"}
+with st.container(border=True):
+    st.subheader("People and guardians")
+    st.caption("Children's details need a parent's or guardian's consent (DPDP Act 2023, s9). "
+               "A minor is saved only with a guardian and the date and way that guardian agreed. "
+               "A minor's name never goes to a cloud AI: Bicholia stops the call.")
+    _ws = get_workspace_store()
+    _events = {e.id: e.title for e in _ws.list_events()}
+    _event_pick = st.selectbox("Event", [None, *_events], key="people_event",
+                               format_func=lambda e: "All events" if e is None else _events.get(e, e))
+    _people = _ws.list_people(event_id=_event_pick) if hasattr(_ws, "list_people") else []
+    if not _people:
+        st.info("No one in the register for this event yet. Add a client, guest or vendor contact below.")
+    for _p in _people:
+        _line = f"**{minors.label(_p)}** · {_p.role.value.replace('_', ' ')}"
+        if _p.event_id and _event_pick is None:
+            _line += f" · {_events.get(_p.event_id, _p.event_id)}"
+        st.markdown(_line)
+        _consent = ("consent " + _p.consent_given_at.strftime("%d %b %Y")) if _p.consent_given_at else "no consent recorded"
+        _notice = ("notice " + _p.notice_given_at.strftime("%d %b %Y")) if _p.notice_given_at else "no notice recorded"
+        _extra = f" · guardian: {_p.guardian_name}" if _p.is_minor and _p.guardian_name else ""
+        st.caption(f"{_consent} · {_notice}{_extra}")
+        if minors.problems(_p, _ws):
+            st.warning(f"{_p.name} is marked as a minor but still needs: {', '.join(minors.problems(_p, _ws))}.")
+
+    _adults = [p for p in _ws.list_people(include_withdrawn=False) if not p.is_minor] if hasattr(_ws, "list_people") else []
+    with st.expander("Add a person", expanded=not _people):
+        with st.form("add_person_form", clear_on_submit=False):
+            _name = st.text_input("Full name", key="person_name")
+            _role = st.selectbox("Role", [r.value for r in PersonRole], index=1, key="person_role",
+                                 format_func=lambda r: r.replace("_", " ").capitalize())
+            _event = st.selectbox("Event", [None, *_events], key="person_event",
+                                  index=([None, *_events].index(_event_pick) if _event_pick in _events else 0),
+                                  format_func=lambda e: "No event" if e is None else _events.get(e, e))
+            _c1, _c2 = st.columns(2)
+            _email = _c1.text_input("Email", key="person_email")
+            _phone = _c2.text_input("Phone", key="person_phone")
+            _c3, _c4 = st.columns(2)
+            _source = _c3.selectbox("Consent given by", [None, *_CONSENT_SOURCES], key="person_consent_source",
+                                    format_func=lambda s: "Not yet" if s is None else _CONSENT_SOURCES[s])
+            _given = _c4.date_input("Consent date", value=None, key="person_consent_date", format="DD/MM/YYYY")
+            _minor = st.checkbox("This person is a minor (under 18)", key="person_is_minor")
+            st.caption("For a minor, the consent above is the guardian's. Pick the guardian from the "
+                       "register, or type their name and how to reach them.")
+            _guardian = st.selectbox("Guardian", [None, *[p.id for p in _adults]], key="person_guardian",
+                                     format_func=lambda g: "Someone not in the register" if g is None
+                                     else next(p.name for p in _adults if p.id == g))
+            _c5, _c6 = st.columns(2)
+            _g_name = _c5.text_input("Guardian's name", key="person_guardian_name")
+            _g_contact = _c6.text_input("Guardian's phone or email", key="person_guardian_contact")
+            if st.form_submit_button("Save person", type="primary"):
+                _linked = next((p for p in _adults if p.id == _guardian), None)
+                _new = Person(
+                    name=" ".join(_name.split()), role=PersonRole(_role), event_id=_event,
+                    email=_email.strip() or None, phone=_phone.strip() or None,
+                    consent_source=ConsentSource(_source) if _source else None,
+                    consent_given_at=datetime.combine(_given, datetime.min.time()) if _given else None,
+                    is_minor=_minor,
+                    guardian_id=_linked.id if (_minor and _linked) else None,
+                    guardian_name=(_linked.name if _linked else _g_name.strip() or None) if _minor else None,
+                    guardian_contact=((_linked.email or _linked.phone) if _linked else _g_contact.strip() or None)
+                    if _minor else None,
+                )
+                _missing = ([] if _new.name else ["a name"]) + minors.problems(_new, _ws)
+                if _missing:
+                    st.error("Not saved. Still needed: " + ", ".join(_missing) + ".")
+                else:
+                    _ws.create_person(_new)
+                    st.success(f"Saved {minors.label(_new)}.")
+                    st.rerun()
 
 # ---- Privacy: disk encryption (COP-112, DPDP s8(5)) ---------------------------------
 with st.container(border=True):
