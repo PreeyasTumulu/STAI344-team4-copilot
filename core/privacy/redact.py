@@ -42,7 +42,7 @@ PATTERNS: List[Tuple[str, re.Pattern]] = [
     ("ACCOUNT", re.compile(r"\b\d{9,18}\b")),
 ]
 MIN_NAME_PART = 3  # "Priya Mehta" also hides "Priya" and "Mehta" on their own; "Om" is too short
-PLACEHOLDER = re.compile(r"\[(PERSON|PHONE|EMAIL|UPI|IFSC|ACCOUNT)_\d+\]")
+PLACEHOLDER = re.compile(r"\[(PERSON|PHONE|EMAIL|UPI|IFSC|ACCOUNT)_\d+(?:_\d+)?\]")
 # Fields of a pydantic-ai message dump that are never personal data and must stay as they are.
 SKIP_KEYS = frozenset({"part_kind", "kind", "tool_name", "tool_call_id", "timestamp", "id", "run_id",
                        "provider_name", "tool_kind", "conversation_id", "model_name", "finish_reason",
@@ -68,27 +68,39 @@ class Person:
 
 class Redactor:
     """Swaps personal data for placeholders and back. One instance per conversation, so the same
-    value always gets the same placeholder."""
+    value always gets the same placeholder.
+
+    A full name is hidden however it is typed. A first or last name on its own is hidden only when it
+    is capitalised, because many names are also everyday words ("may", "diya", "pooja"). The cost: a
+    first name typed in lower case ("call priya") is sent as it is.
+
+    Each spelling of a name is put back exactly as it was. "Priya Mehta" is `[PERSON_1]` and "PRIYA
+    MEHTA" is `[PERSON_1_2]`: same number, so the model can tell it is the same person."""
 
     def __init__(self, people: Iterable[Person | str] = ()):
         self._to_placeholder: Dict[str, str] = {}
         self._to_value: Dict[str, str] = {}
         self._counts: Dict[str, int] = {}
+        self._spellings: Dict[str, List[str]] = {}  # base placeholder -> the spellings seen, in order
         people = [_person(p) for p in people]
-        names, minors = set(), set()
+        full_names, single = set(), set()
         for p in people:
-            full = " ".join(p.name.split())
+            words = p.name.split()
+            full = " ".join(words)
             if len(full) < MIN_NAME_PART:
                 continue
-            parts = [full] + [w for w in full.split(" ") if len(w) >= MIN_NAME_PART and w != full]
-            (minors if p.is_minor else names).update(parts)
+            if len(words) > 1:
+                full_names.add(full)
+            for word in words:
+                if len(word) >= MIN_NAME_PART:
+                    single.update(_capitalised(word))
         # A minor's full name blocks the call. Their single first or last name alone is redacted
         # but does not block: "Mehta" may be the parent who signed the contract.
         self._minor_full = {" ".join(p.name.split()).lower() for p in people if p.is_minor}
-        all_names = sorted(names | minors, key=len, reverse=True)  # longest first: full names win
-        self._names = re.compile(
-            r"(?<!\w)(" + "|".join(re.escape(n) for n in all_names) + r")(?!\w)", re.IGNORECASE
-        ) if all_names else None
+        # Longest first, and full names before single ones, so the full name wins.
+        ordered = lambda names: "|".join(re.escape(n) for n in sorted(names, key=lambda n: (-len(n), n)))
+        parts = ([f"(?i:{ordered(full_names)})"] if full_names else []) + ([ordered(single)] if single else [])
+        self._names = re.compile(r"(?<!\w)(?:" + "|".join(parts) + r")(?!\w)") if parts else None
         self._minors = re.compile(
             r"(?<!\w)(" + "|".join(re.escape(n) for n in sorted(self._minor_full, key=len, reverse=True))
             + r")(?!\w)", re.IGNORECASE
@@ -104,7 +116,16 @@ class Redactor:
             placeholder = f"[{kind}_{self._counts[kind]}]"
             self._to_placeholder[key] = placeholder
             self._to_value[placeholder] = value
-        return self._to_placeholder[key]
+            self._spellings[placeholder] = [value]
+        base = self._to_placeholder[key]
+        if kind != "PERSON":  # a phone number or email is the same value however it is spaced
+            return base
+        seen = self._spellings[base]
+        if value not in seen:
+            seen.append(value)
+            self._to_value[f"{base[:-1]}_{len(seen)}]"] = value
+        n = seen.index(value)
+        return base if n == 0 else f"{base[:-1]}_{n + 1}]"
 
     def mentions_minor(self, text: str) -> bool:
         return bool(self._minors and text and self._minors.search(text))
@@ -126,7 +147,7 @@ class Redactor:
     @property
     def count(self) -> int:
         """How many distinct values were replaced so far."""
-        return len(self._to_value)
+        return len(self._to_placeholder)
 
     # ------------------------------------------------------------------ nested data
 
@@ -144,6 +165,13 @@ class Redactor:
         _walk(obj, lambda s: found.append(self.mentions_minor(s)) or s)
         if any(found):
             raise MinorDataBlocked(destination)
+
+
+def _capitalised(word: str) -> set:
+    """How a single name is written as a name: "May" and "MAY", but not "may". A register entry typed
+    in lower case still gives "May". Scripts without capitals (Hindi) match as they are."""
+    forms = {word[:1].upper() + word[1:], word.upper()}
+    return forms | {word} if word != word.lower() or word == word.upper() else forms
 
 
 def _person(p: Person | str) -> Person:

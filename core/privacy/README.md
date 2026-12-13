@@ -80,6 +80,9 @@ lines (COP-72 links to it, COP-83 charts it).
 | IFSC codes | HDFC0001234 | `[IFSC_1]` |
 | Bank account numbers (9–18 digits) | 123456789012 | `[ACCOUNT_1]` |
 
+- A full name is hidden in any case. A single first or last name is hidden only when capitalised, because
+  many names are also everyday words ("may", "diya", "pooja"). So a first name typed in lower case, as in
+  "call priya", does reach the cloud model. Each spelling comes back exactly as it was typed.
 - The agent's cloud models are wrapped in `RedactingModel` (`core/llm/agent_model.py`). The graph keeps
   one `Redactor` per run, so a value gets the same placeholder in every step. The answer, the tool
   arguments and the stored messages get the real values back, locally.
