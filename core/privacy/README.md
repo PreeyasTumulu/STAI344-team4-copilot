@@ -67,6 +67,35 @@ Google sync). The Traces page uses it to link a call to its answer.
 picked Keep it local), `blocked_ask` or `blocked_strict_local`. `get_gate().read_log()` returns the
 lines (COP-72 links to it, COP-83 charts it).
 
+## Redaction before cloud AI calls (COP-96)
+
+`core/privacy/redact.py`. When the planner allows a cloud model, the model only sees placeholders:
+
+| Kind | Example | Placeholder |
+|---|---|---|
+| Names of clients, vendor contacts, people in the register (full name and each part of 3+ letters) | Priya Mehta | `[PERSON_1]` |
+| Phone numbers (Indian mobiles, `+country` numbers) | +91 98765 43210 | `[PHONE_1]` |
+| Emails | priya.m@gmail.com | `[EMAIL_1]` |
+| UPI IDs | priya@okaxis | `[UPI_1]` |
+| IFSC codes | HDFC0001234 | `[IFSC_1]` |
+| Bank account numbers (9–18 digits) | 123456789012 | `[ACCOUNT_1]` |
+
+- A full name is hidden in any case. A single first or last name is hidden only when capitalised, because
+  many names are also everyday words ("may", "diya", "pooja"). So a first name typed in lower case, as in
+  "call priya", does reach the cloud model. Each spelling comes back exactly as it was typed.
+- The agent's cloud models are wrapped in `RedactingModel` (`core/llm/agent_model.py`). The graph keeps
+  one `Redactor` per run, so a value gets the same placeholder in every step. The answer, the tool
+  arguments and the stored messages get the real values back, locally.
+- `OpenAICompatibleClient.generate` (`core/llm/cloud.py`) does the same for a single prompt.
+- The privacy prompt carries `redacted_preview`: the question (and tool results) exactly as they will be
+  sent. Chat shows it under "Exactly what will be sent".
+- A request that names a person marked as a **minor** (full name) is never sent, not even redacted
+  (`MinorDataBlocked`, DPDP s9). The local model can still answer.
+- The mapping stays in memory for the run and is dropped when it ends. It is never logged.
+- Names come from `redact.people()`: clients and vendor contacts today; the people register (COP-100)
+  adds guests and the minor flag through `WorkspaceStore.list_people()`.
+- While a cloud answer streams, the text has placeholders; the final answer has the real values.
+
 ## Still on their own HTTP path
 
 The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
