@@ -140,3 +140,43 @@ class TimelineItem(BaseModel):
     call_time: Optional[str] = None  # vendor arrival/setup time e.g. "12:30"
     notes: Optional[str] = None
     created_at: Optional[datetime] = None
+
+
+class PersonRole(str, Enum):
+    CLIENT = "client"
+    GUEST = "guest"
+    VENDOR_CONTACT = "vendor_contact"
+
+
+class ConsentSource(str, Enum):
+    FORM = "form"
+    EMAIL = "email"
+    VERBAL = "verbal"
+    OTHER = "other"
+
+
+class Person(BaseModel):
+    """People & DPDP consent register entry (COP-100, s5/s6/s9)."""
+    id: Optional[str] = None
+    name: str
+    role: PersonRole = PersonRole.GUEST
+    event_id: Optional[str] = None
+    vendor_id: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    purpose: Optional[str] = None
+    notice_given_at: Optional[datetime] = None
+    notice_version: Optional[str] = None
+    consent_source: Optional[ConsentSource] = None
+    consent_given_at: Optional[datetime] = None
+    withdrawn_at: Optional[datetime] = None
+    is_minor: bool = False
+    guardian_id: Optional[str] = None
+    guardian_name: Optional[str] = None
+    guardian_contact: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    @property
+    def is_withdrawn(self) -> bool:
+        return self.withdrawn_at is not None

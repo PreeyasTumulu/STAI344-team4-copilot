@@ -87,6 +87,16 @@ class EventWeatherInput(BaseModel):
     event_id: Optional[str] = Field(default=None, description="Only this outdoor event. Omit for all of them.")
 
 
+class ListPeopleInput(BaseModel):
+    event_id: Optional[str] = Field(default=None, description="Optional event ID to filter registered people.")
+    role: Optional[str] = Field(default=None, description="Optional role filter: client, guest, vendor_contact.")
+    include_withdrawn: bool = Field(default=False, description="Include people who withdrew consent (contact details remain redacted).")
+
+
+class GetPersonInput(BaseModel):
+    person_id: str = Field(description="ID of the person record to retrieve (e.g. 'per_mehta_priya').")
+
+
 # ---------------------------------------------------------------- tool functions factory
 
 def build_workspace_tools(
@@ -343,6 +353,59 @@ def build_workspace_tools(
         ct_str = f" (call time {updated.call_time})" if updated and updated.call_time else ""
         return f"Moved timeline item '{existing.title}' [{item_id}] from {existing.time} to {updated.time}{ct_str}."
 
+    def list_people(
+        event_id: Optional[str] = None,
+        role: Optional[str] = None,
+        include_withdrawn: bool = False,
+    ) -> str:
+        people = store.list_people(
+            event_id=event_id,
+            role=role,
+            include_withdrawn=include_withdrawn,
+        )
+        if not people:
+            return "No registered people found matching the filter."
+        lines = []
+        for p in people:
+            minor_tag = " [MINOR]" if p.is_minor else ""
+            if p.is_withdrawn:
+                lines.append(
+                    f"- [{p.id}] {p.name} ({p.role.value}){minor_tag} | Consent WITHDRAWN ({p.withdrawn_at}) | contact [REDACTED]"
+                )
+            else:
+                contact_parts = [c for c in (p.email, p.phone) if c]
+                contact_str = " / ".join(contact_parts) if contact_parts else (f"guardian: {p.guardian_name}" if p.guardian_name else "no contact")
+                notice_tag = f"notice:{p.notice_version or 'none'}"
+                lines.append(
+                    f"- [{p.id}] {p.name} ({p.role.value}){minor_tag} | {contact_str} | {notice_tag} | purpose: {p.purpose or 'unspecified'}"
+                )
+        return "\n".join(lines)
+
+    def get_person(person_id: str) -> str:
+        p = store.get_person(person_id)
+        if not p:
+            return f"Error: Person '{person_id}' not found."
+        lines = [
+            f"Person: {p.name} [{p.id}]",
+            f"Role: {p.role.value} | Event: {p.event_id or 'none'} | Vendor: {p.vendor_id or 'none'}",
+            f"Purpose: {p.purpose or 'unspecified'}",
+            f"Notice: {p.notice_version or 'none'} (given: {p.notice_given_at or 'none'})",
+            f"Consent: source={p.consent_source.value if p.consent_source else 'none'} | given={p.consent_given_at or 'none'} | withdrawn={p.withdrawn_at or 'no'}",
+        ]
+        if p.is_withdrawn:
+            lines.append("Contact: [REDACTED - consent withdrawn]")
+            if p.is_minor:
+                lines.append(f"Minor: yes | Guardian: {p.guardian_name or 'unspecified'} ([REDACTED - consent withdrawn])")
+        else:
+            lines.append(f"Email: {p.email or 'none'} | Phone: {p.phone or 'none'}")
+            if p.is_minor:
+                lines.append(
+                    f"Minor: yes | Guardian: {p.guardian_name or 'unspecified'} [{p.guardian_id or 'unlinked'}] ({p.guardian_contact or 'no contact'})"
+                )
+        if p.notes and not p.is_withdrawn:
+            lines.append(f"Notes: {p.notes}")
+        return "\n".join(lines)
+
     return {
         "get_event_weather": ToolSpec(
             schema=EventWeatherInput,
@@ -415,5 +478,17 @@ def build_workspace_tools(
             risk=ToolRisk.ACTION,
             description="[ACTION] Move/reschedule an existing run-of-show timeline item to a new time or vendor call time. Requires user confirmation.",
             func=move_timeline_item
+        ),
+        "list_people": ToolSpec(
+            schema=ListPeopleInput,
+            risk=ToolRisk.READ_ONLY,
+            description="List clients, guests, or vendor contacts in the consent register, automatically redacting contact details if consent is withdrawn.",
+            func=list_people
+        ),
+        "get_person": ToolSpec(
+            schema=GetPersonInput,
+            risk=ToolRisk.READ_ONLY,
+            description="Get consent & notice details for a registered person, hiding contact fields if consent has been withdrawn.",
+            func=get_person
         ),
     }

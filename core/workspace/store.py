@@ -9,10 +9,11 @@ from typing import Iterator, List, Optional, Dict, Any
 
 from core.workspace.models import (
     Client, Event, Vendor, Assignment, Task, Payment, Note, TimelineItem,
-    EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
+    Person, EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
+    PersonRole, ConsentSource,
 )
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 
 
 class WorkspaceStore:
@@ -38,6 +39,7 @@ class WorkspaceStore:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA secure_delete = ON")
         try:
             with conn:
                 yield conn
@@ -65,6 +67,10 @@ class WorkspaceStore:
                 self._migrate_v2(conn)
                 conn.execute("INSERT INTO schema_version (version) VALUES (2)")
 
+            if current_version < 3:
+                self._migrate_v3(conn)
+                conn.execute("INSERT INTO schema_version (version) VALUES (3)")
+
             e_cols = [r["name"] for r in conn.execute("PRAGMA table_info(events)").fetchall()]
             if e_cols and "outdoor" not in e_cols:
                 conn.execute("ALTER TABLE events ADD COLUMN outdoor INTEGER NOT NULL DEFAULT 0")
@@ -91,6 +97,37 @@ class WorkspaceStore:
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_timeline_event_time ON timeline_items(event_id, time)")
+
+    def _migrate_v3(self, conn: sqlite3.Connection) -> None:
+        """Create people table for DPDP consent & minor/guardian register (COP-100)."""
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS people (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                event_id TEXT,
+                vendor_id TEXT,
+                email TEXT,
+                phone TEXT,
+                purpose TEXT,
+                notice_given_at TIMESTAMP,
+                notice_version TEXT,
+                consent_source TEXT,
+                consent_given_at TIMESTAMP,
+                withdrawn_at TIMESTAMP,
+                is_minor INTEGER NOT NULL DEFAULT 0,
+                guardian_id TEXT,
+                guardian_name TEXT,
+                guardian_contact TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE SET NULL,
+                FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE SET NULL
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_people_event ON people(event_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_people_role ON people(role)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_people_vendor ON people(vendor_id)")
 
     def _migrate_v1(self, conn: sqlite3.Connection) -> None:
         conn.execute("""
@@ -582,3 +619,121 @@ class WorkspaceStore:
                 note = f" — {it.notes}" if it.notes else ""
                 lines.append(f"- {it.time} | {it.title}{ct}{note}")
         return "\n".join(lines)
+
+    # ---------------------------------------------------------------- people (COP-100)
+    @staticmethod
+    def _serialize_dt(val: Any) -> Optional[str]:
+        if val is None:
+            return None
+        if isinstance(val, (datetime, date)):
+            return val.isoformat()
+        return str(val)
+
+    @staticmethod
+    def _row_to_person(row: sqlite3.Row) -> Person:
+        d = dict(row)
+        d["is_minor"] = bool(d.get("is_minor", 0))
+        return Person(**d)
+
+    def create_person(self, person: Person) -> Person:
+        pid = person.id or f"per_{uuid.uuid4().hex[:10]}"
+        role_val = person.role.value if isinstance(person.role, PersonRole) else str(person.role)
+        source_val = (
+            person.consent_source.value
+            if isinstance(person.consent_source, ConsentSource)
+            else person.consent_source
+        )
+        with self._get_connection() as conn:
+            conn.execute(
+                """INSERT INTO people (
+                       id, name, role, event_id, vendor_id, email, phone, purpose,
+                       notice_given_at, notice_version, consent_source, consent_given_at,
+                       withdrawn_at, is_minor, guardian_id, guardian_name, guardian_contact, notes
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    pid, person.name, role_val, person.event_id, person.vendor_id,
+                    person.email, person.phone, person.purpose,
+                    self._serialize_dt(person.notice_given_at), person.notice_version,
+                    source_val, self._serialize_dt(person.consent_given_at),
+                    self._serialize_dt(person.withdrawn_at), int(person.is_minor),
+                    person.guardian_id, person.guardian_name, person.guardian_contact,
+                    person.notes,
+                ),
+            )
+        return self.get_person(pid)  # type: ignore
+
+    def get_person(self, person_id: str) -> Optional[Person]:
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+            if not row:
+                return None
+            return self._row_to_person(row)
+
+    def list_people(
+        self,
+        event_id: Optional[str] = None,
+        role: Optional[str] = None,
+        include_withdrawn: bool = True,
+    ) -> List[Person]:
+        clauses: List[str] = []
+        params: List[Any] = []
+        if event_id is not None:
+            clauses.append("event_id = ?")
+            params.append(event_id)
+        if role is not None:
+            role_val = role.value if isinstance(role, PersonRole) else str(role)
+            clauses.append("role = ?")
+            params.append(role_val)
+        if not include_withdrawn:
+            clauses.append("withdrawn_at IS NULL")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM people {where} ORDER BY name ASC",
+                params,
+            ).fetchall()
+            return [self._row_to_person(r) for r in rows]
+
+    def update_person(self, person_id: str, updates: Dict[str, Any]) -> Optional[Person]:
+        allowed = {
+            "name", "role", "event_id", "vendor_id", "email", "phone", "purpose",
+            "notice_given_at", "notice_version", "consent_source", "consent_given_at",
+            "withdrawn_at", "is_minor", "guardian_id", "guardian_name", "guardian_contact",
+            "notes",
+        }
+        fields: Dict[str, Any] = {}
+        for k, v in updates.items():
+            if k not in allowed:
+                continue
+            if k == "role" and isinstance(v, PersonRole):
+                v = v.value
+            elif k == "consent_source" and isinstance(v, ConsentSource):
+                v = v.value
+            elif k in ("notice_given_at", "consent_given_at", "withdrawn_at"):
+                v = self._serialize_dt(v)
+            elif k == "is_minor":
+                v = int(bool(v))
+            fields[k] = v
+        if not fields:
+            return self.get_person(person_id)
+        clauses = [f"{k} = ?" for k in fields]
+        params = list(fields.values()) + [person_id]
+        with self._get_connection() as conn:
+            conn.execute(f"UPDATE people SET {', '.join(clauses)} WHERE id = ?", params)
+        return self.get_person(person_id)
+
+    def withdraw_consent(
+        self,
+        person_id: str,
+        withdrawn_at: Optional[datetime] = None,
+    ) -> Optional[Person]:
+        """Record consent withdrawal timestamp for a person without deleting history."""
+        from datetime import timezone
+        ts = (withdrawn_at or datetime.now(timezone.utc)).isoformat()
+        return self.update_person(person_id, {"withdrawn_at": ts})
+
+    def delete_person(self, person_id: str) -> bool:
+        with self._get_connection() as conn:
+            cur = conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
+            return cur.rowcount > 0
+

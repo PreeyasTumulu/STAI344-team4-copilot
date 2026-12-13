@@ -5,7 +5,7 @@ plus sample assignments, tasks, payments, and notes. Used by UI and evals.
 """
 import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 # Ensure repo root is on sys.path
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -14,7 +14,8 @@ if REPO_ROOT not in sys.path:
 
 from core.workspace.models import (
     Client, Event, Vendor, Assignment, Task, Payment, Note, TimelineItem,
-    EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
+    Person, EventStatus, VendorCategory, AssignmentStatus, PaymentStatus,
+    PersonRole, ConsentSource,
 )
 from core.workspace.store import WorkspaceStore
 
@@ -181,6 +182,123 @@ def seed_workspace(db_path: str = None) -> WorkspaceStore:
     store.create_timeline_item(TimelineItem(
         id="tl_kapoor_jazz", event_id=e3.id, time="18:00", title="Sunset jazz first set",
         vendor_id="ven_jazz_collective", call_time="16:30", notes="Deck terrace setup",
+    ))
+
+    # 9. People & Consent Register (COP-100)
+    from datetime import timezone
+    consent_ts = datetime.now(timezone.utc) - timedelta(days=20)
+    notice_ts = consent_ts - timedelta(hours=1)
+    store.create_person(Person(
+        id="per_mehta_priya",
+        name="Priya Mehta",
+        role=PersonRole.CLIENT,
+        event_id=e1.id,
+        email="priya.mehta@gmail.com",
+        phone="+91 98201 12345",
+        purpose="Wedding planning & vendor coordination",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.FORM,
+        consent_given_at=consent_ts,
+    ))
+    store.create_person(Person(
+        id="per_nexus_rajiv",
+        name="Rajiv Sen",
+        role=PersonRole.CLIENT,
+        event_id=e2.id,
+        email="rajiv@nexus.io",
+        phone="+91 98110 54321",
+        purpose="Corporate gala planning",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.EMAIL,
+        consent_given_at=consent_ts,
+    ))
+    store.create_person(Person(
+        id="per_kapoor_sunita",
+        name="Sunita Kapoor",
+        role=PersonRole.CLIENT,
+        event_id=e3.id,
+        email="sunita.k@outlook.com",
+        phone="+91 99300 67890",
+        purpose="Birthday celebration coordination & guardian consent",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.FORM,
+        consent_given_at=consent_ts,
+    ))
+    store.create_person(Person(
+        id="per_guest_rohan",
+        name="Rohan Mehta",
+        role=PersonRole.GUEST,
+        event_id=e1.id,
+        email="rohan.mehta@example.com",
+        phone="+91 98201 55501",
+        purpose="RSVP, seating & dietary accommodations",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.FORM,
+        consent_given_at=consent_ts,
+        notes="Vegetarian menu preference",
+    ))
+    store.create_person(Person(
+        id="per_guest_aria",
+        name="Aria Kapoor",
+        role=PersonRole.GUEST,
+        event_id=e3.id,
+        purpose="Kids activity & kids menu planning",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.FORM,
+        consent_given_at=consent_ts,
+        is_minor=True,
+        guardian_id="per_kapoor_sunita",
+        guardian_name="Sunita Kapoor",
+        guardian_contact="sunita.k@outlook.com",
+        notes="Minor guest; guardian consent logged under per_kapoor_sunita",
+    ))
+    store.create_person(Person(
+        id="per_guest_kabir",
+        name="Kabir Sharma",
+        role=PersonRole.GUEST,
+        event_id=e1.id,
+        email="kabir.sharma@example.com",
+        phone="+91 98201 55509",
+        purpose="RSVP & travel coordination",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.EMAIL,
+        consent_given_at=consent_ts,
+        withdrawn_at=consent_ts + timedelta(days=10),
+        notes="Withdrew RSVP & marketing consent",
+    ))
+    store.create_person(Person(
+        id="per_vc_royal",
+        name="Vikram Khanna",
+        role=PersonRole.VENDOR_CONTACT,
+        event_id=e1.id,
+        vendor_id="ven_royal_caterers",
+        email="vikram@royalfeast.in",
+        phone="+91 98290 22222",
+        purpose="Vendor coordination & billing",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.EMAIL,
+        consent_given_at=consent_ts,
+    ))
+    store.create_person(Person(
+        id="per_vc_rosa",
+        name="Meera Desai",
+        role=PersonRole.VENDOR_CONTACT,
+        event_id=e1.id,
+        vendor_id="ven_rosa_florals",
+        email="meera@rosaflorals.in",
+        phone="+91 98290 33333",
+        purpose="Floral setup coordination",
+        notice_given_at=notice_ts,
+        notice_version="v1.0",
+        consent_source=ConsentSource.VERBAL,
+        consent_given_at=consent_ts,
     ))
 
     return store
