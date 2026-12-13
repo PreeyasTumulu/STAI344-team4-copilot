@@ -359,7 +359,10 @@ def build_workspace_tools(
         "get_event": ToolSpec(
             schema=GetEventInput,
             risk=ToolRisk.READ_ONLY,
-            description="Get complete event details including assigned vendors, open tasks, and unpaid payments.",
+            description=(
+                "Get workspace database summary for an event (date, venue, status, assigned vendor rows, tasks, DB payment rows). "
+                "Does NOT contain text inside uploaded PDFs, contracts, quotes, remittance/bank details, or vendor setup plans — use search_documents for those."
+            ),
             func=get_event
         ),
         "find_vendors": ToolSpec(
@@ -395,7 +398,10 @@ def build_workspace_tools(
         "search_documents": ToolSpec(
             schema=SearchDocumentsInput,
             risk=ToolRisk.READ_ONLY,
-            description="Search per-event contracts, vendor quotes, and floor plans. Scoped to the event's documents.",
+            description=(
+                "ALWAYS use this tool for questions about uploaded contracts, vendor quotes, payment schedules or remittance/bank details in documents, "
+                "cancellation/refund clauses, venue/setup access times, package inclusions, or floor plans. Scoped to the event's documents."
+            ),
             func=search_documents
         ),
         "list_timeline": ToolSpec(
