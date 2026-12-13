@@ -115,6 +115,7 @@ class TraceStore:
         conn = sqlite3.connect(self.path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA secure_delete = ON")  # overwrite deleted rows, or the file keeps their text (COP-110)
         conn.executescript(_SCHEMA)
         return conn
 
@@ -183,6 +184,18 @@ class TraceStore:
             conn.executemany("UPDATE traces SET query = NULL WHERE id = ?", [(i,) for i in ids])
             conn.executemany("UPDATE tool_calls SET args = NULL WHERE trace_id = ?", [(i,) for i in ids])
         return len(ids)
+
+    def forget_event(self, event_id: str) -> int:
+        """Clear everything in an erased event's traces that can name someone (COP-110): question,
+        tool arguments, error text and the event ID itself, which is made from the title. The
+        numbers stay. Traces asked without an event are not found; they age out (`forget_text_before`)."""
+        if not self.path.exists():
+            return 0
+        with self._lock, contextlib.closing(self._connect()) as conn, conn:
+            conn.execute("UPDATE tool_calls SET args = NULL WHERE trace_id IN "
+                         "(SELECT id FROM traces WHERE event_id = ?)", (event_id,))
+            return conn.execute("UPDATE traces SET query = NULL, error = NULL, event_id = NULL WHERE event_id = ?",
+                                (event_id,)).rowcount
 
     def clear(self) -> None:
         if self.path.exists():
