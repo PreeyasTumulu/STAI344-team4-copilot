@@ -69,6 +69,10 @@ Status as of 12 Dec 2026. **Done** = merged on `main`. **S7** = ticket in the cu
 | s16 | Transfers outside India allowed unless the country is restricted by notification | Groq and OpenRouter serve from the US. No country is restricted yet. Redact before sending (COP-96); show the provider's country in the privacy prompt | COP-96 | Megh | S7 (redaction); **Gap**: country label, S8 |
 | Google copies | Gmail and Calendar data synced to the laptop are personal data too | Covered by export, erase and disconnect | COP-106 | Preeyas | S7 |
 
+**Encryption at rest (s8(5)), our position (COP-112):** Bicholia does not encrypt its own database or files.
+It relies on full-disk encryption (FileVault or BitLocker), because a key kept by the app would sit on the
+same disk as the data. Settings shows whether disk encryption is on and warns when it is off.
+
 **Gaps proposed for Sprint 8:** s14 nominee field; provider country in the privacy prompt (s16).
 
 ## 4. DPDP Rules 2025: timeline and what it means for us
