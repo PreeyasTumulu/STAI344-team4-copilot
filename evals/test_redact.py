@@ -66,6 +66,23 @@ def test_ordinary_planner_text_is_left_alone():
     assert Redactor(PEOPLE).redact(text) == text
 
 
+@pytest.mark.parametrize("text", [
+    "95 guests on 2026-12-20, setup 8.12.2026 at 10:00",
+    "Meet at the hotel lobby. The menu is on menu.com",
+    "Total 9,60,000, then 6500000 in 2025 2026",
+    "Rs 85000 for 400 plates",
+])
+def test_dates_amounts_and_prose_are_left_alone(text):  # COP-111 widened the patterns
+    assert Redactor(PEOPLE).redact(text) == text
+
+
+def test_hindi_names_and_names_inside_a_company_name_are_redacted():
+    r = Redactor([Person("प्रिया मेहता"), Person("Nexus Innovations Ltd (Rajiv Sen)")])
+    assert r.redact("प्रिया मेहता को फोन करें") == "[PERSON_1] को फोन करें"
+    assert r.redact("Call Rajiv Sen") == "Call [PERSON_2]"
+    assert r.redact("a Pvt Ltd firm") == "a Pvt Ltd firm"
+
+
 def test_unknown_placeholders_are_left_as_they_are():
     assert Redactor(PEOPLE).restore("[PERSON_9] and [PHONE_3]") == "[PERSON_9] and [PHONE_3]"
 

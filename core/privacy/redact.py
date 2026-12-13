@@ -32,16 +32,28 @@ from core.privacy.egress import DestClass, EgressDenied
 log = logging.getLogger(__name__)
 
 # Order matters: emails before UPI IDs (both have an @), phones before bank account numbers.
+_SEP = r"[ \t\u00a0.()-]{1,3}"
 PATTERNS: List[Tuple[str, re.Pattern]] = [
     ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")),
+    # "priya [at] gmail [dot] com", "priya (at) gmail.com", "priya at gmail dot com" (COP-111). A bare
+    # "at" only counts with a spelled-out "dot", so "meet at hotel.com" style text is left alone.
+    ("EMAIL", re.compile(r"\b[\w.%+-]+\s*[\[(]\s*at\s*[\])]\s*[\w-]+(?:\s*(?:\.|[\[(]\s*dot\s*[\])]|\bdot\b)\s*[\w-]+)+"
+                         r"|\b[\w.%+-]+ at [\w-]+(?: dot [\w-]+)+\b", re.IGNORECASE)),
     ("UPI", re.compile(r"\b[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}\b")),
-    ("IFSC", re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")),
-    # Indian mobiles (+91 / 0 prefix optional, spaces or dashes allowed) and other +country numbers.
-    ("PHONE", re.compile(r"(?<![\w+])(?:(?:\+|00)91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}\b"
+    ("IFSC", re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", re.IGNORECASE)),
+    # Indian mobiles (+91 / 0 prefix optional), in one piece or split by spaces, dots, dashes or
+    # brackets the ways people write them: 5-5, 4-3-3, 3-3-4, 2-4-4. Then other +country numbers.
+    ("PHONE", re.compile(r"(?<![\w+])(?:(?:\+|00)91[\s-]?|0)?(?:[6-9]\d{9}|[6-9]\d{4}" + _SEP + r"\d{5}"
+                         r"|[6-9]\d{3}" + _SEP + r"\d{3}" + _SEP + r"\d{3}|[6-9]\d{2}" + _SEP + r"\d{3}" + _SEP
+                         + r"\d{4}|[6-9]\d" + _SEP + r"\d{4}" + _SEP + r"\d{4})(?!\d)"
                          r"|(?<![\w+])\+\d{1,3}[\s-]?\d{2,4}(?:[\s-]?\d{2,4}){2,3}\b")),
-    ("ACCOUNT", re.compile(r"\b\d{9,18}\b")),
+    # In one piece, or in groups of four as on a passbook or card.
+    ("ACCOUNT", re.compile(r"\b\d{9,18}\b|\b\d{4}(?:[ -]\d{4}){2,3}(?:[ -]\d{1,3})?\b")),
 ]
 MIN_NAME_PART = 3  # "Priya Mehta" also hides "Priya" and "Mehta" on their own; "Om" is too short
+# Words in a client or company name that identify nobody.
+NAME_STOPWORDS = frozenset({"and", "the", "ltd", "pvt", "llp", "inc", "company", "family", "mrs"})
+_NAME_SPLIT = re.compile(r"[&/,()\[\]+]|\band\b", re.IGNORECASE)  # "Aarav & Priya Mehta", "Nexus Ltd (Rajiv Sen)"
 PLACEHOLDER = re.compile(r"\[(PERSON|PHONE|EMAIL|UPI|IFSC|ACCOUNT)_\d+\]")
 # Fields of a pydantic-ai message dump that are never personal data and must stay as they are.
 SKIP_KEYS = frozenset({"part_kind", "kind", "tool_name", "tool_call_id", "timestamp", "id", "run_id",
@@ -75,29 +87,31 @@ class Redactor:
         self._to_value: Dict[str, str] = {}
         self._counts: Dict[str, int] = {}
         people = [_person(p) for p in people]
-        names, minors = set(), set()
+        everyone, minors = set(), set()
         for p in people:
-            full = " ".join(p.name.split())
-            if len(full) < MIN_NAME_PART:
-                continue
-            parts = [full] + [w for w in full.split(" ") if len(w) >= MIN_NAME_PART and w != full]
-            (minors if p.is_minor else names).update(parts)
-        # A minor's full name blocks the call. Their single first or last name alone is redacted
-        # but does not block: "Mehta" may be the parent who signed the contract.
-        self._minor_full = {" ".join(p.name.split()).lower() for p in people if p.is_minor}
-        all_names = sorted(names | minors, key=len, reverse=True)  # longest first: full names win
-        self._names = re.compile(
-            r"(?<!\w)(" + "|".join(re.escape(n) for n in all_names) + r")(?!\w)", re.IGNORECASE
-        ) if all_names else None
-        self._minors = re.compile(
-            r"(?<!\w)(" + "|".join(re.escape(n) for n in sorted(self._minor_full, key=len, reverse=True))
-            + r")(?!\w)", re.IGNORECASE
-        ) if self._minor_full else None
+            for person in _NAME_SPLIT.split(p.name):
+                words = _name_words(person)
+                full = " ".join(words)
+                if len(full) < MIN_NAME_PART:
+                    continue
+                everyone.add(full)
+                everyone.update(w for w in words if len(w) >= MIN_NAME_PART and w.lower() not in NAME_STOPWORDS)
+                # A minor's full name blocks the call. Their single first or last name alone is redacted
+                # but does not block: "Mehta" may be the parent who signed the contract.
+                if p.is_minor:
+                    minors.add(full)
+        self._names = _names_pattern(everyone)
+        self._minors = _names_pattern(minors)
 
     # ------------------------------------------------------------------ text
 
     def _placeholder(self, kind: str, value: str) -> str:
-        norm = value.lower() if kind in ("PERSON", "EMAIL", "UPI") else re.sub(r"[\s-]", "", value)
+        if kind == "PERSON":
+            norm = " ".join(_name_words(value.lower().replace("’", "'")))
+        elif kind in ("EMAIL", "UPI"):
+            norm = value.lower()
+        else:
+            norm = re.sub(r"[^0-9a-z+]", "", value.lower())
         key = f"{kind}:{norm}"
         if key not in self._to_placeholder:
             self._counts[kind] = self._counts.get(kind, 0) + 1
@@ -144,6 +158,21 @@ class Redactor:
         _walk(obj, lambda s: found.append(self.mentions_minor(s)) or s)
         if any(found):
             raise MinorDataBlocked(destination)
+
+
+def _name_words(name: str) -> List[str]:
+    """Split on spacing, dots and hyphens, not on \\w: Hindi vowel signs are not \\w characters."""
+    return [w for w in (w.strip("'’\"`:;*") for w in re.split(r"[\s.-]+", name)) if w]
+
+
+def _names_pattern(names: Iterable[str]) -> Optional[re.Pattern]:
+    """Matches any of the names, longest first so full names win. Words may be joined by any spacing,
+    a hyphen or a dot, and either apostrophe ("Kabir  Mehta", "kabir-mehta", "D’Souza")."""
+    ordered = sorted(names, key=lambda n: (-len(n), n))
+    if not ordered:
+        return None
+    one = lambda n: r"[\s.-]+".join(re.sub("['’]", "['’]", re.escape(w)) for w in n.split(" "))
+    return re.compile(r"(?<!\w)(" + "|".join(one(n) for n in ordered) + r")(?!\w)", re.IGNORECASE)
 
 
 def _person(p: Person | str) -> Person:
