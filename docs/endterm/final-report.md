@@ -137,6 +137,28 @@ python -m evals.redteam_eval --save runs/redteam.json                           
 python -m pytest evals/test_guardrails.py --live -v                                              # prompt-leak and jailbreak suite
 ```
 
+### DPDP Act 2023: duty, feature, proof (COP-113, draft 13 Dec)
+
+The planner decides why and how client data is used, so the planner is the Data Fiduciary. Bicholia runs on
+their laptop and gives them a tool for each duty; the team never receives the data. The full mapping is R14
+(COP-94). Status is as of 13 Dec 2026 and is updated after the freeze on 18 Dec. This is not legal advice.
+
+| Duty | Feature | Proof | Status |
+|---|---|---|---|
+| Notice (s5) | Client privacy notice in English and Hindi | `evals/test_privacy_notice.py`, Settings | Merged (#75) |
+| Consent, withdrawal (s6) | People and consent register | – | Not started (COP-100) |
+| Only what is needed leaves (s4, s6) | Names, phones, emails and bank details replaced before a cloud call | `evals/test_redact.py`, red-team v2 cloud cases | In review (#77, COP-111) |
+| Processors under control (s8(1)) | Egress gate: consent per destination, audit log | `evals/test_egress.py`, Traces page | Merged (COP-61, COP-83) |
+| Security safeguards (s8(5)) | Phone passcode, injected-text checks | `evals/test_passcode.py`, `evals/test_redteam.py` | Merged (COP-86, COP-63) |
+| | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | In review (#79, #80) |
+| | Google tokens in the OS keyring | – | Not started (COP-106) |
+| Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | In review (#74) |
+| Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | In review (#76, #81) |
+| Grievance contact (s8(9), s13) | Asked in onboarding, printed on the notice | `evals/test_privacy_notice.py` | Merged (#75) |
+| Children's data (s9) | A request naming a minor is never sent to the cloud | `evals/test_redact.py` | In review (#77); the flag itself is COP-100 |
+| Copy of one's data, erasure on request (s11, s12) | Export and erase per person | – | Not started (COP-101) |
+| Nominee (s14) | Field in the register | – | Sprint 8 (COP-126) |
+
 ## 7. Lessons learned
 
 Draft; **the team should confirm or change these.**
