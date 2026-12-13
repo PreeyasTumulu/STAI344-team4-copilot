@@ -13,6 +13,7 @@ from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
+from core.privacy import ollama_exposure
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
 
 render_sidebar_status()
@@ -59,6 +60,9 @@ with st.container(border=True):
         f"Fast role `{settings.ollama_fast_model}` · Embeddings `{settings.ollama_embed_model}` "
         "— configured in `config/models.yaml`."
     )
+    # COP-92: Ollama has no password, so warn if it is not limited to this laptop.
+    for _warning in ollama_exposure.check(settings.ollama_base_url):
+        st.warning(_warning)
 
 # ---- Cloud models -----------------------------------------------------------------
 key_present = {

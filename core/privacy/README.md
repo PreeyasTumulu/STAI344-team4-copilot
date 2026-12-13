@@ -84,3 +84,10 @@ Client privacy notice shows it; the business name and grievance contact are aske
 onboarding. Each wording gets a version ID (`notice_version`), recorded in
 `data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
 The Hindi wording should be checked by a native speaker before clients see it.
+
+## Ollama exposure check (COP-92)
+
+Ollama has no password. `ollama_exposure.check()` warns in Settings → Local models when
+`OLLAMA_BASE_URL` is not this laptop, or when the Ollama port accepts connections on one of the
+laptop's own network addresses (`OLLAMA_HOST=0.0.0.0`). The probe, `egress.own_port_open()`, opens
+and closes a connection to the laptop itself and sends nothing.
