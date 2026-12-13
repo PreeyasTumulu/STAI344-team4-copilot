@@ -14,6 +14,7 @@ from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
+from core.privacy import disk_encryption
 from core.privacy import retention
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
 from core.privacy import ollama_exposure
@@ -188,6 +189,21 @@ with st.container(border=True):
         with st.expander("Last clean-ups (counts only, no names)"):
             for run in _runs[::-1]:
                 st.code(json.dumps(run), language="json")
+
+# ---- Privacy: disk encryption (COP-112, DPDP s8(5)) ---------------------------------
+with st.container(border=True):
+    st.subheader("Privacy: disk encryption")
+    st.caption("Bicholia does not encrypt its own files. It relies on this laptop's disk encryption, "
+               "so that a stolen laptop does not give away your clients' data.")
+    _disk = st.cache_data(ttl=300, show_spinner=False)(disk_encryption.status)()  # runs a system command
+    if _disk == disk_encryption.ON:
+        st.success(f"{disk_encryption.name()} is on.")
+    elif _disk == disk_encryption.OFF:
+        st.warning(f"{disk_encryption.name()} is off. Anyone who takes this laptop can read your clients' "
+                   f"data. {disk_encryption.how_to_enable()}")
+    else:
+        _admin = " The check needs Bicholia to be started as administrator." if sys.platform == "win32" else ""
+        st.info(f"Could not check. {disk_encryption.how_to_enable()}{_admin}")
 
 # ---- Vendor Category Custom Fields (COP-69 / U-12) --------------------------------
 with st.container(border=True):

@@ -114,3 +114,12 @@ Ollama has no password. `ollama_exposure.check()` warns in Settings → Local mo
 `OLLAMA_BASE_URL` is not this laptop, or when the Ollama port accepts connections on one of the
 laptop's own network addresses (`OLLAMA_HOST=0.0.0.0`). The probe, `egress.own_port_open()`, opens
 and closes a connection to the laptop itself and sends nothing.
+
+## Disk encryption (COP-112)
+
+Bicholia does not encrypt its own files: the workspace database, documents and logs are plain files
+in the data folder. Our position for DPDP s8(5) is to rely on full-disk encryption (FileVault on
+macOS, BitLocker on Windows) and to tell the planner when it is off. `disk_encryption.status()` asks
+the operating system and returns `on`, `off` or `unknown`; Settings → Privacy: disk encryption shows
+it. On Windows the check needs administrator rights, so a normal start shows "could not check".
+Encrypting the database itself is not done: the key would sit on the same disk.
