@@ -84,3 +84,12 @@ Client privacy notice shows it; the business name and grievance contact are aske
 onboarding. Each wording gets a version ID (`notice_version`), recorded in
 `data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
 The Hindi wording should be checked by a native speaker before clients see it.
+
+## Disk encryption (COP-112)
+
+Bicholia does not encrypt its own files: the workspace database, documents and logs are plain files
+in the data folder. Our position for DPDP s8(5) is to rely on full-disk encryption (FileVault on
+macOS, BitLocker on Windows) and to tell the planner when it is off. `disk_encryption.status()` asks
+the operating system and returns `on`, `off` or `unknown`; Settings → Privacy: disk encryption shows
+it. On Windows the check needs administrator rights, so a normal start shows "could not check".
+Encrypting the database itself is not done: the key would sit on the same disk.

@@ -13,6 +13,7 @@ from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
+from core.privacy import disk_encryption
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
 
 render_sidebar_status()
@@ -149,6 +150,21 @@ with st.container(border=True):
                 st.code(line, language="json")
     else:
         st.caption("No external calls logged yet.")
+
+# ---- Privacy: disk encryption (COP-112, DPDP s8(5)) ---------------------------------
+with st.container(border=True):
+    st.subheader("Privacy: disk encryption")
+    st.caption("Bicholia does not encrypt its own files. It relies on this laptop's disk encryption, "
+               "so that a stolen laptop does not give away your clients' data.")
+    _disk = disk_encryption.status()
+    if _disk == disk_encryption.ON:
+        st.success(f"{disk_encryption.name()} is on.")
+    elif _disk == disk_encryption.OFF:
+        st.warning(f"{disk_encryption.name()} is off. Anyone who takes this laptop can read your clients' "
+                   f"data. {disk_encryption.how_to_enable()}")
+    else:
+        st.info(f"Could not check. {disk_encryption.how_to_enable()} On Windows the check needs "
+                "Bicholia to be started as administrator.")
 
 # ---- Vendor Category Custom Fields (COP-69 / U-12) --------------------------------
 with st.container(border=True):
