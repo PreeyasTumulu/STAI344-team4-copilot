@@ -256,6 +256,15 @@ class TestWorkspaceGraphIntegration(unittest.TestCase):
         self.assertEqual(state["tool_calls"][0]["tool_name"], "get_event")
         self.assertEqual(state["tool_calls"][0]["args"]["event_id"], "evt_mehta_wedding")
 
+    def test_mark_payment_paid_keeps_a_paid_record_and_rejects_future_dates(self):
+        tool = self.tools["mark_payment_paid"].func
+        before = self.store.get_payment("pay_mehta_fairmont_1")
+        self.assertIn("already paid", tool(payment_id="pay_mehta_fairmont_1", amount=1.0))
+        self.assertEqual(self.store.get_payment("pay_mehta_fairmont_1"), before)
+
+        self.assertIn("in the future", tool(payment_id="pay_mehta_rosa_adv", paid_on="2099-01-01"))
+        self.assertIsNone(self.store.get_payment("pay_mehta_rosa_adv").paid_date)
+
     def test_mark_payment_paid_tool_and_today_snapshot(self):
         """COP-102: mark_payment_paid marks a payment paid and clears it from Today payments_due."""
         from core.workspace.today import today_snapshot

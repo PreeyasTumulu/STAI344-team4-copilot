@@ -68,7 +68,7 @@ should run the demo dry run with it once (COP-89). Check 4 sends the same header
 ### Follow-ups
 
 - If someone sets `OLLAMA_HOST=0.0.0.0` (it is a common tip online), Ollama becomes reachable
-  from the LAN with no auth. Don't. The Settings page could warn when the configured
-  `OLLAMA_BASE_URL` is not localhost.
+  from the LAN with no auth. Don't. Settings → Local models warns when that happens, and when
+  `OLLAMA_BASE_URL` is not localhost (COP-92).
 - The passcode is per server, not per user, and is kept in plain text in `.env`, the same as the
   API keys. That is acceptable for one planner and their own phone.
