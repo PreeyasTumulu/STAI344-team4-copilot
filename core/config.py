@@ -30,6 +30,7 @@ _DEFAULT_ROLES = {
     "chat": {"model": "qwen2.5:7b"},
     "fast": {"model": "llama3.2:3b"},
     "embed": {"model": "nomic-embed-text", "embedding_dim": 768},
+    "extract": {"model": "qwen3:4b-instruct"},
 }
 
 

@@ -491,6 +491,9 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
    follow: S7 (8–14 Dec, DPDP compliance) and S8 (15–22 Dec, viva readiness). The viva is on 23 Dec.
 4. **[DECIDE]** Currency and locale defaults for the demo (INR / en-IN proposed).
 5. Can we get real (anonymised) vendor emails and contracts from a planner for the eval set?
+6. **[PROPOSED — COP-105]** Email extraction has its own `extract` role, `qwen3:4b-instruct`: 19/20
+   emails fully right with prompt v2, against 13/20 on the chat model `qwen2.5:7b`. Agreed when the
+   team merges the COP-105 pull request.
 
 ## Changelog
 | Version | Date | Ticket | Change |
@@ -501,3 +504,4 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 | 0.2.2 | 2 Dec 2026 | COP-74 | Sprint 5 closed, Sprint 6 (30 Nov–7 Dec) in the roadmap; S6 tickets linked in the feature and spike tables |
 | 0.2.3 | 7 Dec 2026 | COP-80 | Closed Open Question #2: confirmed `qwen2.5:7b` as default chat model with `qwen3:8b` optional alternative |
 | 0.3 | 12 Dec 2026 | COP-95 | DPDP compliance: goal 8, features D1–D8, §7 privacy links R14 DPDP, R14 DPDP in §9, roadmap S7–S8 and the 23 Dec viva, open question 3 decided |
+| 0.3.1 | 14 Dec 2026 | COP-105 | Open question 6: separate `extract` model role for vendor emails |
