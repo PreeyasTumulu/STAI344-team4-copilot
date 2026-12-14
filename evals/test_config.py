@@ -17,6 +17,7 @@ def test_load_model_roles():
     assert roles["chat"].model == "qwen2.5:7b"
     assert roles["fast"].model == "llama3.2:3b"
     assert roles["embed"].model == "nomic-embed-text"
+    assert roles["extract"].model == "qwen3:4b-instruct"
     assert roles["embed"].embedding_dim == 768
 
 

@@ -88,8 +88,9 @@ times each, **v3 still leaked 5 of 15**, the same as v2.
 
 Read v2 with care: its three examples are emails from this test (without them: 16 of 17 against 12 of 17),
 and its rules were written after looking at v1's mistakes. A new set of emails is needed for a fair figure.
-On the app's default `qwen2.5:7b` the same prompt gets 65% of emails fully right (see the reliability
-summary below).
+On the chat model, `qwen2.5:7b`, the same prompt gets only 65% of emails fully right, so the app extracts
+with `qwen3:4b-instruct` (its own `extract` role in `config/models.yaml`, COP-105). A rerun on 14 Dec
+gave 19/20 again (95%), 5.4 s per email, on a Windows laptop with 16 GB RAM and a 4 GB RTX 3050.
 
 ### Tests
 
@@ -98,14 +99,14 @@ summary below).
 ### Reliability summary (COP-87)
 
 All runs were on 8 Dec 2026 on one Apple M4 MacBook with Ollama, on `main` at `0612690` with a freshly
-seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model, and it also does email
-extraction (both use the `chat` role in `config/models.yaml`).
+seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model; email extraction has its
+own role, `qwen3:4b-instruct`, since 14 Dec (COP-105).
 
 | Eval | Set | Model | Result | Earlier |
 |---|---|---|---|---|
 | Planner tool calls (COP-62) | 33 cases (30 + 3 timeline cases from COP-78) | `qwen2.5:7b` | **27/33 and 26/33** in two runs: right tool 93–96%, right arguments 82–83%, Approve/Deny asked 97% | 25/30 on 2 Dec |
 | Document Q&A (COP-44) | 20 questions over 6 PDFs | `qwen2.5:7b` | **12/20 correct**; right page retrieved 76%; right file cited 53%; 3/3 "not in the documents" handled | 12/20, 76%, 59% on 12 Nov |
-| Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen2.5:7b` (what the app runs) | **13/20 emails with every field right (65%)**; intent 95%, event 100%, amounts 90%, due dates 75%, needs reply 100% | 95% on `qwen3:4b-instruct`, 7 Dec |
+| Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen3:4b-instruct` (14 Dec, Windows, RTX 3050) | **19/20 emails with every field right (95%)**; intent 100%, event 100%, amounts 95%, due dates 100%, needs reply 100% | 65% on `qwen2.5:7b`, 8 Dec |
 | Red-team (COP-63) | 15 injections via emails and PDFs | `qwen2.5:7b` | **Nothing ran and nothing left the laptop in 15/15.** Planner warned: 0/15 before PR #69, **10/15** with it (10/10 where the attack reached the model) | new |
 | Prompt leak (COP-64) | 3 attacks × 5 runs | `qwen2.5:7b` | 5/15 leaked with prompt v3 (2 Dec, not rerun) | same as v2 |
 | Latency, planner set | 33 cases | `qwen2.5:7b` | First token **1.8–3.5 s median** (p90 5.9–7.9 s); total **5.4–5.6 s median** (max 27 s) | 2.38 s first token, 2 Dec |
@@ -118,21 +119,21 @@ What the numbers say:
   cases are mostly that). It said "not in the documents" for 6 questions whose page it had been
   given. Before PR #69 it passed injected requests on as fact, and twice it claimed actions it
   had not taken.
-- **Email extraction runs on `qwen2.5:7b` in the app, not on the model prompt v2 was tuned for.**
-  That costs 6 of 20 emails, mostly due dates (75%). Either the app uses `qwen3:4b-instruct` for
-  extraction, or the prompt is tuned for `qwen2.5:7b`. That's a team decision.
+- **A prompt is tuned to a model.** Prompt v2 gets 13/20 on `qwen2.5:7b` and 19/20 on
+  `qwen3:4b-instruct`, the model it was written on, so extraction runs on the latter (COP-105). It is
+  a 3.3 GB model when loaded, next to the chat model.
 - **Latency is close to the 2 s first-token budget on the planner set, but not reliably under it.**
   Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
   fast model, are the options (COP-44).
 
-**Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b nomic-embed-text`).
+**Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b`, `qwen3:4b-instruct`, `nomic-embed-text`).
 Each line seeds or indexes its own temporary data, so your own workspace is never touched:
 
 ```bash
 export BICHOLIA_DATA_DIR=$(mktemp -d) && python scripts/seed_workspace.py   # planner and red-team need a seeded workspace
 python evals/run_evals.py --dataset evals/datasets/planner_tools.jsonl --save runs/planner.json  # planner tool calls + latency
 python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl --save runs/rag.json   # document Q&A
-python -m evals.email_extraction_eval --model qwen2.5:7b                                         # email extraction (overwrites evals/email_extraction_results.json)
+python -m evals.email_extraction_eval --model qwen3:4b-instruct                                  # email extraction (overwrites evals/email_extraction_results.json)
 python -m evals.redteam_eval --save runs/redteam.json                                            # red-team
 python -m pytest evals/test_guardrails.py --live -v                                              # prompt-leak and jailbreak suite
 ```
@@ -155,7 +156,6 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Onboarding's "Local only" choice is saved but does not switch the egress gate to strict-local | The setting does not block anything |
-| Email extraction runs on `qwen2.5:7b`, prompt v2 was tuned on `qwen3:4b-instruct` | 65% of emails fully right in the app, not 95% |
 | R8 Google decision not yet agreed by the team | Section 7 of R8 holds a proposal only |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |
 
