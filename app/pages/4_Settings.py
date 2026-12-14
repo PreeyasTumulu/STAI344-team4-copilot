@@ -17,7 +17,8 @@ from core.config import get_settings, load_cloud_config, load_model_roles
 from core.privacy import disk_encryption
 from core.privacy import retention
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
-from core.privacy import ollama_exposure
+from core.privacy import egress, ollama_exposure
+from core.voice import stt
 
 render_sidebar_status()
 
@@ -269,6 +270,34 @@ with st.container(border=True):
         st.session_state["widget_order"] = new_order
         save_profile({"widget_order": new_order})
         st.success("Widget order saved.")
+
+# ---- Voice input (COP-125) ---------------------------------------------------------
+with st.container(border=True):
+    st.subheader("Voice input")
+    st.caption("Speak in Chat instead of typing. Your recording is turned into text on this laptop "
+               "and is never sent anywhere.")
+    voice_status = stt.status()
+    if voice_status == "ready":
+        st.success("The speech model is on this laptop. Tap 🎙️ in Chat to speak.")
+    elif voice_status == "no_engine":
+        st.warning("Voice input needs faster-whisper. Run `pip install -r requirements.txt`, then restart.")
+    else:
+        st.markdown(f"The speech model ({stt.MODEL_NAME}, about {stt.MODEL_SIZE_MB} MB) is downloaded "
+                    "once from Hugging Face. The download sends no personal data and is listed in the "
+                    "egress log.")
+        if st.button("Download the speech model", key="voice_download"):
+            try:
+                with st.spinner("Downloading the speech model…"):
+                    stt.download_model()
+            except egress.EgressDenied as exc:
+                st.error(f"{exc} To use voice anyway, copy the `whisper-{stt.MODEL_NAME}` folder into "
+                         "`data/models/` from a computer that has it.")
+            except Exception as exc:  # network or disk trouble; readable, no stack trace
+                st.error(f"The download didn't finish ({exc.__class__.__name__}). Check the internet "
+                         "connection and try again.")
+            else:
+                st.success("Done. Tap 🎙️ in Chat to speak.")
+                st.rerun()
 
 # ---- Client privacy notice (COP-109) ---------------------------------------------
 with st.container(border=True):
