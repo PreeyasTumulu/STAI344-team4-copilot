@@ -16,7 +16,7 @@ import streamlit as st
 from app.components.passcode import require_passcode
 from app.components.profile import load_profile
 from app.components.theme import inject_theme_css
-from core.privacy import egress
+from core.privacy import egress, retention
 
 st.set_page_config(page_title="Bicholia", page_icon="💍", layout="wide")
 
@@ -34,6 +34,10 @@ if profile.get("is_onboarded"):
     mode = "strict_local" if profile.get("privacy_level") == "local" else "ask"
     if egress.get_gate().settings()["mode"] != mode:
         egress.get_gate().set_mode(mode)
+
+    # COP-97: erase events past the retention period, old trace text and year-old egress lines.
+    # Once per process, so a click (a Streamlit rerun) never waits for it.
+    retention.run_on_startup()
 
 if not profile.get("is_onboarded"):
     pages = [

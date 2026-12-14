@@ -1,4 +1,5 @@
-"""Settings page — models, connections, appearance, and account (COP-48 / COP-72 / COP-82)."""
+"""Settings page — models, connections, privacy centre, appearance, and account (COP-48 / COP-72 / COP-82 / COP-108)."""
+import json
 import os
 import sys
 from pathlib import Path
@@ -13,7 +14,10 @@ from app.components.profile import load_profile, save_profile
 from app.components.resources import get_client, render_sidebar_status, selected_model
 from app.components.theme import ACCENTS
 from core.config import get_settings, load_cloud_config, load_model_roles
+from core.privacy import disk_encryption
+from core.privacy import retention
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
+from core.privacy import ollama_exposure
 
 render_sidebar_status()
 
@@ -59,6 +63,10 @@ with st.container(border=True):
         f"Fast role `{settings.ollama_fast_model}` · Embeddings `{settings.ollama_embed_model}` "
         "— configured in `config/models.yaml`."
     )
+    # COP-92: Ollama has no password, so warn if it is not limited to this laptop.
+    # Cached for a minute: Streamlit reruns the page on every click, and the check runs a command.
+    for _warning in st.cache_data(ttl=60, show_spinner=False)(ollama_exposure.check)(settings.ollama_base_url):
+        st.warning(_warning)
 
 # ---- Cloud models -----------------------------------------------------------------
 key_present = {
@@ -150,6 +158,131 @@ with st.container(border=True):
     else:
         st.caption("No external calls logged yet.")
 
+# ==== Privacy centre (COP-108, DPDP Act 2023) =====================================
+# One place for what the planner owes their clients under the DPDP Act: how long data is kept,
+# the notice they share, whether the laptop protects it, and where the records are.
+st.divider()
+st.header("🔒 Privacy centre")
+st.caption("What you owe your clients under the DPDP Act 2023, in one place: how long their data "
+           "is kept, the notice you share with them, how this laptop protects it, and your records.")
+
+# ---- Data retention (COP-97, DPDP s8(7)) ------------------------------------------
+with st.container(border=True):
+    st.subheader("Data retention")
+    st.caption("After an event, its personal data has served its purpose. Bicholia erases the event "
+               "(tasks, payments, notes, timeline, documents, and the client if no other event uses them) "
+               "this many days after the event date. Checked every time the app starts.")
+    st.caption("Original PDFs outside Bicholia's data folder are not deleted: Bicholia forgets what it "
+               "read from them, but the files stay where you keep them. Delete those yourself.")
+    _labels = {d: (f"{d} days after the event" if d else "Never delete") for d in retention.CHOICES}
+    _current = retention.get_days()
+    _options = retention.CHOICES if _current in retention.CHOICES else [_current, *retention.CHOICES]
+    _choice = st.selectbox("Delete event data", _options, index=_options.index(_current),
+                           format_func=lambda d: _labels.get(d, f"{d} days after the event"))
+    if _choice is None:
+        st.warning("Keeping clients' data forever goes against the DPDP Act: erase it once the event "
+                   "is over and the client no longer needs you. Choose a period unless you have a reason.")
+    if _choice != _current:
+        retention.set_days(_choice)
+        st.success("Saved. It applies at the next start, or now with the button below.")
+    st.caption("Question text in traces is cleared after the same period. Egress-log lines are kept for "
+               "one year (for investigating a breach), then dropped.")
+    if st.button("Run clean-up now"):
+        report = retention.run_cleanup()
+        st.info(f"Erased {report['events_erased']} event(s) and {report['documents_erased']} document(s); "
+                f"cleared {report['trace_texts_cleared']} trace question(s); "
+                f"dropped {report['egress_lines_dropped']} egress line(s).")
+    _runs = retention.read_log(limit=5)
+    if _runs:
+        with st.expander("Last clean-ups (counts only, no names)"):
+            for run in _runs[::-1]:
+                st.code(json.dumps(run), language="json")
+
+# ---- Client privacy notice (COP-109) ---------------------------------------------
+with st.container(border=True):
+    st.subheader("Client privacy notice")
+    st.caption(
+        "Share this notice with each client before you collect their details (DPDP Act 2023, s5). "
+        "It names your grievance contact, who handles requests to withdraw consent, erase data "
+        "or complain."
+    )
+    with st.form("privacy_contact_form"):
+        business_name = st.text_input("Business name", value=profile.get("business_name", ""),
+                                      key="settings_business_name")
+        grievance_name = st.text_input("Grievance contact name", value=profile.get("grievance_name", ""),
+                                       key="settings_grievance_name")
+        col_e, col_p = st.columns(2)
+        grievance_email = col_e.text_input("Grievance contact email",
+                                           value=profile.get("grievance_email", ""),
+                                           key="settings_grievance_email")
+        grievance_phone = col_p.text_input("Grievance contact phone",
+                                           value=profile.get("grievance_phone", ""),
+                                           key="settings_grievance_phone")
+        if st.form_submit_button("Save contact"):
+            contact = {
+                "business_name": business_name.strip(),
+                "grievance_name": grievance_name.strip(),
+                "grievance_email": grievance_email.strip(),
+                "grievance_phone": grievance_phone.strip(),
+            }
+            missing = missing_fields(contact)
+            if missing:
+                st.error("The notice still needs: " + ", ".join(missing) + ".")
+            else:
+                profile = save_profile(contact)
+                st.success("Contact saved.")
+
+    missing = missing_fields(profile)
+    _live_profile = {**profile, "retention_days": retention.get_days()}  # states the setting above
+    if missing:
+        st.warning("Add these to show your clients' privacy notice: " + ", ".join(missing) + ".")
+    else:
+        entry = NoticeRegister().record(_live_profile)
+        lang = st.radio(
+            "Language", list(LANGUAGES), format_func=lambda code: LANGUAGES[code],
+            horizontal=True, key="notice_lang",
+        )
+        st.caption(f"Notice version {entry['version']} (recorded {entry['recorded_at']}). "
+                   "Consent records point to this version.")
+        st.code(notice_text(_live_profile, lang), language=None, wrap_lines=True)
+        st.download_button(
+            "Download PDF", data=notice_pdf(_live_profile, lang),
+            file_name=f"privacy-notice-{lang}-{entry['version']}.pdf",
+            mime="application/pdf", key="notice_pdf",
+        )
+
+# ---- Privacy: disk encryption (COP-112, DPDP s8(5)) ---------------------------------
+with st.container(border=True):
+    st.subheader("Disk encryption")
+    st.caption("Bicholia does not encrypt its own files. It relies on this laptop's disk encryption, "
+               "so that a stolen laptop does not give away your clients' data.")
+    _disk = st.cache_data(ttl=300, show_spinner=False)(disk_encryption.status)()  # runs a system command
+    if _disk == disk_encryption.ON:
+        st.success(f"{disk_encryption.name()} is on.")
+    elif _disk == disk_encryption.OFF:
+        st.warning(f"{disk_encryption.name()} is off. Anyone who takes this laptop can read your clients' "
+                   f"data. {disk_encryption.how_to_enable()}")
+    else:
+        _admin = " The check needs Bicholia to be started as administrator." if sys.platform == "win32" else ""
+        st.info(f"Could not check. {disk_encryption.how_to_enable()}{_admin}")
+
+# ---- Records: egress log and breach runbook (COP-108) ----------------------------
+_BREACH_RUNBOOK = Path(_ROOT) / "docs" / "breach-response.md"
+with st.container(border=True):
+    st.subheader("Records")
+    st.caption("If a client asks what happened to their data, or something goes wrong, start here.")
+    st.caption("Egress log: every call that left this laptop, by event and connector, is on the Traces page.")
+    try:
+        st.page_link("pages/7_Traces.py", label="Open the egress log", icon="🔎")
+    except Exception:  # the page runs on its own (AppTest), outside st.navigation
+        pass
+    if _BREACH_RUNBOOK.exists():
+        with st.expander("Breach-response runbook: what to do if clients' data may have leaked"):
+            st.markdown(_BREACH_RUNBOOK.read_text(encoding="utf-8"))
+    else:
+        st.caption("The breach-response runbook will show here once it is added (COP-98).")
+st.divider()
+
 # ---- Vendor Category Custom Fields (COP-69 / U-12) --------------------------------
 with st.container(border=True):
     st.subheader("Vendor Category Custom Fields (U-12)")
@@ -214,58 +347,6 @@ with st.container(border=True):
         st.session_state["widget_order"] = new_order
         save_profile({"widget_order": new_order})
         st.success("Widget order saved.")
-
-# ---- Client privacy notice (COP-109) ---------------------------------------------
-with st.container(border=True):
-    st.subheader("Client privacy notice")
-    st.caption(
-        "Share this notice with each client before you collect their details (DPDP Act 2023, s5). "
-        "It names your grievance contact, who handles requests to withdraw consent, erase data "
-        "or complain."
-    )
-    with st.form("privacy_contact_form"):
-        business_name = st.text_input("Business name", value=profile.get("business_name", ""),
-                                      key="settings_business_name")
-        grievance_name = st.text_input("Grievance contact name", value=profile.get("grievance_name", ""),
-                                       key="settings_grievance_name")
-        col_e, col_p = st.columns(2)
-        grievance_email = col_e.text_input("Grievance contact email",
-                                           value=profile.get("grievance_email", ""),
-                                           key="settings_grievance_email")
-        grievance_phone = col_p.text_input("Grievance contact phone",
-                                           value=profile.get("grievance_phone", ""),
-                                           key="settings_grievance_phone")
-        if st.form_submit_button("Save contact"):
-            contact = {
-                "business_name": business_name.strip(),
-                "grievance_name": grievance_name.strip(),
-                "grievance_email": grievance_email.strip(),
-                "grievance_phone": grievance_phone.strip(),
-            }
-            missing = missing_fields(contact)
-            if missing:
-                st.error("The notice still needs: " + ", ".join(missing) + ".")
-            else:
-                profile = save_profile(contact)
-                st.success("Contact saved.")
-
-    missing = missing_fields(profile)
-    if missing:
-        st.warning("Add these to show your clients' privacy notice: " + ", ".join(missing) + ".")
-    else:
-        entry = NoticeRegister().record(profile)
-        lang = st.radio(
-            "Language", list(LANGUAGES), format_func=lambda code: LANGUAGES[code],
-            horizontal=True, key="notice_lang",
-        )
-        st.caption(f"Notice version {entry['version']} (recorded {entry['recorded_at']}). "
-                   "Consent records point to this version.")
-        st.code(notice_text(profile, lang), language=None, wrap_lines=True)
-        st.download_button(
-            "Download PDF", data=notice_pdf(profile, lang),
-            file_name=f"privacy-notice-{lang}-{entry['version']}.pdf",
-            mime="application/pdf", key="notice_pdf",
-        )
 
 # ---- Account (COP-82) -------------------------------------------------------------
 with st.container(border=True):

@@ -241,7 +241,10 @@ def test_fallback_asks_before_switching_and_sends_nothing_yet():
     assert ask["kind"] == "egress" and ask["destination"] == "groq" and ask["class"] == "external_ai"
     assert ask["purpose"] == "chat fallback"
     assert "Failed to connect to local Ollama" in ask["reason"]
-    assert "Mehta" not in json.dumps(ask)  # the prompt describes the data, it doesn't contain it
+    # The message describes the data; only the redacted preview shows it, exactly as it would be sent
+    # (COP-96). No workspace people here, so the question goes as typed.
+    assert "Mehta" not in json.dumps({k: v for k, v in ask.items() if k != "redacted_preview"})
+    assert ask["redacted_preview"] == "Which vendors are unpaid for the Mehta wedding?"
     assert ask["payload_summary"] == "your question (47 characters)"
     assert cloud_calls == []
     assert state["final_response"] is None
