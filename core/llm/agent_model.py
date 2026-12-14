@@ -24,6 +24,7 @@ from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, ModelTi
 from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
@@ -67,7 +68,12 @@ def build_agent_model(
     if provider == "openrouter" and backups:
         # OpenRouter tries these in order if the main model is down or rate-limited (R5).
         settings = ModelSettings(extra_body={"models": [client.model, *backups]})
-    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client), settings=settings)
+    # Ollama ignores `max_completion_tokens`, the newer name pydantic-ai uses, so without this the
+    # length cap (COP-111) is never applied and a looping answer runs on. It obeys `max_tokens`, as does
+    # OpenRouter. Groq documents the newer name.
+    profile = OpenAIModelProfile(openai_chat_supports_max_completion_tokens=False) if provider != "groq" else None
+    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client), settings=settings,
+                           profile=profile)
 
 
 class RedactingModel(WrapperModel):

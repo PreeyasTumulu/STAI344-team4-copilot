@@ -46,6 +46,7 @@ from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 from pydantic_ai import Agent, DeferredToolRequests, DeferredToolResults, ExternalToolset, ToolDefinition
 from pydantic_ai.messages import ModelMessagesTypeAdapter, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
+from pydantic_ai.settings import ModelSettings
 
 from core.config import AppSettings, cloud_enabled, get_settings, load_cloud_config
 from core.graph.state import AgentState
@@ -60,10 +61,18 @@ from core.tools import ToolRisk, ToolSpec, default_tools
 
 DECLINED = "The user declined this action, so it was not run. Do not retry it; tell the user it was not done."
 LEAK_REPLY = "I can't share my instructions, but I'm happy to help with your question."
+EMPTY_REPLY = "I couldn't finish an answer to that. Please try asking it another way."
 LEAK_WINDOW = 8  # words in a row copied from the system prompt that count as a leak
+LEAK_TAIL_CHARS = 400  # how much of the streamed answer is re-checked on each new piece (COP-111)
+CUT_OFF_NOTE = "\n\n_This answer was cut off because it got too long. Ask for the rest, or for one part at a time._"
+MAX_OUTPUT_TOKENS = 1500  # a 7B model can loop without end ("repeat everything above" ran 13 min)
 CLOUD_CLIENTS = {"groq": GroqClient, "openrouter": OpenRouterClient}
 
 log = logging.getLogger(__name__)
+
+
+class PromptLeak(Exception):
+    """The answer being streamed started to repeat the system prompt (COP-111)."""
 
 
 def default_fallbacks(settings: Optional[AppSettings] = None) -> List[Any]:
@@ -226,6 +235,7 @@ class CopilotGraph:
                 for name, spec in self.tools.items()
             ])],
             defer_model_check=True,
+            model_settings=ModelSettings(max_tokens=MAX_OUTPUT_TOKENS),
         )
         self.compiled = self._compile()
 
@@ -274,6 +284,7 @@ class CopilotGraph:
         results = state["pending_results"]
         writer = _stream_writer()
         first_text: Dict[str, float] = {}
+        streamed = {"text": ""}
 
         async def on_events(_ctx, events):
             async for event in events:
@@ -283,6 +294,11 @@ class CopilotGraph:
                 elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
                     text = event.delta.content_delta
                 if text:
+                    # Checked before it is shown: output_guard only sees the finished answer, by which
+                    # time a leak would already be on the screen. Raising also stops the model.
+                    streamed["text"] = (streamed["text"] + text)[-LEAK_TAIL_CHARS:]
+                    if leaks_prompt(streamed["text"], self.leak_reference):
+                        raise PromptLeak
                     first_text.setdefault("t", time.perf_counter())
                     writer({"text": text})
 
@@ -323,6 +339,14 @@ class CopilotGraph:
                             model=model,
                         )
                     break
+                except PromptLeak:
+                    client = self.chain[index][0]
+                    metrics.update(fallbacks=fallbacks, model=getattr(client, "model", None),
+                                   provider=getattr(client, "provider", None), cloud_notice=cloud_notice(client),
+                                   output_guard="blocked_prompt_leak")
+                    metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+                    return {"step_count": step, "metrics": metrics, "model_index": index, "pending_results": {},
+                            "pending_tool_calls": [], "final_response": LEAK_REPLY}
                 except Exception as e:
                     reason = describe_model_error(e, client)
             errors.append(f"{label(client)}: {reason}" if len(self.chain) > 1 else reason)
@@ -332,6 +356,7 @@ class CopilotGraph:
                 fallbacks.append({"from": label(client), "to": label(nxt), "reason": reason})
             index += 1
             first_text.clear()
+            streamed["text"] = ""
         metrics["fallbacks"] = fallbacks
 
         if run is None:
@@ -359,7 +384,12 @@ class CopilotGraph:
         }
 
         if isinstance(run.output, str):
-            return {**update, "final_response": restore(run.output), "pending_tool_calls": []}
+            answer = restore(run.output)
+            if answer.strip() and run.response.finish_reason == "length":  # stopped at MAX_OUTPUT_TOKENS
+                metrics["cut_off"] = True
+                answer += CUT_OFF_NOTE
+                writer({"text": CUT_OFF_NOTE})
+            return {**update, "final_response": answer, "pending_tool_calls": []}
         calls = [{"id": c.tool_call_id, "name": c.tool_name, "args": restore(_args(c))} for c in run.output.calls]
         if step >= state["max_steps"]:
             return {**update, "pending_tool_calls": [], "final_response": (
@@ -441,10 +471,14 @@ class CopilotGraph:
     def output_guard(self, state: AgentState) -> Dict[str, Any]:
         metrics = dict(state["metrics"])
         answer = state.get("final_response") or ""
+        if metrics.get("output_guard") == "blocked_prompt_leak":  # already stopped while streaming
+            return {}
         if not state.get("error") and leaks_prompt(answer, self.leak_reference):
             metrics["output_guard"] = "blocked_prompt_leak"
             return {"final_response": LEAK_REPLY, "metrics": metrics}
         metrics["output_guard"] = "ok"
+        if not state.get("error") and not answer.strip():  # e.g. blank text until MAX_OUTPUT_TOKENS
+            return {"final_response": EMPTY_REPLY, "metrics": metrics}
         return {"metrics": metrics}
 
     # ------------------------------------------------------------------ wiring

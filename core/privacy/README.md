@@ -78,7 +78,12 @@ lines (COP-72 links to it, COP-83 charts it).
 | Emails | priya.m@gmail.com | `[EMAIL_1]` |
 | UPI IDs | priya@okaxis | `[UPI_1]` |
 | IFSC codes | HDFC0001234 | `[IFSC_1]` |
-| Bank account numbers (9–18 digits) | 123456789012 | `[ACCOUNT_1]` |
+| Bank account numbers (9–18 digits, or groups of four) | 123456789012 | `[ACCOUNT_1]` |
+
+Other spellings count too (COP-111): phones split by dots, spaces or brackets, `name [at] mail [dot] com`,
+lower-case IFSC codes, curly apostrophes, hyphens or extra spaces in names, and each person in a name like
+"Nexus Ltd (Rajiv Sen)". Not recognised: nicknames, people who are not in the workspace, a name in another
+script than the one saved, and numbers written as words.
 
 - A full name is hidden in any case. A single first or last name is hidden only when capitalised, because
   many names are also everyday words ("may", "diya", "pooja"). So a first name typed in lower case, as in
