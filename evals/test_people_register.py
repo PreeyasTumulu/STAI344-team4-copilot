@@ -120,13 +120,13 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_erasing_an_event_removes_its_guests_but_keeps_vendor_contacts(tmp_path):
+def test_erasing_an_event_removes_everyone_registered_for_it(tmp_path):
     store = WorkspaceStore(str(tmp_path / "erase.db"))
     event = store.create_event(Event(title="Mehta Wedding", event_type="wedding"))
     guest = store.create_person(Person(name="Aria Kapoor", role=PersonRole.GUEST, event_id=event.id,
                                        phone="98765 43210", is_minor=True))
     contact = store.create_person(Person(name="Dev Sharma", role=PersonRole.VENDOR_CONTACT, event_id=event.id))
 
-    assert store.erase_event(event.id)["people"] == 1
+    assert store.erase_event(event.id)["people"] == 2
     assert store.get_person(guest.id) is None
-    assert store.get_person(contact.id).event_id is None
+    assert store.get_person(contact.id) is None

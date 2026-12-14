@@ -315,10 +315,9 @@ class WorkspaceStore:
             for table in ("tasks", "assignments", "payments", "notes", "timeline_items"):
                 counts[table] = conn.execute(
                     f"SELECT COUNT(*) FROM {table} WHERE event_id = ?", (event_id,)).fetchone()[0]
-            # The event's clients and guests go with it (COP-100). Vendor contacts stay with the shared
-            # vendor directory; the foreign key only clears their event.
-            counts["people"] = conn.execute("DELETE FROM people WHERE event_id = ? AND role != ?",
-                                            (event_id, PersonRole.VENDOR_CONTACT.value)).rowcount
+            # People on the event's register (COP-100) go too: their foreign key only nulls the
+            # event, which would leave a guest's name and phone behind (COP-110's erasure proof).
+            counts["people"] = conn.execute("DELETE FROM people WHERE event_id = ?", (event_id,)).rowcount
             conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
             counts["events"] = 1
             client_id = row["client_id"]
