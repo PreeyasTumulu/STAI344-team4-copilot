@@ -4,10 +4,11 @@ erase, then search the raw bytes of every file in the data folder. Zero hits, or
 Raw bytes, not SQL: a deleted SQLite row can stay readable in the file until its page is reused.
 
 What is proven today: erasing an **event** (the retention clean-up, COP-97). Two parts wait for
-other tickets and are marked xfail(strict), so they turn red the day the feature lands and the
-marker has to be removed:
-- the local Gmail and Calendar copies (COP-106)
-- erase and export of one **person**, `core/privacy/subject.py` (COP-101)
+other tickets:
+- the local Gmail and Calendar copies (COP-106) are marked xfail(strict), so that test turns red the
+  day the feature lands and the marker has to be removed
+- the tests for one **person** are skipped until the register (COP-100) and
+  `core/privacy/subject.py` (COP-101) exist, and then run by themselves
 """
 import importlib.util
 import json
@@ -19,7 +20,7 @@ import pytest
 from core.integrations.gmail_inbox import GmailInbox
 from core.integrations.google_calendar import GoogleCalendar
 from core.observability.traces import TraceStore
-from core.privacy import retention
+from core.privacy import egress, retention
 from core.rag.store import VectorStore
 from core.workspace.models import Assignment, Client, Event, Note, Payment, Task, TimelineItem, Vendor
 from core.workspace.store import WorkspaceStore
@@ -121,8 +122,91 @@ def test_erasing_an_event_removes_the_google_copies(world):
     assert world.files_with(MARKER) == []
 
 
-@pytest.mark.xfail(strict=True, reason="COP-101: core/privacy/subject.py (erase_person, export_person) does not exist yet")
-def test_person_erase_and_export_exist():
-    # When this turns red: add the person proof here (seed, export holds every seeded row, erase_person,
-    # files_with(MARKER) == []) and delete this placeholder.
-    assert importlib.util.find_spec("core.privacy.subject") is not None
+def test_no_egress_line_is_lost_while_the_log_is_trimmed(world, monkeypatch):
+    """The gate's lock is held from the first read, so a call logged meanwhile waits (review of PR #81)."""
+    from pathlib import Path
+
+    gate, read = egress.get_gate(), Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        if self.name == "egress_log.jsonl":
+            assert gate._lock.locked()
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert world.cleanup()["events_erased"] == 1
+
+
+# ------------------------------------------------------------------ one person (COP-100, COP-101)
+# These run by themselves once the people register and core/privacy/subject.py are on main.
+
+needs_register = pytest.mark.skipif(not hasattr(WorkspaceStore, "create_person"), reason="waits for COP-100")
+needs_subject = pytest.mark.skipif(importlib.util.find_spec("core.privacy.subject") is None, reason="waits for COP-101")
+
+
+def add_person(world, name, event_id, **fields):
+    from core.workspace.models import Person
+
+    return world.ws.create_person(Person(name=name, event_id=event_id, **fields))
+
+
+def stores(world):
+    return dict(store=world.ws, vectors=world.vs, traces_store=world.ts, data_dir=world.folder)
+
+
+@needs_register
+def test_erasing_an_event_removes_its_guests(world):
+    add_person(world, f"{MARKER} Junior", EVENT, phone=PHONE, is_minor=True)
+    add_person(world, f"{OTHER} Senior", "evt_other", phone="9000000001")
+    world.cleanup()
+    assert world.files_with(MARKER, PHONE) == []
+    assert [p.name for p in world.ws.list_people()] == [f"{OTHER} Senior"]
+
+
+@needs_subject
+def test_erasing_a_person_leaves_no_trace_in_any_database_or_log(world):
+    from core.privacy import subject
+
+    person = add_person(world, f"{MARKER} Mehta", EVENT, phone=PHONE, email=f"{MARKER.lower()}@example.com")
+    assert subject.erase_person(person.id, **stores(world))["erased"]
+    # The event stays, with its ID, which may hold the first name. So does an uploaded contract that
+    # mentions the person: whether to delete a signed contract is the planner's decision.
+    hits = world.files_with(f"{MARKER} Mehta", PHONE, f"{MARKER.lower()}@example.com")
+    assert [h for h in hits if not h.startswith(f"{MARKER}_contract.txt")] == []
+
+
+@needs_subject
+def test_erasing_a_person_keeps_someone_with_the_same_first_name(world):
+    from core.privacy import subject
+
+    person = add_person(world, f"{MARKER} Mehta", EVENT, phone=PHONE)
+    namesake = world.ws.create_client(Client(name=f"{MARKER} Sharma", phone="9111111111", email="other@example.com"))
+    subject.erase_person(person.id, **stores(world))
+    kept = world.ws.get_client(namesake.id)
+    assert (kept.name, kept.phone, kept.email) == (f"{MARKER} Sharma", "9111111111", "other@example.com")
+
+
+@needs_subject
+def test_erasing_a_person_keeps_files_outside_the_data_folder(world, tmp_path_factory):
+    from core.privacy import subject
+
+    original = tmp_path_factory.mktemp("planner") / f"{MARKER} Mehta original.pdf"
+    original.write_text(f"Contract for {MARKER} Mehta")
+    world.vs.insert_chunks(original.name, str(original), "hash-original", [
+        {"chunk_id": "o-1", "text": f"{MARKER} Mehta signs", "page": 1, "chunk_index": 0,
+         "raw_text": f"{MARKER} Mehta signs"}], [[0.1, 0.2]], event_id=EVENT)
+    person = add_person(world, f"{MARKER} Mehta", EVENT)
+    subject.erase_person(person.id, **stores(world))
+    assert original.exists()
+
+
+@needs_subject
+def test_the_export_holds_what_was_stored_about_a_person(world):
+    from core.privacy import subject
+
+    person = add_person(world, f"{MARKER} Mehta", EVENT, phone=PHONE, email=f"{MARKER.lower()}@example.com")
+    world.ws.create_note(Note(event_id=EVENT, content=f"{MARKER} Mehta is allergic to nuts"))
+    exported = json.dumps(subject.export_person(person.id, **stores(world)), default=str)
+    for value in (f"{MARKER} Mehta", PHONE, f"{MARKER.lower()}@example.com", "allergic to nuts"):
+        assert value in exported, value
+    assert OTHER not in exported
