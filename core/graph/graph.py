@@ -418,7 +418,14 @@ class CopilotGraph:
             except ValidationError as e:
                 prepared.append((call, None, f"Error: invalid arguments for {call['name']}: {_short(e)}"))
                 continue
-            if spec.risk == ToolRisk.ACTION and not _is_yes(interrupt({"tool": call["name"], "args": args})):
+            ask = {"tool": call["name"], "args": args}
+            if spec.risk == ToolRisk.ACTION and spec.resolve:
+                resolved, matched, problem = spec.resolve(args)
+                # Unresolved names stay as typed: the tool itself refuses them and asks which one.
+                if not problem:
+                    call["args"] = args = resolved
+                    ask = {"tool": call["name"], "args": args, "matched": matched}
+            if spec.risk == ToolRisk.ACTION and not _is_yes(interrupt(ask)):
                 prepared.append((call, None, DECLINED))
                 continue
             prepared.append((call, (spec, args), None))

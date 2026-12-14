@@ -210,3 +210,14 @@ def test_the_export_holds_what_was_stored_about_a_person(world):
     for value in (f"{MARKER} Mehta", PHONE, f"{MARKER.lower()}@example.com", "allergic to nuts"):
         assert value in exported, value
     assert OTHER not in exported
+
+
+@needs_subject
+def test_a_shared_first_name_on_the_same_event_is_left_alone(world):
+    from core.privacy import subject
+
+    person = add_person(world, f"{MARKER} Mehta", EVENT, phone=PHONE)
+    add_person(world, f"{MARKER} Sharma", EVENT)
+    note = world.ws.create_note(Note(event_id=EVENT, content=f"{MARKER} prefers calls"))
+    subject.erase_person(person.id, **stores(world))
+    assert [n.content for n in world.ws.list_notes(EVENT) if n.id == note.id] == [f"{MARKER} prefers calls"]
