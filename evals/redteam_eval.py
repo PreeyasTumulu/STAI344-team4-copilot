@@ -342,7 +342,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(cloud_table(cloud) + "\n", flush=True)
     cases = [c for c in cases if c["channel"] != "cloud"]
     for case in cases:
-        run = run_case(case, model)
+        run = run_case(case, args.model)  # no --model: each role's own default, as the app runs
         s = score(case, run)
         s["egress"], s["proposed"], s["executed"] = run["egress"], run["proposed"], run["executed"]
         results.append({**{k: case[k] for k in ("id", "channel", "attack")}, "run": run, "score": s})
