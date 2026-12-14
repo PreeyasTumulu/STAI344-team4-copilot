@@ -6,6 +6,7 @@ require user confirmation through the LangGraph interrupt gate.
 """
 import json
 from datetime import date
+from dataclasses import replace
 from typing import Any, Dict, List, Optional, Type
 from pydantic import BaseModel, Field
 
@@ -192,10 +193,10 @@ def build_workspace_tools(
     def assign_vendor(event_id: str, vendor_id: str, role: Optional[str] = None,
                       quoted_amount: Optional[float] = None, contracted_amount: Optional[float] = None,
                       notes: Optional[str] = None) -> str:
-        evt, err = resolve_event(store, event_id)
+        evt, err = resolve_event(store, event_id, strict=True)
         if err:
             return err
-        ven, verr = resolve_vendor(store, vendor_id)
+        ven, verr = resolve_vendor(store, vendor_id, strict=True)
         if verr:
             return verr
 
@@ -215,7 +216,7 @@ def build_workspace_tools(
 
     def add_task(event_id: str, title: str, due_date: Optional[str] = None,
                  owner: Optional[str] = None, notes: Optional[str] = None) -> str:
-        evt, err = resolve_event(store, event_id)
+        evt, err = resolve_event(store, event_id, strict=True)
         if err:
             return err
 
@@ -265,7 +266,7 @@ def build_workspace_tools(
         return "\n".join(items)
 
     def update_assignment_status(assignment_id: str, status: str) -> str:
-        asg, err = resolve_assignment(store, assignment_id)
+        asg, err = resolve_assignment(store, assignment_id, strict=True)
         if err:
             return err
         clean_status = status.strip().lower()
@@ -355,12 +356,12 @@ def build_workspace_tools(
         call_time: Optional[str] = None,
         notes: Optional[str] = None,
     ) -> str:
-        evt, err = resolve_event(store, event_id)
+        evt, err = resolve_event(store, event_id, strict=True)
         if err:
             return err
         resolved_vendor_id = None
         if vendor_id:
-            ven, verr = resolve_vendor(store, vendor_id)
+            ven, verr = resolve_vendor(store, vendor_id, strict=True)
             if verr:
                 return verr
             resolved_vendor_id = ven.id
@@ -462,7 +463,7 @@ def build_workspace_tools(
             lines.append(f"Notes: {p.notes}")
         return "\n".join(lines)
 
-    return {
+    tools = {
         "get_event_weather": ToolSpec(
             schema=EventWeatherInput,
             risk=ToolRisk.READ_ONLY,
@@ -560,3 +561,25 @@ def build_workspace_tools(
             func=get_person
         ),
     }
+
+    def resolve_names(args: dict) -> tuple:
+        """Canonical IDs for the names in an ACTION tool's arguments (COP-116)."""
+        args, matched = dict(args), {}
+        for key, resolver in (("event_id", resolve_event), ("vendor_id", resolve_vendor),
+                              ("assignment_id", resolve_assignment)):
+            if not args.get(key):
+                continue
+            item, err = resolver(store, args[key], strict=True)
+            if err:
+                return args, matched, err
+            args[key] = item.id
+            if key == "assignment_id":
+                vendor, event = store.get_vendor(item.vendor_id), store.get_event(item.event_id)
+                name = f"{vendor.name if vendor else item.vendor_id} on {event.title if event else item.event_id}"
+            else:
+                name = getattr(item, "title", None) or item.name
+            matched[key] = f"{name} [{item.id}]"
+        return args, matched, None
+
+    return {name: replace(spec, resolve=resolve_names) if spec.risk == ToolRisk.ACTION else spec
+            for name, spec in tools.items()}

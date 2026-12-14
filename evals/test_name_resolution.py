@@ -3,6 +3,8 @@ import os
 import tempfile
 import unittest
 
+import pytest
+
 from core.tools.workspace_tools import build_workspace_tools
 from core.workspace.models import AssignmentStatus
 from core.workspace.resolve import resolve_assignment, resolve_event, resolve_vendor
@@ -104,3 +106,23 @@ class TestNameResolution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.parametrize("kind, typed", [("event", "Kapoor Wedding"), ("event", "Sharma Wedding"),
+                                         ("vendor", "Royal Florals"), ("vendor", "Rosa Catering")])
+def test_a_near_miss_asks_instead_of_picking_another_record(tmp_path, kind, typed):
+    store = seed_workspace(str(tmp_path / "near.db"))
+    found, err = (resolve_event if kind == "event" else resolve_vendor)(store, typed, strict=True)
+    assert found is None and "Which one" in err
+
+    tool = build_workspace_tools(store)["assign_vendor"]
+    args = {"event_id": "evt_mehta_wedding", "vendor_id": "ven_rosa_florals", f"{kind}_id": typed}
+    assert tool.resolve(args)[2] == err
+
+
+def test_the_confirmation_names_what_was_matched(tmp_path):
+    store = seed_workspace(str(tmp_path / "match.db"))
+    args, matched, err = build_workspace_tools(store)["assign_vendor"].resolve(
+        {"event_id": "evt_mehta_wedding", "vendor_id": "Rosa Florals"})
+    assert err is None and args["vendor_id"] == "ven_rosa_florals"
+    assert matched["vendor_id"] == "Rosa Florals & Decor [ven_rosa_florals]"

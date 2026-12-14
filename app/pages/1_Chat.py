@@ -163,6 +163,8 @@ def _ask_card(ask: dict):
                     return choice
             return None
         st.markdown(f"**Confirm action:** `{ask.get('tool')}`")
+        for arg, name in (ask.get("matched") or {}).items():
+            st.markdown(f"{arg.removesuffix('_id').title()}: **{name}**")
         st.json(ask.get("args") or {})
         approve, deny = st.columns(2)
         if approve.button("Approve", key="tool_approve", type="primary"):
