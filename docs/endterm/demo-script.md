@@ -89,11 +89,11 @@ Show the evaluation table, then say plainly what is not done (report section 8).
 
   ```powershell
   $env:BICHOLIA_DATA_DIR = "$PWD\data\demo"
-  python scripts/seed_workspace.py
+  python scripts/seed_demo.py   # made-up data, contracts, vendor emails; needs an empty folder
   streamlit run app/main.py
   ```
 
-- [ ] Upload `evals/datasets/contracts/mehta_wedding_catering_contract.pdf` to the Mehta wedding.
+- [ ] The seed has already added the three contracts; check **Documents** lists them.
 - [ ] Ask one question in Chat so the model is loaded.
 - [ ] Click **Update forecast** once, so a saved forecast exists if the network drops.
 - [ ] Phone and laptop on Tailscale; `tailscale serve --bg 8501`. Never use Funnel.
