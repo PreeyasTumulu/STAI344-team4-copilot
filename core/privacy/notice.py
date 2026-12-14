@@ -61,7 +61,8 @@ def cloud_allowed(profile: Dict[str, Any]) -> bool:
 
 
 def _retention_days(profile: Dict[str, Any]) -> Optional[int]:
-    """Days after the event that data is kept, once the retention setting exists (COP-108)."""
+    """Days after the event that data is kept. Settings passes the live retention setting
+    (`retention.get_days()`, COP-97) in `retention_days`, so the notice states it (COP-108)."""
     try:
         days = int(profile.get("retention_days"))
     except (TypeError, ValueError):

@@ -54,8 +54,7 @@ Presenters below are a proposal based on who built each part.
 ### Email and weather (Preeyas)
 
 > Vendor emails are turned into intent, amounts, due dates and "needs a reply" by the local model. On our
-> 20-email test the new prompt gets 19 of 20 fully right on `qwen3:4b-instruct`, up from 12. (The app runs
-> `qwen2.5:7b`, which gets 13 of 20: say which model you mean.)
+> 20-email test the new prompt gets 19 of 20 fully right on `qwen3:4b-instruct`, up from 12.
 
 Then **Today → Weather for outdoor events → Update forecast**: only the city name and date go out.
 
@@ -83,7 +82,8 @@ Show the evaluation table, then say plainly what is not done (report section 8).
 
 ## 3. Before the demo
 
-- [ ] `ollama pull qwen2.5:7b` (the default chat model) and `nomic-embed-text`; `ollama list` shows both.
+- [ ] `ollama pull qwen2.5:7b` (the default chat model), `qwen3:4b-instruct` (email extraction) and
+      `nomic-embed-text`; `ollama list` shows all three.
 - [ ] `pip install -r requirements.txt` after the last merge.
 - [ ] Fresh demo data, in the terminal that runs the app:
 
