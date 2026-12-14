@@ -303,7 +303,8 @@ class WorkspaceStore:
 
     def erase_event(self, event_id: str) -> Dict[str, int]:
         """Delete an event and everything tied to it (COP-97, DPDP s8(7)): its tasks, assignments,
-        payments, notes, timeline items and weather cache go with it (ON DELETE CASCADE). Its client
+        payments, notes, timeline items and weather cache go with it (ON DELETE CASCADE), as do its
+        clients and guests in the people register. Its client
         is deleted too if no other event uses them. Vendors stay: the directory is shared across
         events. Returns row counts per table. COP-101 builds per-person export and erase on this."""
         counts: Dict[str, int] = {}
@@ -548,6 +549,32 @@ class WorkspaceStore:
                     d["paid_date"] = date.fromisoformat(d["paid_date"])
                 res.append(Payment(**d))
             return res
+
+    def mark_payment_paid(
+        self,
+        payment_id: str,
+        paid_on: Optional[date] = None,
+        amount: Optional[float] = None,
+    ) -> Optional[Payment]:
+        """Mark an existing payment as paid on the given date (defaults to today) with optional amount override."""
+        existing = self.get_payment(payment_id)
+        if not existing:
+            return None
+        if existing.status == PaymentStatus.PAID:  # never overwrite the record of a payment
+            when = f" on {existing.paid_date}" if existing.paid_date else ""
+            raise ValueError(f"Payment '{payment_id}' is already paid{when}. Nothing was changed.")
+        if amount is not None and amount <= 0:
+            raise ValueError("Paid amount must be greater than zero.")
+        if paid_on and paid_on > date.today():
+            raise ValueError(f"The paid date {paid_on} is in the future. Nothing was changed.")
+        paid_date_val = (paid_on or date.today()).isoformat()
+        new_amount = float(amount) if amount is not None else existing.amount
+        with self._get_connection() as conn:
+            conn.execute(
+                "UPDATE payments SET status = ?, paid_date = ?, amount = ? WHERE id = ?",
+                (PaymentStatus.PAID.value, paid_date_val, new_amount, payment_id),
+            )
+        return self.get_payment(payment_id)
 
     # ---------------------------------------------------------------- notes
     def create_note(self, note: Note) -> Note:

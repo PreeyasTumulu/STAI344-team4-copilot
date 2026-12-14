@@ -141,20 +141,20 @@ def seed_workspace(db_path: str = None) -> WorkspaceStore:
     # 6. Payments
     # Due payments
     store.create_payment(Payment(
-        assignment_id=asg1.id, event_id=e1.id, amount=300000.0,
+        id="pay_mehta_fairmont_2", assignment_id=asg1.id, event_id=e1.id, amount=300000.0,
         due_date=today + timedelta(days=10), status=PaymentStatus.PENDING, notes="Second installment for Fairmont venue"
     ))
     store.create_payment(Payment(
-        assignment_id=asg2.id, event_id=e1.id, amount=100000.0,
+        id="pay_mehta_rosa_adv", assignment_id=asg2.id, event_id=e1.id, amount=100000.0,
         due_date=today + timedelta(days=7), status=PaymentStatus.PENDING, notes="Advance deposit for floral procurement"
     ))
     store.create_payment(Payment(
-        assignment_id=asg6.id, event_id=e2.id, amount=150000.0,
+        id="pay_nexus_gourmet_adv", assignment_id=asg6.id, event_id=e2.id, amount=150000.0,
         due_date=today + timedelta(days=5), status=PaymentStatus.PENDING, notes="Catering advance for Gourmet Kraft"
     ))
     # Already paid payment
     store.create_payment(Payment(
-        assignment_id=asg1.id, event_id=e1.id, amount=500000.0,
+        id="pay_mehta_fairmont_1", assignment_id=asg1.id, event_id=e1.id, amount=500000.0,
         due_date=today - timedelta(days=15), paid_date=today - timedelta(days=14), status=PaymentStatus.PAID, notes="Initial booking token amount"
     ))
 

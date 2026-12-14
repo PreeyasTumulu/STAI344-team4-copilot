@@ -256,6 +256,86 @@ class TestWorkspaceGraphIntegration(unittest.TestCase):
         self.assertEqual(state["tool_calls"][0]["tool_name"], "get_event")
         self.assertEqual(state["tool_calls"][0]["args"]["event_id"], "evt_mehta_wedding")
 
+    def test_mark_payment_paid_keeps_a_paid_record_and_rejects_future_dates(self):
+        tool = self.tools["mark_payment_paid"].func
+        before = self.store.get_payment("pay_mehta_fairmont_1")
+        self.assertIn("already paid", tool(payment_id="pay_mehta_fairmont_1", amount=1.0))
+        self.assertEqual(self.store.get_payment("pay_mehta_fairmont_1"), before)
+
+        self.assertIn("in the future", tool(payment_id="pay_mehta_rosa_adv", paid_on="2099-01-01"))
+        self.assertIsNone(self.store.get_payment("pay_mehta_rosa_adv").paid_date)
+
+    def test_mark_payment_paid_tool_and_today_snapshot(self):
+        """COP-102: mark_payment_paid marks a payment paid and clears it from Today payments_due."""
+        from core.workspace.today import today_snapshot
+        from core.workspace.models import PaymentStatus
+
+        self.assertIn("mark_payment_paid", self.tools)
+        self.assertEqual(self.tools["mark_payment_paid"].risk, ToolRisk.ACTION)
+
+        # Exposed in get_event output so the model can discover payment IDs
+        evt_out = self.tools["get_event"].func(event_id="evt_mehta_wedding")
+        self.assertIn("[pay_mehta_rosa_adv]", evt_out)
+
+        due_before = {p["payment_id"] for p in today_snapshot(self.store, days=30)["payments_due"]}
+        self.assertIn("pay_mehta_rosa_adv", due_before)
+
+        out = self.tools["mark_payment_paid"].func(
+            payment_id="pay_mehta_rosa_adv",
+            paid_on="2026-12-10",
+            amount=105000.0,
+        )
+        self.assertIn("marked as paid", out)
+        self.assertIn("2026-12-10", out)
+
+        updated = self.store.get_payment("pay_mehta_rosa_adv")
+        self.assertEqual(updated.status, PaymentStatus.PAID)
+        self.assertEqual(str(updated.paid_date), "2026-12-10")
+        self.assertEqual(updated.amount, 105000.0)
+
+        due_after = {p["payment_id"] for p in today_snapshot(self.store, days=30)["payments_due"]}
+        self.assertNotIn("pay_mehta_rosa_adv", due_after)
+
+        # Validation error paths
+        self.assertIn("Error", self.tools["mark_payment_paid"].func(payment_id="pay_missing"))
+        self.assertIn("Error", self.tools["mark_payment_paid"].func(payment_id="pay_mehta_fairmont_2", paid_on="bad-date"))
+
+        # Interrupt gate pauses ACTION tool for user confirmation
+        from core.graph.graph import CopilotGraph
+        import json
+        from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+
+        script = [
+            {"tool": "mark_payment_paid", "args": {"payment_id": "pay_mehta_fairmont_2"}},
+            "Marked Fairmont payment as paid.",
+        ]
+
+        class ConfirmModel:
+            def __init__(self):
+                self.calls = 0
+
+            async def stream(self, messages, info: AgentInfo):
+                step = script[min(self.calls, len(script) - 1)]
+                self.calls += 1
+                if isinstance(step, str):
+                    yield step
+                else:
+                    yield {0: DeltaToolCall(name=step["tool"], json_args=json.dumps(step["args"]), tool_call_id="c1")}
+
+            @property
+            def model(self):
+                return FunctionModel(stream_function=self.stream, model_name="confirm_model")
+
+        m = ConfirmModel()
+        graph = CopilotGraph(model=m.model, tools=self.tools)
+        state = graph.run("Mark Fairmont second installment paid")
+        self.assertIsNotNone(state.get("pending_confirmation"))
+        self.assertEqual(state["pending_confirmation"]["tool"], "mark_payment_paid")
+
+        resumed = graph.resume(state["thread_id"], approved=True)
+        self.assertIsNone(resumed.get("pending_confirmation"))
+        self.assertEqual(self.store.get_payment("pay_mehta_fairmont_2").status, PaymentStatus.PAID)
+
 
 if __name__ == "__main__":
     unittest.main()

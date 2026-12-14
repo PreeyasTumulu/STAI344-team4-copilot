@@ -7,7 +7,7 @@ from datetime import datetime
 
 from core.tools.registry import ToolRisk
 from core.tools.workspace_tools import build_workspace_tools
-from core.workspace import ConsentSource, Person, PersonRole, WorkspaceStore
+from core.workspace import ConsentSource, Event, Person, PersonRole, WorkspaceStore
 from core.workspace.store import CURRENT_SCHEMA_VERSION
 from scripts.seed_workspace import seed_workspace
 
@@ -118,3 +118,15 @@ class TestPeopleRegister(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_erasing_an_event_removes_everyone_registered_for_it(tmp_path):
+    store = WorkspaceStore(str(tmp_path / "erase.db"))
+    event = store.create_event(Event(title="Mehta Wedding", event_type="wedding"))
+    guest = store.create_person(Person(name="Aria Kapoor", role=PersonRole.GUEST, event_id=event.id,
+                                       phone="98765 43210", is_minor=True))
+    contact = store.create_person(Person(name="Dev Sharma", role=PersonRole.VENDOR_CONTACT, event_id=event.id))
+
+    assert store.erase_event(event.id)["people"] == 2
+    assert store.get_person(guest.id) is None
+    assert store.get_person(contact.id) is None
