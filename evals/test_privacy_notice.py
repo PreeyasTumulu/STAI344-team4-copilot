@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.components import profile, resources  # noqa: E402
+from core.privacy import retention  # noqa: E402
 from core.privacy.notice import (  # noqa: E402
     NoticeRegister,
     missing_fields,
@@ -210,7 +211,7 @@ def test_settings_shows_the_notice_in_english_and_hindi_and_records_its_version(
     at = AppTest.from_file(SETTINGS, default_timeout=30).run()
     assert not at.exception, [e.message for e in at.exception]
 
-    version = notice_version(profile.load_profile())
+    version = notice_version({**profile.load_profile(), "retention_days": retention.get_days()})
     assert NoticeRegister().latest()["version"] == version
     notices = [c.value for c in at.code if "Privacy notice from" in c.value]
     assert notices and notices[0].startswith("Privacy notice from Mehta Events")
@@ -233,3 +234,58 @@ def test_settings_saves_a_changed_contact_and_records_a_new_version(offline_clie
     assert profile.load_profile()["grievance_phone"] == "+91 90000 00000"
     at.run()
     assert NoticeRegister().latest()["version"] != first
+
+
+# ------------------------------------------------------------------ privacy centre (COP-108)
+
+
+def _subheaders(at):
+    return [h.value for h in at.subheader]
+
+
+def test_settings_groups_the_privacy_panels_under_the_privacy_centre(offline_client):
+    profile.save_profile({"is_onboarded": True, **CONTACT})
+    at = AppTest.from_file(SETTINGS, default_timeout=30).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("Privacy centre" in h.value for h in at.header)
+    names = _subheaders(at)
+    centre = ["Data retention", "Client privacy notice", "Disk encryption", "Records"]
+    positions = [names.index(n) for n in centre]
+    assert positions == list(range(positions[0], positions[0] + len(centre)))  # together, in this order
+    assert names.index("Connections") < positions[0] < names.index("Appearance")
+
+
+def test_the_notice_states_the_retention_setting_and_follows_a_change(offline_client):
+    retention.set_days(30)
+    profile.save_profile({"is_onboarded": True, **CONTACT})
+    at = AppTest.from_file(SETTINGS, default_timeout=30).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("erase your data 30 days after your event" in c.value for c in at.code)
+    first = NoticeRegister().latest()
+
+    next(s for s in at.selectbox if s.label == "Delete event data").set_value(180).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert retention.get_days() == 180
+    assert any("erase your data 180 days after your event" in c.value for c in at.code)
+    latest = NoticeRegister().latest()
+    assert latest["version"] != first["version"] and latest["retention_days"] == 180
+
+
+def test_the_notice_says_once_the_event_is_over_when_data_is_never_deleted(offline_client):
+    retention.set_days(None)
+    profile.save_profile({"is_onboarded": True, **CONTACT})
+    at = AppTest.from_file(SETTINGS, default_timeout=30).run()
+    assert not at.exception, [e.message for e in at.exception]
+    notice = next(c.value for c in at.code if "Privacy notice from" in c.value)
+    assert "once your event is over" in notice and "days after your event" not in notice
+
+
+def test_records_point_to_the_egress_log_and_the_breach_runbook(offline_client):
+    profile.save_profile({"is_onboarded": True})
+    at = AppTest.from_file(SETTINGS, default_timeout=30).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("Egress log" in c.value for c in at.caption)   # page_link falls back outside navigation
+    if (ROOT / "docs" / "breach-response.md").exists():
+        assert any("Breach-response runbook" in e.label for e in at.expander)
+    else:
+        assert any("breach-response runbook will show here" in c.value for c in at.caption)

@@ -76,6 +76,7 @@ Subject: Personal data breach intimation – <your business name>
 
 Data Fiduciary: <your name / business name>, <address>, <email>, <phone>
 Date and time the breach happened (or was discovered): <dd Mon yyyy, hh:mm>
+Location: <where it happened, e.g. "parking area, Phoenix Mall, Pune">
 Description: <e.g. "A laptop holding my event-planning records was stolen from my car.">
 Nature and extent: <what kind of data: names, phone numbers, emails, addresses, payment details,
   guest lists; roughly how many people; whether children's data is included>
@@ -148,11 +149,11 @@ Hindi:
 
 क्या हुआ: <तारीख> को <संक्षिप्त विवरण, जैसे "मेरा काम का लैपटॉप चोरी हो गया">। मुझे इसकी जानकारी <तारीख> को मिली।
 
-कौन सी जानकारी शामिल है: <जैसे आपका नाम, फ़ोन नंबर, ईमेल और इवेंट की मेहमान सूची>।
+कौन सी जानकारी शामिल है: <जैसे आपका नाम, फ़ोन नंबर, ईमेल और इवेंट की मेहमान सूची>। <अगर यह सच है: "बैंक या कार्ड की कोई जानकारी इसमें नहीं थी।">
 
 आपके लिए इसका क्या मतलब हो सकता है: <जैसे मेरे या किसी वेंडर के नाम से अनचाहे कॉल या मैसेज आ सकते हैं>।
 
-मैंने क्या किया है: <जैसे Google अकाउंट की पहुँच हटाई, पुलिस में शिकायत की, भारत के डेटा संरक्षण बोर्ड को सूचित किया>।
+मैंने क्या किया है: <जैसे Google अकाउंट का एक्सेस हटाया, पुलिस में शिकायत की, भारत के डेटा संरक्षण बोर्ड को सूचित किया>।
 
 आप क्या कर सकते हैं: <जैसे इवेंट के लिए भुगतान माँगने वाले कॉल या मैसेज से सावधान रहें; किसी को भी भुगतान करने से पहले मुझसे <फ़ोन> पर पुष्टि करें>।
 
@@ -173,8 +174,8 @@ The Hindi template is a working translation; have a native speaker check it befo
 | Which destinations you allowed "Always" | Settings → Connections / privacy | `data/privacy.json` |
 | Google connection state; Disconnect buttons | Settings → **Connections** | `data/google/token.json` (moving to the OS keyring, COP-106) |
 | Privacy level (local only / ask / allow) | Settings → Account (change it with Re-run setup wizard) | `data/privacy.json`, profile |
-| Who is in which event, with consent and minor flag | Settings → **Privacy centre** (COP-108) | `data/bicholia.db` |
-| What was deleted by retention, and when (no personal data in the log) | Settings → Privacy centre (COP-97, COP-108) | `data/retention_log.jsonl` |
+| Who is in which event, with consent and minor flag | Settings → **Privacy centre** (COP-108, Sprint 8) | `data/bicholia.db` |
+| What was deleted by retention, and when (no personal data in the log) | Settings → **Data retention** (COP-97) | `data/retention_log.jsonl` |
 
 ## 7. Prevent the next one
 

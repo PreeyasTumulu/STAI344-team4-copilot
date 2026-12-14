@@ -5,7 +5,7 @@
 | **Ticket** | COP-94 |
 | **Owner** | Megh |
 | **Timebox** | 4 hours (actual: 3.5 hours) |
-| **Date** | 12 Dec 2026 |
+| **Date** | 12 Dec 2026, status updated 13 Dec |
 | **Status** | Draft, for the team to confirm at the S7 review (Mon 14 Dec) |
 
 > The "R14" number was used for the frontend spike (`R14-frontend-revamp.md`, COP-66). The
@@ -40,34 +40,34 @@ What follows from that framing:
 
 ## 3. Duty-by-duty mapping
 
-Status as of 12 Dec 2026. **Done** = merged on `main`. **S7** = ticket in the current sprint.
+Status as of 13 Dec 2026. **Done** = merged on `main`. **S7** = ticket in the current sprint.
 **Gap** = no ticket yet; proposed for Sprint 8.
 
 | Section | Duty (short) | Bicholia feature | Ticket | Owner | Status |
 |---|---|---|---|---|---|
 | s4 | Process only for a lawful purpose, with consent or a legitimate use | Event workspace is per event and per purpose; the people register records the basis for each person | COP-100 | Gayatri | S7 |
-| s5 | Notice before or at consent: what data, why, how to withdraw, how to complain | Client privacy notice generator (English and Hindi) in onboarding | COP-109 | Anton | S7 |
+| s5 | Notice before or at consent: what data, why, how to withdraw, how to complain | Client privacy notice generator (English and Hindi) in onboarding | COP-109 | Anton | Done |
 | s6(1)–(3) | Consent is free, specific, informed, unambiguous; limited to what is needed | Consent fields in the people register; data minimisation before any cloud call | COP-100, COP-96 | Gayatri, Megh | S7 |
-| s6(4)–(6) | Withdrawal as easy as giving consent; processing stops after withdrawal | Withdraw button in the register; withdrawn people are erased (COP-101) and redacted from cloud calls | COP-100, COP-101, COP-108 | Gayatri, Anton | S7 |
+| s6(4)–(6) | Withdrawal as easy as giving consent; processing stops after withdrawal | Withdraw button in the register; withdrawn people are erased (COP-101) and redacted from cloud calls | COP-100, COP-101, COP-108 | Gayatri, Anton | S7 (#84, #85 in review); UI in S8 |
 | s6(7)–(9) | Consent managers (optional) | Not used. A solo planner collects consent directly. Revisit if a consent-manager platform becomes common (Rule 4, from 13 Nov 2026). | – | – | Decided: not needed |
 | s7 | Legitimate uses without consent (e.g. a vendor contact who gave their details for the job) | Register field "basis: consent / legitimate use (s7(a))" | COP-100 | Gayatri | S7 |
 | s8(1) | Fiduciary stays responsible for processors' processing | Egress gate: nothing leaves without consent; audit log of every call | COP-61, COP-83 | Megh | Done |
 | s8(2) | Processors only under a valid contract | Settings note: adding a cloud API key means accepting that provider's terms; Google consent screen on connect | COP-108 (note), COP-104 | Anton, Preeyas | S7 |
 | s8(3) | Accuracy when data is used for a decision or shared | Extraction shows the source email next to each value; planner edits in the workspace | COP-56 | Preeyas | Done |
 | s8(4)–(5) | Technical and organisational measures; reasonable security safeguards | Local data folder; passcode for phone access; Streamlit and Ollama on localhost; Google tokens in the OS keyring; untrusted-text wrapping and hidden-text removal | COP-86, COP-106, COP-63 | Megh, Preeyas | Done (COP-86, COP-63); S7 (COP-106) |
-| s8(6) | Breach notice to the Board and each affected person | Breach-response runbook and notice templates | COP-98 | Megh | S7 |
-| s8(7) | Erase when the purpose is served or consent is withdrawn, and have processors erase | Retention setting and auto-delete N days after the event; erase per person and per event | COP-97, COP-101 | Megh, Gayatri | S7 |
-| s8(8) | Purpose "no longer served" after the prescribed time without contact | Same retention setting (default 90 days after the event) | COP-97 | Megh | S7 |
-| s8(9)–(10) | Publish a contact for questions; effective grievance redressal | Planner's grievance contact captured in onboarding and printed on the notice | COP-109 | Anton | S7 |
-| s8(11) | Keep logs, but only what is needed | Egress log keeps hosts only, no content; trace query text is cleared after N days, egress-log lines after 1 year (Rules: 1-year log retention) | COP-97 | Megh | S7 |
+| s8(6) | Breach notice to the Board and each affected person | Breach-response runbook and notice templates | COP-98 | Megh | Done |
+| s8(7) | Erase when the purpose is served or consent is withdrawn, and have processors erase | Retention setting and auto-delete N days after the event; erase per person and per event | COP-97, COP-101 | Megh, Gayatri | Per event: Done. Per person: S7 (#85 in review) |
+| s8(8) | Purpose "no longer served" after the prescribed time without contact | Same retention setting (default 90 days after the event) | COP-97 | Megh | Done |
+| s8(9)–(10) | Publish a contact for questions; effective grievance redressal | Planner's grievance contact captured in onboarding and printed on the notice | COP-109 | Anton | Done |
+| s8(11) | Keep logs, but only what is needed | Egress log keeps hosts only, no content; trace query text is cleared after N days, egress-log lines after 1 year (Rules: 1-year log retention) | COP-97 | Megh | Done |
 | s9(1) | Verifiable parental consent before processing a child's data | "Minor" flag on a person; the planner records the guardian's consent | COP-100 | Gayatri | S7 |
 | s9(3) | No tracking, behavioural monitoring or targeted ads at children | Bicholia does none of these. Minors' records are never sent to a cloud model, even redacted. | COP-96 | Megh | S7 |
 | s11 | Right to a summary of one's data and who it was shared with | Export per person: workspace rows, documents, plus the egress lines for that person's events | COP-101 | Gayatri | S7 |
-| s12 | Right to correction, completion, updating and erasure | Edit in the workspace pages; erase per person | COP-101, COP-108 | Gayatri, Anton | S7 |
-| s13 | Grievance redressal by the fiduciary, before going to the Board | Grievance contact on the notice; runbook section on answering requests | COP-109, COP-98 | Anton, Megh | S7 |
+| s12 | Right to correction, completion, updating and erasure | Edit in the workspace pages; erase per person | COP-101, COP-108 | Gayatri, Anton | S7 (#85 in review); UI in S8 |
+| s13 | Grievance redressal by the fiduciary, before going to the Board | Grievance contact on the notice; runbook section on answering requests | COP-109, COP-98 | Anton, Megh | Done |
 | s14 | Right to nominate someone to act on death or incapacity | Register field "nominee" (free text) | – | Gayatri | **Gap**: proposed S8 ticket |
 | s16 | Transfers outside India allowed unless the country is restricted by notification | Groq and OpenRouter serve from the US. No country is restricted yet. Redact before sending (COP-96); show the provider's country in the privacy prompt | COP-96 | Megh | S7 (redaction); **Gap**: country label, S8 |
-| Google copies | Gmail and Calendar data synced to the laptop are personal data too | Covered by export, erase and disconnect | COP-106 | Preeyas | S7 |
+| Google copies | Gmail and Calendar data synced to the laptop are personal data too | Covered by export, erase and disconnect | COP-106 | Preeyas | Not started, proposed for S8 |
 
 **Encryption at rest (s8(5)), our position (COP-112):** Bicholia does not encrypt its own database or files.
 It relies on full-disk encryption (FileVault or BitLocker), because a key kept by the app would sit on the
@@ -149,4 +149,4 @@ in the viva.
 
 - **Decided:** _pending: S7 review, Mon 14 Dec_
 - **Reason:**
-- **Follow-up tickets:** COP-95 to COP-109 (S7); s14 nominee and s16 country label (S8, to be created)
+- **Follow-up tickets:** COP-95 to COP-109 (S7); s14 nominee (COP-126) and s16 country label (COP-127)

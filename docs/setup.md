@@ -32,7 +32,7 @@ curl http://localhost:11434/api/tags
 
 ## 3. Pull the models
 
-The default models come from `config/models.yaml` (chosen in [R1](research/R1-local-models.md)). Pull all three (about 7 GB in total):
+The default models come from `config/models.yaml` (chosen in [R1](research/R1-local-models.md)). Pull all four (about 9.5 GB in total):
 
 ```bash
 ollama pull qwen2.5:7b
@@ -46,10 +46,15 @@ ollama pull llama3.2:3b
 ollama pull nomic-embed-text
 ```
 
+```bash
+ollama pull qwen3:4b-instruct
+```
+
 | Role | Model | Size | Used for |
 |---|---|---|---|
 | chat (default) | `qwen2.5:7b` | 4.7 GB | Copilot answers and workspace tool calls (confirmed in COP-80) |
 | chat (optional) | `qwen3:8b` | 5.1–8.0 GB | Higher-RAM option (`ollama pull qwen3:8b`, selectable in Settings) |
+| extract | `qwen3:4b-instruct` | 2.5 GB | Reading vendor emails: intent, amounts, due dates (COP-105) |
 | fast | `llama3.2:3b` | 2.0 GB | Quick tasks; also the low-RAM option for chat |
 | embed | `nomic-embed-text` | 0.3 GB | Document search (RAG) |
 

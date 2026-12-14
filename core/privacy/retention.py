@@ -147,29 +147,30 @@ def _remove_file(path: str, folder: Path) -> None:
 def _trim_egress_log(folder: Path, cutoff: datetime, erased: Sequence[str] = ()) -> int:
     """Drop lines older than `cutoff`. Lines of erased events stay (one-year rule) without their
     event ID, which is made from the title and can hold a name (COP-110)."""
+    from core.privacy import egress
+
     path = folder / "egress_log.jsonl"
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return 0
-    keep, changed = [], False
-    for line in lines:
+    with egress.get_gate()._lock:  # held from read to replace, so no line written in between is lost
         try:
-            entry = json.loads(line)
-            ts = datetime.fromisoformat(entry["ts"])
-            if erased and entry.get("event_id") in erased:
-                line, changed = json.dumps({**entry, "event_id": None}), True
-        except (ValueError, KeyError, TypeError):
-            keep.append(line)  # never drop a line we can't read
-            continue
-        if ts.tzinfo is None:
-            ts = ts.astimezone()
-        if ts >= cutoff:
-            keep.append(line)
-    dropped = len(lines) - len(keep)
-    if dropped or changed:
-        from core.privacy import egress  # the gate's lock: no line is written while we rewrite
-        with egress.get_gate()._lock:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return 0
+        keep, changed = [], False
+        for line in lines:
+            try:
+                entry = json.loads(line)
+                ts = datetime.fromisoformat(entry["ts"])
+                if erased and entry.get("event_id") in erased:
+                    line, changed = json.dumps({**entry, "event_id": None}), True
+            except (ValueError, KeyError, TypeError):
+                keep.append(line)  # never drop a line we can't read
+                continue
+            if ts.tzinfo is None:
+                ts = ts.astimezone()
+            if ts >= cutoff:
+                keep.append(line)
+        dropped = len(lines) - len(keep)
+        if dropped or changed:
             tmp = path.with_suffix(".tmp")
             tmp.write_text("".join(l + "\n" for l in keep), encoding="utf-8")
             tmp.replace(path)
