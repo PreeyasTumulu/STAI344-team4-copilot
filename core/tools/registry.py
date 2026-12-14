@@ -141,6 +141,9 @@ class ToolSpec:
     risk: ToolRisk
     description: str
     func: Callable[..., str]
+    # For ACTION tools: turn typed names into IDs before the user is asked to approve, so the card
+    # shows what will really change. Returns (args, {arg: "Name [id]"}, error message or None).
+    resolve: Optional[Callable[[dict], tuple]] = None
 
 
 def default_tools(include_legacy: bool = True) -> Dict[str, ToolSpec]:

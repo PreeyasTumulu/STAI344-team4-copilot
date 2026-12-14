@@ -88,7 +88,7 @@ def ollama_extractor(model: Optional[str] = None, base_url: Optional[str] = None
     from core.config import get_settings, role_model
 
     url = (base_url or get_settings().ollama_base_url).rstrip("/") + "/api/chat"
-    model = model or role_model("chat")
+    model = model or role_model("extract")
 
     def extract(system: str, user: str) -> EmailExtraction:
         body = {"model": model, "stream": False, "format": EmailExtraction.model_json_schema(),

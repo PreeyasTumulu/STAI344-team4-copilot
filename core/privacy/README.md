@@ -67,11 +67,68 @@ Google sync). The Traces page uses it to link a call to its answer.
 picked Keep it local), `blocked_ask` or `blocked_strict_local`. `get_gate().read_log()` returns the
 lines (COP-72 links to it, COP-83 charts it).
 
+## Redaction before cloud AI calls (COP-96)
+
+`core/privacy/redact.py`. When the planner allows a cloud model, the model only sees placeholders:
+
+| Kind | Example | Placeholder |
+|---|---|---|
+| Names of clients, vendor contacts, people in the register (full name and each part of 3+ letters) | Priya Mehta | `[PERSON_1]` |
+| Phone numbers (Indian mobiles, `+country` numbers) | +91 98765 43210 | `[PHONE_1]` |
+| Emails | priya.m@gmail.com | `[EMAIL_1]` |
+| UPI IDs | priya@okaxis | `[UPI_1]` |
+| IFSC codes | HDFC0001234 | `[IFSC_1]` |
+| Bank account numbers (9–18 digits, or groups of four) | 123456789012 | `[ACCOUNT_1]` |
+
+Other spellings count too (COP-111): phones split by dots, spaces or brackets, `name [at] mail [dot] com`,
+lower-case IFSC codes, curly apostrophes, hyphens or extra spaces in names, and each person in a name like
+"Nexus Ltd (Rajiv Sen)". Not recognised: nicknames, people who are not in the workspace, a name in another
+script than the one saved, and numbers written as words.
+
+- A full name is hidden in any case. A single first or last name is hidden only when capitalised, because
+  many names are also everyday words ("may", "diya", "pooja"). So a first name typed in lower case, as in
+  "call priya", does reach the cloud model. Each spelling comes back exactly as it was typed.
+- The agent's cloud models are wrapped in `RedactingModel` (`core/llm/agent_model.py`). The graph keeps
+  one `Redactor` per run, so a value gets the same placeholder in every step. The answer, the tool
+  arguments and the stored messages get the real values back, locally.
+- `OpenAICompatibleClient.generate` (`core/llm/cloud.py`) does the same for a single prompt.
+- The privacy prompt carries `redacted_preview`: the question (and tool results) exactly as they will be
+  sent. Chat shows it under "Exactly what will be sent".
+- A request that names a person marked as a **minor** (full name) is never sent, not even redacted
+  (`MinorDataBlocked`, DPDP s9). The local model can still answer.
+- The mapping stays in memory for the run and is dropped when it ends. It is never logged.
+- Names come from `redact.people()`: clients and vendor contacts today; the people register (COP-100)
+  adds guests and the minor flag through `WorkspaceStore.list_people()`.
+- While a cloud answer streams, the text has placeholders; the final answer has the real values.
+
 ## Still on their own HTTP path
 
 The Google Calendar and Gmail connectors (`core/integrations/`) use google-auth's
 `AuthorizedSession`. COP-71 moves them onto the gate as destination `google`. Until then they
 are listed in `PENDING` in `evals/test_egress.py`.
+
+## Retention and auto-delete (COP-97)
+
+`core/privacy/retention.py`, run once when the app starts and from Settings → Privacy centre → Data retention.
+
+- **Events:** erased N days after the event date (default 90; 30/90/180/365 or "never", which
+  Settings warns against). Erasing removes the event's tasks, assignments, payments, notes, timeline,
+  weather cache and document chunks, and the client if no other event uses them
+  (`WorkspaceStore.erase_event`, `VectorStore.delete_event`). Vendors stay.
+- **Files:** a document is deleted only if it is inside the data folder. PDFs are indexed in place,
+  so originals anywhere else (the planner's folders, the repo) are never touched.
+- **Traces:** question text and tool arguments older than N days are cleared; the numbers stay.
+  An erased event's traces are cleared at once, whatever their age (`TraceStore.forget_event`).
+- **Egress log:** lines older than one year are dropped, whatever N is (DPDP Rules: one year of logs).
+  Lines of an erased event stay, without their event ID (IDs are made from titles).
+- **Log:** each clean-up that removed something appends counts to `retention_log.jsonl`, never an
+  event ID, title or name.
+- **Proof (COP-110):** `evals/test_erasure.py` puts a made-up name in every store, erases the event and
+  searches the raw bytes of every file in the data folder. Rows are deleted with SQLite's
+  `secure_delete` on, because a plain `DELETE` leaves the text readable in the file. Rows deleted
+  before this change are not overwritten until SQLite reuses their space. Still open: the Gmail and
+  Calendar copies (COP-106) and erase/export of one person (COP-101).
+- Files: `retention.json` (`{"days": 90}`), `retention_log.jsonl`, both in the data folder.
 
 ## Client privacy notice (COP-109)
 
@@ -84,3 +141,29 @@ Client privacy notice shows it; the business name and grievance contact are aske
 onboarding. Each wording gets a version ID (`notice_version`), recorded in
 `data/privacy_notices.json` by `NoticeRegister`, so a consent record can name the notice given.
 The Hindi wording should be checked by a native speaker before clients see it.
+
+## Ollama exposure check (COP-92)
+
+Ollama has no password. `ollama_exposure.check()` warns in Settings → Local models when
+`OLLAMA_BASE_URL` is not this laptop, or when the Ollama port accepts connections on one of the
+laptop's own network addresses (`OLLAMA_HOST=0.0.0.0`). The probe, `egress.own_port_open()`, opens
+and closes a connection to the laptop itself and sends nothing.
+
+## Disk encryption (COP-112)
+
+Bicholia does not encrypt its own files: the workspace database, documents and logs are plain files
+in the data folder. Our position for DPDP s8(5) is to rely on full-disk encryption (FileVault on
+macOS, BitLocker on Windows) and to tell the planner when it is off. `disk_encryption.status()` asks
+the operating system and returns `on`, `off` or `unknown`; Settings → Privacy centre → Disk encryption shows
+it. On Windows the check needs administrator rights, so a normal start shows "could not check".
+Encrypting the database itself is not done: the key would sit on the same disk.
+
+## Privacy centre (COP-108)
+
+Settings groups the planner-facing DPDP panels under one **Privacy centre** heading, in this order:
+Data retention (COP-97), Client privacy notice (COP-109), Disk encryption (COP-112), and Records
+(a link to the egress log on the Traces page, and the breach-response runbook from COP-98,
+`docs/breach-response.md`, shown in an expander). The notice is built from the profile plus the live
+retention setting (`retention.get_days()`), so it states the period the clean-up actually uses,
+and changing the period records a new notice version. The consent register and the export and
+erase buttons moved to Sprint 8 with COP-100 and COP-101.

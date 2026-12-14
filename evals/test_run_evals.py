@@ -173,13 +173,13 @@ def test_core_datasets_have_ten_cases():
 
 
 def test_planner_tools_set_matches_cop62():
-    """33 cases over the seed workspace (30 COP-62 + 3 COP-78 timeline), 5 that should ask which event,
+    """35 cases over the seed workspace (30 COP-62 + 3 COP-78 + 2 COP-102), 6 that should ask which event/payment,
     every case says whether confirmation is required, and every expected tool and ID exists."""
     from core.tools import ToolRisk, default_tools
     tools = default_tools()
     cases = load_dataset(os.path.join(os.path.dirname(__file__), "datasets", "planner_tools.jsonl"))
-    assert len(cases) == 33
-    assert sum(1 for c in cases if c.get("should_ask")) == 5
+    assert len(cases) == 35
+    assert sum(1 for c in cases if c.get("should_ask")) == 6
     seed = {"evt_mehta_wedding", "evt_nexus_gala", "evt_kapoor_50th"}
     for c in cases:
         assert isinstance(c["requires_confirmation"], bool), c["id"]
@@ -292,7 +292,7 @@ def test_summary_and_table_report_accuracy():
 
 
 def test_action_tools_include_the_workspace_writes():
-    assert {"assign_vendor", "add_task", "update_assignment_status"} <= set(run_evals.action_tool_names())
+    assert {"assign_vendor", "add_task", "update_assignment_status", "mark_payment_paid"} <= set(run_evals.action_tool_names())
 
 
 def test_main_compare_prints_before_after(tmp_path, capsys):

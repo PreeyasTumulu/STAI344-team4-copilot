@@ -21,6 +21,9 @@ from core.tools.workspace_tools import (
     ListTimelineInput,
     AddTimelineItemInput,
     MoveTimelineItemInput,
+    MarkPaymentPaidInput,
+    ListPeopleInput,
+    GetPersonInput,
 )
 
 __all__ = [
@@ -43,4 +46,7 @@ __all__ = [
     "ListTimelineInput",
     "AddTimelineItemInput",
     "MoveTimelineItemInput",
+    "MarkPaymentPaidInput",
+    "ListPeopleInput",
+    "GetPersonInput",
 ]

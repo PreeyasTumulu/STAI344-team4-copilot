@@ -6,9 +6,9 @@
 | **Team** | Team 4444 – Preeyas Tumulu (Scrum Master), Gayatri Tyagi, Megh Vyas, Anton Raj |
 | **Jira** | Space "AI Copilot (Team 4444)", key `COP` |
 | **Repo** | https://github.com/PreeyasTumulu/STAI344-team4-copilot |
-| **Status** | v0.2 – Bicholia pivot after the mid-term (COP-53), adopted at Sprint 5 planning (23 Nov 2026) |
+| **Status** | v0.3 – DPDP compliance added (COP-95, 12 Dec 2026); v0.2 Bicholia pivot adopted at Sprint 5 planning (23 Nov 2026) |
 | **Owner** | Scrum Master (changes only via a ticketed PR) |
-| **Last updated** | 2 Dec 2026 |
+| **Last updated** | 12 Dec 2026 |
 
 > **What changed in v0.2.** At the mid-term demo the faculty said the copilot had no specific
 > target user. We now build for **one user: the solo or small-team event planner**, and the
@@ -77,6 +77,10 @@ Example day for Riya (persona):
 5. **Works on the phone** through the laptop, over the home network or Tailscale.
 6. **Customisable** by the planner: widgets, themes, event types, vendor fields, privacy level.
 7. Traceable and safe, as before: metrics on every answer, confirmation before any action.
+8. **DPDP compliant by design.** The planner is the Data Fiduciary under the Digital Personal Data
+   Protection Act 2023. Bicholia gives them notice, consent, export, erase, retention and a breach
+   runbook, and treats cloud AI and Google as processors behind the egress gate. Designed for
+   compliance, not certified. Duty-by-duty mapping in [R14 DPDP](research/R14-dpdp.md).
 
 ### Non-goals (this term)
 - Multi-user server, cloud hosting, client portal, ticketing or online payments.
@@ -110,6 +114,14 @@ Priority: **P0** = core of the pivot, needed for end-term; **P1** = end-term if 
 | F5 | Weather for outdoor events in the brief (public web only) | P2 | Preeyas | S6 | COP-76 |
 | X1 | Evaluation harness, planner eval set, red-team suite | P0 | Megh | S5–S6 | COP-62, COP-63 |
 | X2 | Observability: traces + egress dashboard | P1 | Megh + Anton | S6 | COP-81, COP-83 |
+| **D1** | **People and consent register**: notice, consent, withdrawal, minor flag (s4–s7, s9) | P0 | Gayatri | S7 | COP-100 |
+| **D2** | **Export and erase** per person and per event (s11, s12, s8(7)) | P0 | Gayatri | S7 | COP-101 |
+| **D3** | **Redact personal data before any cloud AI call**; minors never sent (s4, s9, s16) | P0 | Megh | S7 | COP-96 |
+| **D4** | **Retention and auto-delete** N days after the event (s8(7), s8(8)) | P0 | Megh | S7 | COP-97 |
+| **D5** | **Breach-response runbook** and notice templates (s8(6)) | P0 | Megh | S7 | COP-98 |
+| **D6** | **Privacy centre in Settings**: register, export and erase, retention | P0 | Anton | S7 | COP-108 |
+| **D7** | **Grievance contact and client privacy notice** (English and Hindi) (s5, s8(10), s13) | P0 | Anton | S7 | COP-109 |
+| **D8** | **Google tokens in the OS keyring**; Gmail and Calendar copies covered by export, erase and disconnect (s8(5)) | P0 | Preeyas | S7 | COP-106 |
 | ~~F3~~ | ~~Computer automation~~ | Dropped | – | – | R6 kept for reference |
 | ~~F7~~ | ~~Spotify~~ | Dropped | – | – | – |
 
@@ -377,6 +389,10 @@ Full rules L1–L8 in [R13 §2](research/R13-local-first-architecture.md#2-rules
 - Text from emails, documents and web pages is wrapped as untrusted data; it can never trigger a tool.
 - Phone access only over the home network or Tailscale; Ollama never exposed; passcode for
   non-localhost requests.
+- **DPDP Act 2023.** The planner is the Data Fiduciary; cloud AI and Google are processors that are
+  only reached through the egress gate; the team never holds user data. Every duty (s4–s16) is
+  mapped to a feature, ticket and owner in [R14 DPDP](research/R14-dpdp.md) (COP-94). Features D1–D8
+  in section 3. Most duties apply from 13 May 2027 (DPDP Rules 2025).
 
 ## 8. Quality: evaluation and Definition of Done
 
@@ -420,6 +436,7 @@ Every major choice starts with a **timeboxed research spike** (4–8 h). Output:
 | R8 | Google Calendar + Gmail access for a local app (re-scoped) | Preeyas | S5 (COP-54) |
 | R14 | Frontend revamp: stack and mock-up vote | Anton | S5 (COP-66) |
 | R1b | Re-test local models on the workspace tools | Gayatri | S5 (COP-60) |
+| R14 (DPDP) | DPDP Act 2023: each duty mapped to a feature, owner and status ([R14-dpdp.md](research/R14-dpdp.md); the number was reused) | Megh | S7 (COP-94) |
 
 ## 10. Team and ownership
 
@@ -436,7 +453,7 @@ Every member owns features end-to-end (research → build → evals → docs) an
 
 ## 11. Roadmap
 
-Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2 Dec; Sprint 6 is 1 week (30 Nov–7 Dec).
+Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2 Dec. Sprints 6–8 are 1 week each; the viva is on 23 Dec.
 
 | Sprint | Dates | Goal | Main outcomes |
 |---|---|---|---|
@@ -446,7 +463,10 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 | S4 | 3–10 Nov | Mid-term baseline | Chat on the new graph, RAG v1, Groq/OpenRouter, fallbacks, app shell (done; closed 22 Nov) |
 | – | 16–22 Nov | Mid-term demo and feedback | Feedback: pick one target user → Bicholia pivot |
 | S5 | 23 Nov–2 Dec | Bicholia pivot | Workspace data model + tools, Google Calendar + Gmail, per-event documents, events and vendors pages, phone access (closed 2 Dec, 42 pts; 7 tickets carried to S6) ([S5.md](sprints/S5.md)) |
-| **S6** | **30 Nov–7 Dec** | **End-term** | S5 carry-overs (egress gate, evals, prompt v3, shell, Today widgets, Connections), onboarding + customisation, timeline, observability, demo script, final report ([S6.md](sprints/S6.md)) |
+| S6 | 30 Nov–7 Dec | End-term | S5 carry-overs (egress gate, evals, prompt v3, shell, Today widgets, Connections), onboarding + customisation, timeline, observability, demo script, final report ([S6.md](sprints/S6.md)) |
+| **S7** | **8–14 Dec** | **DPDP compliance** | R14 DPDP mapping, people and consent register, export and erase, redaction before cloud calls, retention, breach runbook, privacy centre, Google tokens in the keyring; branch protection ([S7.md](sprints/S7.md)) |
+| **S8** | **15–22 Dec** | **Viva readiness** | S7 carry-overs, the R14 gaps (s14 nominee, s16 provider country), final report and demo updated for DPDP, rehearsal |
+| – | **23 Dec** | **Viva** | Final demo and viva |
 
 ## 12. Risks
 
@@ -467,9 +487,13 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 1. **[DECIDE]** Mock-up direction A, B or C (COP-66, Anton; the vote planned for Wed 25 Nov has
    not happened yet). The stack stays Streamlit.
 2. **[DECIDED — COP-80]** Keep `qwen2.5:7b` as the default `chat` model (`config/models.yaml`), with `qwen3:8b` listed as an optional higher-RAM upgrade. Across COP-60 (`100%` tool choice, `95%` arg acc, `5.2 GB` RAM) and the 30-case COP-62 planner tool eval with prompt v3 (`22/30 = 73%`, `94%` argument accuracy when tool matched, `87%` confirmation accuracy, `0.31 s` median TTFT vs `llama3.2:3b` at `10/30 = 33%` / `6.48 s` TTFT), `qwen2.5:7b` delivers fast first-token latency and fits comfortably in 16 GB laptop RAM.
-3. **[DECIDE]** End-term date and whether S6 is the last sprint.
+3. **[DECIDED — S7 planning, 8 Dec]** The end-term demo was at the end of S6. Two more sprints
+   follow: S7 (8–14 Dec, DPDP compliance) and S8 (15–22 Dec, viva readiness). The viva is on 23 Dec.
 4. **[DECIDE]** Currency and locale defaults for the demo (INR / en-IN proposed).
 5. Can we get real (anonymised) vendor emails and contracts from a planner for the eval set?
+6. **[PROPOSED — COP-105]** Email extraction has its own `extract` role, `qwen3:4b-instruct`: 19/20
+   emails fully right with prompt v2, against 13/20 on the chat model `qwen2.5:7b`. Agreed when the
+   team merges the COP-105 pull request.
 
 ## Changelog
 | Version | Date | Ticket | Change |
@@ -479,3 +503,5 @@ Sprints 1–4 were 1 week. Sprint 5 was planned as 2 weeks and closed early on 2
 | 0.2.1 | 30 Nov 2026 | COP-53 | Adopted at Sprint 5 planning; W1 tables and statuses match the COP-57 code; Streamlit 1.67 and R14 linked; accent is per install |
 | 0.2.2 | 2 Dec 2026 | COP-74 | Sprint 5 closed, Sprint 6 (30 Nov–7 Dec) in the roadmap; S6 tickets linked in the feature and spike tables |
 | 0.2.3 | 7 Dec 2026 | COP-80 | Closed Open Question #2: confirmed `qwen2.5:7b` as default chat model with `qwen3:8b` optional alternative |
+| 0.3 | 12 Dec 2026 | COP-95 | DPDP compliance: goal 8, features D1–D8, §7 privacy links R14 DPDP, R14 DPDP in §9, roadmap S7–S8 and the 23 Dec viva, open question 3 decided |
+| 0.3.1 | 14 Dec 2026 | COP-105 | Open question 6: separate `extract` model role for vendor emails |
