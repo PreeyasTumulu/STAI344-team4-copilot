@@ -71,3 +71,15 @@ class TestRagAccuracyAndLatencyImprovements(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_real_pdf_without_blank_lines_is_split_into_small_chunks():
+    from pathlib import Path
+
+    from core.rag.chunker import chunk_document_pages
+    from core.rag.parser import extract_text_from_pdf
+
+    pages = extract_text_from_pdf(str(Path(__file__).parent / "datasets" / "rag_docs" / "prd.pdf"))
+    chunks = chunk_document_pages("prd.pdf", pages)
+    assert len(chunks) > len(pages)
+    assert max(len(c["raw_text"]) for c in chunks) <= 1100  # 900, plus one carried-over overlap piece

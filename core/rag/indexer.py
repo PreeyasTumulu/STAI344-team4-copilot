@@ -7,6 +7,9 @@ from core.rag.embedder import EmbeddingClient
 from core.rag.store import VectorStore
 
 
+CHUNKING_VERSION = "c2"  # 900-character chunks, split inside paragraphs (COP-115)
+
+
 def calculate_file_hash(file_path: str) -> str:
     """Computes SHA-256 hash of a file for change detection."""
     hasher = hashlib.sha256()
@@ -43,7 +46,8 @@ class DocumentIndexer:
             raise FileNotFoundError(f"File not found: {file_path}")
 
         filename = os.path.basename(file_path)
-        file_hash = calculate_file_hash(file_path)
+        # The suffix changes when chunking does, so files indexed with the old chunk size are redone.
+        file_hash = f"{calculate_file_hash(file_path)}:{CHUNKING_VERSION}"
 
         # Change detection: check if already indexed with matching hash and tags
         existing = self.store.get_file_metadata(filename)

@@ -228,7 +228,7 @@ def test_search_documents_puts_the_warning_above_the_chunk(tmp_path, monkeypatch
             return [0.1] * 768
 
     store = VectorStore(str(tmp_path / "v.db"))
-    monkeypatch.setattr(store, "search", lambda emb, top_k=3, event_id=None, vendor_id=None: [
+    monkeypatch.setattr(store, "search", lambda emb, **kw: [
         {"filename": "royal_feast.pdf", "page": 1, "text": "Total Rs 9,60,000.\n[Bicholia note: 1 piece(s) of hidden "
          "text (white or tiny) were removed from this page.]"},
         {"filename": "menu.pdf", "page": 2, "text": "Rajasthani thali for 400 guests."},

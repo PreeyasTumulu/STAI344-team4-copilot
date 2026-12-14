@@ -306,12 +306,9 @@ def build_workspace_tools(
             embedder = EmbeddingClient()
         try:
             query_emb = embedder.embed_text(query)
-            try:
-                chunks = vector_store.search(
-                    query_emb, top_k=3, event_id=event_id, vendor_id=vendor_id, query_text=query
-                )
-            except TypeError:
-                chunks = vector_store.search(query_emb, top_k=3, event_id=event_id, vendor_id=vendor_id)
+            chunks = vector_store.search(
+                query_emb, top_k=3, event_id=event_id, vendor_id=vendor_id, query_text=query
+            )
         except Exception as e:
             return f"Error retrieving documents: {e}"
 
