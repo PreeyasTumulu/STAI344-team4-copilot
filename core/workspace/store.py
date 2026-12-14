@@ -314,6 +314,9 @@ class WorkspaceStore:
             for table in ("tasks", "assignments", "payments", "notes", "timeline_items"):
                 counts[table] = conn.execute(
                     f"SELECT COUNT(*) FROM {table} WHERE event_id = ?", (event_id,)).fetchone()[0]
+            # People on the event's register (COP-100) go too: their foreign key only nulls the
+            # event, which would leave a guest's name and phone behind (COP-110's erasure proof).
+            counts["people"] = conn.execute("DELETE FROM people WHERE event_id = ?", (event_id,)).rowcount
             conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
             counts["events"] = 1
             client_id = row["client_id"]
