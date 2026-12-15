@@ -26,6 +26,11 @@ on the laptop. The phone only gets the rendered page, over Tailscale.
 **Never use `tailscale funnel`.** Funnel puts the app on the public internet. `serve` keeps it
 inside your tailnet. Turn sharing off with `tailscale serve --https=443 off`.
 
+**Voice input (COP-125) works on the phone through this `https://` address.** Browsers only open
+the microphone on HTTPS pages or on `localhost`, so the mic in Chat also needs `serve`. The phone
+records the clip and sends it to the laptop over the tailnet. The laptop turns it into text and the
+clip goes no further.
+
 Plain home Wi-Fi (`http://<laptop-ip>:8501`) no longer works, on purpose: the server only listens
 on localhost. Use Tailscale on the home network too. It is free for personal use.
 
