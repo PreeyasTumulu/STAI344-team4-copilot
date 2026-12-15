@@ -35,47 +35,23 @@ Built for **STAI344 Software & AI Project Management** with **Ollama** (local mo
 
 ## Quick start
 
-Needs Python 3.10+ and [Ollama](https://ollama.com/download) running. Full steps in [docs/setup.md](docs/setup.md).
+Needs Python 3.10+ (3.11 recommended) and [Ollama](https://ollama.com/download) running. One command pulls the models, installs everything and loads the demo workspace (made-up people and events). Full steps in [docs/setup.md](docs/setup.md).
 
-```bash
-ollama pull qwen2.5:7b
-```
-
-```bash
-ollama pull llama3.2:3b
-```
-
-```bash
-ollama pull nomic-embed-text
-```
-
-```bash
-ollama pull qwen3:4b-instruct
-```
-
-Set up the venv, install the requirements and run the tests in one command:
+Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\dev_setup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-On macOS or Linux:
+macOS or Linux:
 
 ```bash
-sh scripts/dev_setup.sh
+sh scripts/setup.sh
 ```
 
-Then, with the venv active:
+Then run the command it prints, which is `BICHOLIA_DATA_DIR=data/demo .venv/bin/streamlit run app/main.py` (on Windows `$env:BICHOLIA_DATA_DIR="data\demo"; .venv\Scripts\streamlit run app\main.py`).
 
-```bash
-streamlit run app/main.py
-```
-
-Run the tests again later:
-
-```bash
-pytest evals/ -v
-```
+For development, `scripts/dev_setup.ps1` / `dev_setup.sh` also run the unit tests, and `pytest evals/ -v` runs them again later.
 
 ## Current project structure
 
