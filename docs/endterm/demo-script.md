@@ -117,8 +117,8 @@ Show the evaluation table, then say plainly what is not done (report section 8).
 ## 6. Recording (COP-123)
 
 The recording follows the running order above and adds one section, about 1:30, after Privacy (Megh).
-The live demo can skip it if time is short. It needs #84 (people register), #85 (export and erase)
-and #93 (minors) merged; #92 (Privacy centre) is already in.
+The live demo can skip it if time is short. Everything it shows is on main, except the export and
+erase buttons, which come with the COP-108-export-erase-ui branch.
 
 ### Privacy centre and the people register (Anton)
 
@@ -130,7 +130,8 @@ and #93 (minors) merged; #92 (Privacy centre) is already in.
 4. **Add a person**, tick Minor, no guardian, Save: refused, with what's still needed. Pick Sunita, consent
    Form, today's date: saved.
 5. **Events → Sunita's Golden Jubilee Birthday → People** tab: the badge shows there too.
-6. **Export and erase**: export one person's data, then erase them; show they are gone.
+6. **Export or erase someone's data** (same panel): pick Kabir Sharma, download the JSON, tick the box and
+   Erase. He is gone from the list, and the erasure log keeps only counts.
 7. Back in **Chat**, ask about Aria with cloud on: the answer says she is marked as a minor and nothing is sent.
 
 > "A child's details need a guardian's recorded consent before they can be saved, and they never reach a
