@@ -49,6 +49,10 @@ ollama pull llama3.2:3b
 ollama pull nomic-embed-text
 ```
 
+```bash
+ollama pull qwen3:4b-instruct
+```
+
 Set up the venv, install the requirements and run the tests in one command:
 
 ```powershell

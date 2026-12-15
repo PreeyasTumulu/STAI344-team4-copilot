@@ -20,7 +20,7 @@ import yaml
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 RAG_DOCS_DIR = os.path.join(REPO_ROOT, "evals", "datasets", "rag_docs")
-PROMPT_PATH = os.path.join(REPO_ROOT, "prompts", "rag_v1.yaml")
+PROMPT_PATH = os.path.join(REPO_ROOT, "prompts", "rag_v2.yaml")
 
 NOT_FOUND_MARKERS = (
     "couldn't find", "could not find", "can't find", "cannot find", "not in your documents",
@@ -69,7 +69,7 @@ def rag_runner(client, embedder=None, db_path: Optional[str] = None, top_k: int 
 
     def run(case: Dict[str, Any]) -> Dict[str, Any]:
         start = time.perf_counter()
-        chunks = store.search(embedder.embed_text(case["input"]), top_k=top_k)
+        chunks = store.search(embedder.embed_text(case["input"]), top_k=top_k, query_text=case["input"])
         result = client.generate(build_prompt(case["input"], chunks), system_prompt)
         latency_ms = (time.perf_counter() - start) * 1000
         metrics = result.get("metrics") or {}

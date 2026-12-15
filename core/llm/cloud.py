@@ -10,6 +10,9 @@ AppSettings and are never logged, printed or put in an error message.
 
 Every call goes through the egress gate (COP-61): without the user's OK for this provider
 ("Allow once" or "Always"), generate() returns a consent error and sends nothing.
+
+Personal data is redacted before it is sent and restored in the answer (COP-96,
+core/privacy/redact.py). A prompt that names a minor is not sent at all.
 """
 import json
 import time
@@ -17,7 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from core.config import AppSettings, CloudProviderConfig, cloud_enabled, get_settings, load_cloud_config
 from core.llm.base import RateLimitError, SlidingWindowLimiter, estimate_tokens, make_result
-from core.privacy import egress
+from core.privacy import egress, redact
 
 CONNECT_TIMEOUT_SECONDS = 10
 
@@ -110,8 +113,11 @@ class OpenAICompatibleClient:
         except RateLimitError as e:
             return self._error(str(e))
 
-        messages = ([{"role": "system", "content": system_prompt}] if system_prompt else [])
-        messages.append({"role": "user", "content": prompt})
+        redactor = redact.current() or redact.Redactor(redact.people())
+        if redactor.mentions_minor(prompt) or redactor.mentions_minor(system_prompt):
+            return self._error(str(redact.MinorDataBlocked(self.provider)))
+        messages = ([{"role": "system", "content": redactor.redact(system_prompt)}] if system_prompt else [])
+        messages.append({"role": "user", "content": redactor.redact(prompt)})
 
         start = time.perf_counter()
         elapsed_ms = lambda: (time.perf_counter() - start) * 1000
@@ -158,7 +164,7 @@ class OpenAICompatibleClient:
                             first_token = time.perf_counter() - start
                         parts.append(content)
 
-            text = "".join(parts)
+            text = redactor.restore("".join(parts))
             if not text:
                 return self._error(
                     f"{self.label} returned an empty answer. The model may have spent its "
