@@ -134,7 +134,9 @@ if min_rating != "All Ratings":
 
 st.markdown(f"**Showing {len(filtered_vendors)} vendor(s)**")
 
-if not filtered_vendors:
+if not all_vendors:
+    st.info("No vendors yet. Add your first one under ➕ Add New Vendor above.")
+elif not filtered_vendors:
     st.info("No vendors match your search filters.")
 else:
     for vendor in filtered_vendors:
