@@ -2,16 +2,28 @@ import re
 from typing import List, Dict, Any
 
 
+def _split_long(text: str, limit: int) -> List[str]:
+    """Pieces no longer than `limit`: by line, then by sentence, then at a space. PDF text often
+    has no blank lines, so paragraphs alone leave a whole page as one chunk (COP-115)."""
+    if len(text) <= limit:
+        return [text]
+    for pattern in (r"\n", r"(?<=[.!?;])\s+", r"\s+"):
+        parts = [p.strip() for p in re.split(pattern, text) if p.strip()]
+        if len(parts) > 1:
+            return [piece for part in parts for piece in _split_long(part, limit)]
+    return [text[i:i + limit] for i in range(0, len(text), limit)]
+
+
 def chunk_document_pages(
     filename: str,
     pages: List[Dict[str, Any]],
-    target_chunk_chars: int = 1800,
-    overlap_chars: int = 350,
+    target_chunk_chars: int = 900,
+    overlap_chars: int = 180,
 ) -> List[Dict[str, Any]]:
     """Chunks extracted PDF pages with section/page attribution.
 
     Each chunk is prefixed with: `[Source: {filename} | Page: {page}]`
-    Target chunk size: ~500 tokens (~1800 characters) with ~100 token overlap (~350 characters).
+    Target chunk size: ~225 tokens (900 characters) with ~45 token overlap (180 characters) (COP-115).
     """
     chunks = []
     chunk_index = 0
@@ -35,7 +47,8 @@ def chunk_document_pages(
             continue
 
         # Split long page text into paragraphs or sentences
-        paragraphs = re.split(r"\n\s*\n", text)
+        paragraphs = [piece for para in re.split(r"\n\s*\n", text)
+                      for piece in _split_long(para.strip(), target_chunk_chars)]
         current_chunk = []
         current_len = 0
 
@@ -45,7 +58,7 @@ def chunk_document_pages(
                 continue
 
             if current_len + len(para) + 1 > target_chunk_chars and current_chunk:
-                combined_text = "\n\n".join(current_chunk)
+                combined_text = "\n".join(current_chunk)
                 header = f"[Source: {filename} | Page: {page_num}]\n"
                 chunks.append({
                     "chunk_id": f"{filename}_{page_num}_{chunk_index}",
@@ -69,7 +82,7 @@ def chunk_document_pages(
                 current_len += len(para) + 2
 
         if current_chunk:
-            combined_text = "\n\n".join(current_chunk)
+            combined_text = "\n".join(current_chunk)
             header = f"[Source: {filename} | Page: {page_num}]\n"
             chunks.append({
                 "chunk_id": f"{filename}_{page_num}_{chunk_index}",

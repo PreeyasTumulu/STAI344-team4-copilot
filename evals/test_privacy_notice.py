@@ -249,7 +249,7 @@ def test_settings_groups_the_privacy_panels_under_the_privacy_centre(offline_cli
     assert not at.exception, [e.message for e in at.exception]
     assert any("Privacy centre" in h.value for h in at.header)
     names = _subheaders(at)
-    centre = ["Data retention", "Client privacy notice", "Disk encryption", "Records"]
+    centre = ["Data retention", "Client privacy notice", "People and guardians", "Disk encryption", "Records"]
     positions = [names.index(n) for n in centre]
     assert positions == list(range(positions[0], positions[0] + len(centre)))  # together, in this order
     assert names.index("Connections") < positions[0] < names.index("Appearance")

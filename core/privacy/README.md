@@ -167,3 +167,14 @@ Data retention (COP-97), Client privacy notice (COP-109), Disk encryption (COP-1
 retention setting (`retention.get_days()`), so it states the period the clean-up actually uses,
 and changing the period records a new notice version. The consent register and the export and
 erase buttons moved to Sprint 8 with COP-100 and COP-101.
+
+## Children's data (COP-121)
+
+`minors.py` holds the DPDP s9 rule for the people register (COP-100): a person marked as a minor is
+saved only with a guardian (an adult in the register who has not withdrawn, or a typed name and a
+phone or email) and the guardian's consent (how and when). `problems()` names what is missing; the
+Privacy centre's **People and guardians** panel refuses to save until it returns nothing. Minors carry
+a badge (`label()`, `badges()`) in the Privacy centre and on the Events page's People tab, and a
+timeline item that names a minor by full or first name is badged too (`minors_named_in()`). Cloud
+prompts are covered by the redaction in COP-96: `redact.people()` reads `is_minor` from the register,
+and a minor's full name stops the call (`evals/test_minors.py` proves it on the seeded register).
