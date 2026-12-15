@@ -24,6 +24,8 @@ pydantic-ai-slim[openai]==2.62.0
 # Google Calendar and Gmail (R8, COP-55/56). Plain REST through google-auth; not
 # google-api-python-client, whose google-api-core needs protobuf >= 6 (Streamlit 1.32 needs < 5)
 google-auth-oauthlib==1.5.0
+# Google tokens live in the OS keyring (COP-106); Windows Credential Manager, macOS Keychain
+keyring>=24,<26
 
 # Testing
 pytest==8.1.1

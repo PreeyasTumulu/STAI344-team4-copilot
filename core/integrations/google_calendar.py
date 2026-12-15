@@ -14,12 +14,15 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Protocol
 
 from pydantic import BaseModel, Field
 
+from core.integrations import google_auth
+from core.privacy import subject
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.store import WorkspaceStore
 
@@ -57,15 +60,15 @@ def connect(client_file: Path = CLIENT_FILE, token_file: Path = TOKEN_FILE) -> S
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    creds = Credentials.from_authorized_user_file(str(token_file), SCOPES) if token_file.exists() else None
+    saved = google_auth.load("calendar", token_file)
+    creds = Credentials.from_authorized_user_info(json.loads(saved), SCOPES) if saved else None
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())  # invalid_grant here = token revoked or 7-day Testing limit (R8 §5.3)
     elif not creds or not creds.valid:
         if not client_file.exists():
             raise CalendarError(f"No OAuth client file at {client_file}. See docs/google-setup.md.")
         creds = InstalledAppFlow.from_client_secrets_file(str(client_file), SCOPES).run_local_server(port=0)
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(creds.to_json())
+    google_auth.save("calendar", token_file, creds.to_json())
     return AuthorizedSession(creds)
 
 
@@ -84,6 +87,51 @@ def _utc(dt: datetime) -> str:
 def _words(text: str) -> set[str]:
     stop = {"the", "and", "for", "with", "call", "meeting", "a", "an", "of", "to", "at", "on"}
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in stop}
+
+
+class _CalendarHook:
+    """Export and erase for the local calendar copy, called by core.privacy.subject (COP-106).
+
+    Calendar entries have no attendee list, so a person is matched by their name in the title.
+    """
+    name = "google_calendar"
+
+    def __init__(self, store: WorkspaceStore):
+        self.store = store
+
+    def _where(self, person: Any) -> tuple:
+        name = (person.name or "").strip().lower()
+        return ("instr(lower(title), ?) > 0", [name]) if name else ("0", [])
+
+    def _rows(self, where: str, args: list) -> List[Dict[str, Any]]:
+        with self.store._get_connection() as conn:
+            return [dict(r) for r in conn.execute(f"SELECT * FROM cal_entries WHERE {where}", args)]
+
+    def _erase(self, where: str, args: list) -> Dict[str, Any]:
+        with self.store._get_connection() as conn:
+            return {"calendar_entries_deleted": conn.execute(f"DELETE FROM cal_entries WHERE {where}", args).rowcount}
+
+    def export_person(self, person: Any) -> Dict[str, Any]:
+        return {"entries": self._rows(*self._where(person))}
+
+    def erase_person(self, person: Any) -> Dict[str, Any]:
+        return self._erase(*self._where(person))
+
+    def export_event(self, event_id: str) -> Dict[str, Any]:
+        return {"entries": self._rows("event_id = ?", [event_id])}
+
+    def erase_event(self, event_id: str) -> Dict[str, Any]:
+        return self._erase("event_id = ?", [event_id])
+
+
+def delete_local_copy(store: WorkspaceStore) -> int:
+    """Remove every stored calendar entry (used when Google is disconnected)."""
+    try:
+        with store._get_connection() as conn:
+            conn.execute("DELETE FROM cal_sync")
+        return _CalendarHook(store)._erase("1", [])["calendar_entries_deleted"]
+    except sqlite3.OperationalError:  # never synced: no table, nothing stored
+        return 0
 
 
 class GoogleCalendar:
@@ -109,6 +157,7 @@ class GoogleCalendar:
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_cal_start ON cal_entries(start_utc)")
             conn.execute("CREATE TABLE IF NOT EXISTS cal_sync (key TEXT PRIMARY KEY, value TEXT)")
+        subject.register_hook(_CalendarHook(store))  # export and erase reach the local copy (COP-106)
 
     # ------------------------------------------------------------------ Google (network)
 

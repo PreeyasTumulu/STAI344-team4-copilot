@@ -17,6 +17,7 @@ import base64
 import html
 import json
 import re
+import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
@@ -25,7 +26,8 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Protocol
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from core.privacy import egress, untrusted
+from core.privacy import egress, subject, untrusted
+from core.integrations import google_auth
 from core.tools.registry import ToolRisk, ToolSpec
 from core.workspace.store import WorkspaceStore
 
@@ -70,15 +72,15 @@ def connect(client_file: Path = CLIENT_FILE, token_file: Path = TOKEN_FILE) -> S
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    creds = Credentials.from_authorized_user_file(str(token_file), SCOPES) if token_file.exists() else None
+    saved = google_auth.load("gmail", token_file)
+    creds = Credentials.from_authorized_user_info(json.loads(saved), SCOPES) if saved else None
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
     elif not creds or not creds.valid:
         if not client_file.exists():
             raise GmailError(f"No OAuth client file at {client_file}. See docs/google-setup.md.")
         creds = InstalledAppFlow.from_client_secrets_file(str(client_file), SCOPES).run_local_server(port=0)
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(creds.to_json())
+    google_auth.save("gmail", token_file, creds.to_json())
     return AuthorizedSession(creds)
 
 
@@ -145,6 +147,48 @@ def _headers(payload: Dict[str, Any]) -> Dict[str, str]:
     return {h["name"].lower(): h["value"] for h in payload.get("headers") or []}
 
 
+class _MailHook:
+    """Export and erase for the local mail copy, called by core.privacy.subject (COP-106)."""
+    name = "gmail"
+
+    def __init__(self, store: WorkspaceStore):
+        self.store = store
+
+    def _where(self, person: Any) -> tuple:
+        email = (person.email or "").strip().lower()
+        if not email:
+            return "0", []
+        return "(lower(sender) = ? OR instr(lower(coalesce(body, '')), ?) > 0)", [email, email]
+
+    def _rows(self, where: str, args: list) -> List[Dict[str, Any]]:
+        with self.store._get_connection() as conn:
+            return [dict(r) for r in conn.execute(f"SELECT * FROM emails WHERE {where}", args)]
+
+    def _erase(self, where: str, args: list) -> Dict[str, Any]:
+        with self.store._get_connection() as conn:
+            return {"emails_deleted": conn.execute(f"DELETE FROM emails WHERE {where}", args).rowcount}
+
+    def export_person(self, person: Any) -> Dict[str, Any]:
+        return {"emails": self._rows(*self._where(person))}
+
+    def erase_person(self, person: Any) -> Dict[str, Any]:
+        return self._erase(*self._where(person))
+
+    def export_event(self, event_id: str) -> Dict[str, Any]:
+        return {"emails": self._rows("event_id = ?", [event_id])}
+
+    def erase_event(self, event_id: str) -> Dict[str, Any]:
+        return self._erase("event_id = ?", [event_id])
+
+
+def delete_local_copy(store: WorkspaceStore) -> int:
+    """Remove every stored email (used when Google is disconnected)."""
+    try:
+        return _MailHook(store)._erase("1", [])["emails_deleted"]
+    except sqlite3.OperationalError:  # never synced: no table, nothing stored
+        return 0
+
+
 class GmailInbox:
     """Local copy of vendor mail in data/bicholia.db, with one extraction per inbound email."""
 
@@ -169,6 +213,7 @@ class GmailInbox:
                 )
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_emails_thread ON emails(thread_id, received_utc)")
+        subject.register_hook(_MailHook(store))  # export and erase reach the local mail copy (COP-106)
 
     # ------------------------------------------------------------------ Gmail (network, read-only)
 
