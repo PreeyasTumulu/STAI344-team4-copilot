@@ -862,8 +862,6 @@ gh pr create \
 - [ ] Re-run setup wizard resets to onboarding
 - [ ] All pages load without st.set_page_config errors
 - [ ] 375px: columns stack, layout readable
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```
