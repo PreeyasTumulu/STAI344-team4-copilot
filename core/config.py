@@ -30,6 +30,7 @@ _DEFAULT_ROLES = {
     "chat": {"model": "qwen2.5:7b"},
     "fast": {"model": "llama3.2:3b"},
     "embed": {"model": "nomic-embed-text", "embedding_dim": 768},
+    "extract": {"model": "qwen3:4b-instruct"},
 }
 
 
@@ -139,7 +140,7 @@ if HAS_PYDANTIC_SETTINGS:
         max_agent_steps: int = Field(default=3, alias="MAX_AGENT_STEPS")
 
         # Versioned prompt paths
-        prompt_agent_path: str = "prompts/agent_v3.yaml"
+        prompt_agent_path: str = "prompts/agent_v4.yaml"
         prompt_system_path: str = "prompts/v1_system.yaml"
 
         @field_validator("ollama_model", "ollama_fast_model", "ollama_embed_model", mode="before")
@@ -179,7 +180,7 @@ else:
         rate_limit_per_minute: int = Field(default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_MINUTE", "5")))
         max_agent_steps: int = Field(default_factory=lambda: int(os.getenv("MAX_AGENT_STEPS", "3")))
 
-        prompt_agent_path: str = "prompts/agent_v3.yaml"
+        prompt_agent_path: str = "prompts/agent_v4.yaml"
         prompt_system_path: str = "prompts/v1_system.yaml"
 
         @classmethod

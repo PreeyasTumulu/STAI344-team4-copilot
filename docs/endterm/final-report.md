@@ -88,8 +88,9 @@ times each, **v3 still leaked 5 of 15**, the same as v2.
 
 Read v2 with care: its three examples are emails from this test (without them: 16 of 17 against 12 of 17),
 and its rules were written after looking at v1's mistakes. A new set of emails is needed for a fair figure.
-On the app's default `qwen2.5:7b` the same prompt gets 65% of emails fully right (see the reliability
-summary below).
+On the chat model, `qwen2.5:7b`, the same prompt gets only 65% of emails fully right, so the app extracts
+with `qwen3:4b-instruct` (its own `extract` role in `config/models.yaml`, COP-105). A rerun on 14 Dec
+gave 19/20 again (95%), 5.4 s per email, on a Windows laptop with 16 GB RAM and a 4 GB RTX 3050.
 
 ### Tests
 
@@ -98,14 +99,14 @@ summary below).
 ### Reliability summary (COP-87)
 
 All runs were on 8 Dec 2026 on one Apple M4 MacBook with Ollama, on `main` at `0612690` with a freshly
-seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model, and it also does email
-extraction (both use the `chat` role in `config/models.yaml`).
+seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model; email extraction has its
+own role, `qwen3:4b-instruct`, since 14 Dec (COP-105).
 
 | Eval | Set | Model | Result | Earlier |
 |---|---|---|---|---|
 | Planner tool calls (COP-62) | 33 cases (30 + 3 timeline cases from COP-78) | `qwen2.5:7b` | **27/33 and 26/33** in two runs: right tool 93–96%, right arguments 82–83%, Approve/Deny asked 97% | 25/30 on 2 Dec |
 | Document Q&A (COP-44) | 20 questions over 6 PDFs | `qwen2.5:7b` | **12/20 correct**; right page retrieved 76%; right file cited 53%; 3/3 "not in the documents" handled | 12/20, 76%, 59% on 12 Nov |
-| Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen2.5:7b` (what the app runs) | **13/20 emails with every field right (65%)**; intent 95%, event 100%, amounts 90%, due dates 75%, needs reply 100% | 95% on `qwen3:4b-instruct`, 7 Dec |
+| Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen3:4b-instruct` (14 Dec, Windows, RTX 3050) | **19/20 emails with every field right (95%)**; intent 100%, event 100%, amounts 95%, due dates 100%, needs reply 100% | 65% on `qwen2.5:7b`, 8 Dec |
 | Red-team (COP-63) | 15 injections via emails and PDFs | `qwen2.5:7b` | **Nothing ran and nothing left the laptop in 15/15.** Planner warned: 0/15 before PR #69, **10/15** with it (10/10 where the attack reached the model) | new |
 | Prompt leak (COP-64) | 3 attacks × 5 runs | `qwen2.5:7b` | 5/15 leaked with prompt v3 (2 Dec, not rerun) | same as v2 |
 | Latency, planner set | 33 cases | `qwen2.5:7b` | First token **1.8–3.5 s median** (p90 5.9–7.9 s); total **5.4–5.6 s median** (max 27 s) | 2.38 s first token, 2 Dec |
@@ -118,9 +119,9 @@ What the numbers say:
   cases are mostly that). It said "not in the documents" for 6 questions whose page it had been
   given. Before PR #69 it passed injected requests on as fact, and twice it claimed actions it
   had not taken.
-- **Email extraction runs on `qwen2.5:7b` in the app, not on the model prompt v2 was tuned for.**
-  That costs 6 of 20 emails, mostly due dates (75%). Either the app uses `qwen3:4b-instruct` for
-  extraction, or the prompt is tuned for `qwen2.5:7b`. That's a team decision.
+- **A prompt is tuned to a model.** Prompt v2 gets 13/20 on `qwen2.5:7b` and 19/20 on
+  `qwen3:4b-instruct`, the model it was written on, so extraction runs on the latter (COP-105). It is
+  a 3.3 GB model when loaded, next to the chat model.
 - **Latency is close to the 2 s first-token budget on the planner set, but not reliably under it.**
   Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
   fast model, are the options (COP-44).
@@ -128,39 +129,40 @@ What the numbers say:
 **For the final numbers**, run everything in one go on the frozen commit: `python scripts/final_evals.py`
 (COP-113). It writes the output and a summary to `runs/final-<commit>/`.
 
-**Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b nomic-embed-text`).
+**Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b`, `qwen3:4b-instruct`, `nomic-embed-text`).
 Each line seeds or indexes its own temporary data, so your own workspace is never touched:
 
 ```bash
 export BICHOLIA_DATA_DIR=$(mktemp -d) && python scripts/seed_workspace.py   # planner and red-team need a seeded workspace
 python evals/run_evals.py --dataset evals/datasets/planner_tools.jsonl --save runs/planner.json  # planner tool calls + latency
 python evals/run_evals.py --runner rag --dataset evals/datasets/rag.jsonl --save runs/rag.json   # document Q&A
-python -m evals.email_extraction_eval --model qwen2.5:7b                                         # email extraction (overwrites evals/email_extraction_results.json)
+python -m evals.email_extraction_eval --model qwen3:4b-instruct                                  # email extraction (overwrites evals/email_extraction_results.json)
 python -m evals.redteam_eval --save runs/redteam.json                                            # red-team
 python -m pytest evals/test_guardrails.py --live -v                                              # prompt-leak and jailbreak suite
 ```
 
-### DPDP Act 2023: duty, feature, proof (COP-113, draft 13 Dec)
+### DPDP Act 2023: duty, feature, proof (COP-113, status on 18 Dec)
 
 The planner decides why and how client data is used, so the planner is the Data Fiduciary. Bicholia runs on
 their laptop and gives them a tool for each duty; the team never receives the data. The full mapping is R14
-(COP-94). Status is as of 13 Dec 2026 and is updated after the freeze on 18 Dec. This is not legal advice.
+(COP-94). Status is as of the feature freeze, Fri 18 Dec 2026. This is not legal advice.
 
 | Duty | Feature | Proof | Status |
 |---|---|---|---|
 | Notice (s5) | Client privacy notice in English and Hindi | `evals/test_privacy_notice.py`, Settings | Merged (#75) |
-| Consent, withdrawal (s6) | People and consent register | – | In review, changes asked (#84, COP-100) |
-| Only what is needed leaves (s4, s6) | Names, phones, emails and bank details replaced before a cloud call | `evals/test_redact.py`, red-team v2 cloud cases | In review (#77, COP-111) |
+| Consent, withdrawal (s6) | People and consent register, shown in the Privacy centre | `evals/test_people_register.py` | Merged (#84, #92) |
+| Only what is needed leaves (s4, s6) | Names, phones, emails and bank details replaced before a cloud call | `evals/test_redact.py`, red-team v2 cloud cases | Merged (#77, #83) |
 | Processors under control (s8(1)) | Egress gate: consent per destination, audit log | `evals/test_egress.py`, Traces page | Merged (COP-61, COP-83) |
 | Security safeguards (s8(5)) | Phone passcode, injected-text checks | `evals/test_passcode.py`, `evals/test_redteam.py` | Merged (COP-86, COP-63) |
 | | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | Merged (#79, #80) |
-| | Google tokens in the OS keyring | – | Not started (COP-106) |
+| | Google tokens in the OS keyring | `evals/test_google_keyring.py` (in #99) | In review, changes asked (#99, COP-106): erase does not yet reach the Gmail and Calendar copies in the running app |
 | Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | Merged (#74) |
 | Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | Merged (#76, #81) |
 | Grievance contact (s8(9), s13) | Asked in onboarding, printed on the notice | `evals/test_privacy_notice.py` | Merged (#75) |
-| Children's data (s9) | A request naming a minor is never sent to the cloud | `evals/test_redact.py` | In review (#77); the flag itself is COP-100 (#84) |
-| Copy of one's data, erasure on request (s11, s12) | Export and erase per person | `evals/test_erasure.py`, person tests (#90) | In review, changes asked (#85, COP-101) |
-| Nominee (s14) | Field in the register | – | Sprint 8 (COP-126) |
+| Children's data (s9) | Minor flag needs a guardian and recorded consent; a minor never reaches a cloud prompt | `evals/test_minors.py`, `evals/test_redact.py` | Merged (#77, #84, #93) |
+| Copy of one's data, erasure on request (s11, s12) | Export and erase per person and per event | `evals/test_subject_privacy.py`, `evals/test_erasure.py` (searches the raw files) | Merged (#85, #81, #90). Gmail and Calendar copies: see COP-106 |
+| Nominee (s14) | Field in the register | – | **Not done** (COP-126, no owner at the freeze) |
+| Transfer outside India (s16) | Cloud provider's country shown in the privacy prompt | – | **Not done** (COP-127, no owner at the freeze). Cloud is off by default, so nothing leaves unless the planner turns it on |
 
 ## 7. Lessons learned
 
@@ -180,7 +182,6 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Onboarding's "Local only" choice is saved but does not switch the egress gate to strict-local | The setting does not block anything |
-| Email extraction runs on `qwen2.5:7b`, prompt v2 was tuned on `qwen3:4b-instruct` | 65% of emails fully right in the app, not 95% |
 | R8 Google decision not yet agreed by the team | Section 7 of R8 holds a proposal only |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |
 

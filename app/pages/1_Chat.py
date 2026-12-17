@@ -13,10 +13,15 @@ COP-61), the question is shown as a card with buttons and the run continues with
 
 The event chosen in the header switcher is passed to the agent as the active event (COP-91), so
 "what's pending?" is scoped to it.
+
+Voice (COP-125): tap the mic, speak, and the words appear in a box to check and edit. Nothing is
+sent until the planner presses Send. The clip is turned into text on this laptop (core/voice/stt.py).
 """
+import hashlib
 import os
 import sys
 import time
+from typing import Optional
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if _ROOT not in sys.path:
@@ -36,6 +41,7 @@ from app.components.theme import active_event_id, render_event_header
 from core.config import get_settings
 from core.privacy import egress
 from core.llm.base import RateLimitError
+from core.voice import stt
 
 render_sidebar_status()
 _events = get_workspace_store().list_events()
@@ -150,6 +156,11 @@ def _ask_card(ask: dict):
             st.markdown(ask["message"])
             if ask.get("reason"):
                 st.caption(f"Why: the local model could not answer ({ask['reason']}).")
+            if ask.get("redacted_preview"):
+                # COP-96: names, phones, emails and bank numbers are swapped for placeholders first;
+                # the real values are put back in the answer on this laptop.
+                with st.expander("Exactly what will be sent (personal data replaced)"):
+                    st.code(ask["redacted_preview"], language=None, wrap_lines=True)
             st.caption(f"{ask['label']} may store it under its own terms. Every call is in the egress log.")
             labels = ask["choice_labels"]
             cols = st.columns(len(ask["choices"]))
@@ -158,12 +169,61 @@ def _ask_card(ask: dict):
                     return choice
             return None
         st.markdown(f"**Confirm action:** `{ask.get('tool')}`")
+        for arg, name in (ask.get("matched") or {}).items():
+            st.markdown(f"{arg.removesuffix('_id').title()}: **{name}**")
         st.json(ask.get("args") or {})
         approve, deny = st.columns(2)
         if approve.button("Approve", key="tool_approve", type="primary"):
             return True
         if deny.button("Deny", key="tool_deny"):
             return False
+    return None
+
+
+def _voice_box() -> Optional[str]:
+    """Mic, then an editable transcript. Returns the text once the planner presses Send."""
+    status = stt.status()
+    if status != "ready":
+        where = ("Run `pip install -r requirements.txt` to add it." if status == "no_engine"
+                 else "Download the speech model once under Settings → Voice input.")
+        st.caption(f"🎙️ Voice input is off. {where}")
+        return None
+
+    round_ = st.session_state.setdefault("voice_round", 0)
+    clip = st.audio_input("🎙️ Speak instead", key=f"voice_clip_{round_}",
+                          help="Tap to record, tap again to stop. It is turned into text on this "
+                               "laptop and nothing is sent until you press Send.")
+    if clip is not None:
+        audio = clip.getvalue()
+        digest = hashlib.sha256(audio).hexdigest()
+        if digest != st.session_state.get("voice_digest"):  # a new recording, not a rerun
+            st.session_state["voice_digest"] = digest
+            try:
+                with st.spinner("Turning your words into text…"):
+                    text = stt.transcribe(audio)
+            except stt.VoiceUnavailable as exc:
+                st.warning(str(exc))
+                text = ""
+            else:
+                if not text:
+                    st.info("I didn't catch anything. Try recording again.")
+            if text:
+                st.session_state["voice_draft"] = text
+
+    if "voice_draft" not in st.session_state:
+        return None
+    with st.container(border=True):
+        text = st.text_area("Check the words, then send", value=st.session_state["voice_draft"],
+                            key=f"voice_text_{round_}")
+        send, discard = st.columns(2)
+        if send.button("Send", key="voice_send", type="primary", disabled=not text.strip()):
+            st.session_state.pop("voice_draft", None)
+            st.session_state["voice_round"] = round_ + 1  # fresh mic and box next time
+            return text.strip()
+        if discard.button("Discard", key="voice_discard"):
+            st.session_state.pop("voice_draft", None)
+            st.session_state["voice_round"] = round_ + 1
+            st.rerun()
     return None
 
 
@@ -189,7 +249,8 @@ for turn in st.session_state["chat_history"]:
         else:
             st.markdown(turn["content"])
 
-prompt = st.chat_input("Type a message…")
+voice_prompt = _voice_box()
+prompt = st.chat_input("Type a message…") or voice_prompt
 if prompt:
     st.session_state["chat_history"].append({"role": "user", "content": prompt})
     with st.chat_message("user"):
@@ -226,6 +287,8 @@ if prompt:
 
     if record is not None:
         st.session_state["chat_history"].append(record)
+        if voice_prompt:
+            st.rerun()  # clears the sent transcript box; the answer is redrawn from history
     else:
         st.rerun()
 

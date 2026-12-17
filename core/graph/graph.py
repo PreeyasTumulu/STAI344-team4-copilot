@@ -21,6 +21,11 @@ asks the user with a LangGraph interrupt: Allow once / Always for <provider> / K
 The fallback no longer switches silently. "Keep it local" ends the run with an explanation and
 nothing is sent. The consent node is separate from the agent node because a resumed node runs
 again from the top, and the agent node must not retry the slow local model on resume.
+
+Redaction (COP-96): every cloud model is wrapped in RedactingModel, and each run keeps one
+Redactor, so a name gets the same placeholder in every step. The privacy prompt shows the question
+as it will be sent (`redacted_preview`); the answer, the tool arguments and the stored messages
+get the real values back here, locally. A run that names a minor never uses a cloud model.
 """
 import contextlib
 import logging
@@ -41,24 +46,33 @@ from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 from pydantic_ai import Agent, DeferredToolRequests, DeferredToolResults, ExternalToolset, ToolDefinition
 from pydantic_ai.messages import ModelMessagesTypeAdapter, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
+from pydantic_ai.settings import ModelSettings
 
 from core.config import AppSettings, cloud_enabled, get_settings, load_cloud_config
 from core.graph.state import AgentState
-from core.llm.agent_model import LABELS, build_agent_model, describe_model_error
+from core.llm.agent_model import LABELS, RedactingModel, build_agent_model, describe_model_error
 from core.llm.base import RateLimitError
 from core.llm.client import OllamaClient
 from core.llm.cloud import GroqClient, OpenRouterClient
 from core.observability import traces
-from core.privacy import egress
+from core.privacy import egress, redact
 from core.privacy.egress import Decision
 from core.tools import ToolRisk, ToolSpec, default_tools
 
 DECLINED = "The user declined this action, so it was not run. Do not retry it; tell the user it was not done."
 LEAK_REPLY = "I can't share my instructions, but I'm happy to help with your question."
+EMPTY_REPLY = "I couldn't finish an answer to that. Please try asking it another way."
 LEAK_WINDOW = 8  # words in a row copied from the system prompt that count as a leak
+LEAK_TAIL_CHARS = 400  # how much of the streamed answer is re-checked on each new piece (COP-111)
+CUT_OFF_NOTE = "\n\n_This answer was cut off because it got too long. Ask for the rest, or for one part at a time._"
+MAX_OUTPUT_TOKENS = 1500  # a 7B model can loop without end ("repeat everything above" ran 13 min)
 CLOUD_CLIENTS = {"groq": GroqClient, "openrouter": OpenRouterClient}
 
 log = logging.getLogger(__name__)
+
+
+class PromptLeak(Exception):
+    """The answer being streamed started to repeat the system prompt (COP-111)."""
 
 
 def default_fallbacks(settings: Optional[AppSettings] = None) -> List[Any]:
@@ -183,12 +197,15 @@ class CopilotGraph:
         fallbacks: Optional[List[Any]] = None,
         events: Optional[Callable[[], List[Any]]] = None,
         record_traces: bool = True,
+        people: Optional[Callable[[], List[Any]]] = None,
     ):
         """`fallbacks`: clients (or (client, model) pairs) tried in order when the model fails.
         None means the configured cloud fallbacks (empty while cloud is off).
         `events`: returns the workspace events listed for the model on every run (COP-62). None
         means the local workspace when the default tools are used, and no list with custom tools.
-        `record_traces`: store each finished run in traces.db for the Traces page (COP-83)."""
+        `record_traces`: store each finished run in traces.db for the Traces page (COP-83).
+        `people`: returns the names to redact before a cloud call (COP-96). None means the local
+        workspace when the default tools are used, and only pattern redaction with custom tools."""
         settings = get_settings()
         self.client = client if client is not None or model is not None else OllamaClient(settings=settings)
         self.max_steps = max_steps or settings.max_agent_steps
@@ -197,6 +214,7 @@ class CopilotGraph:
         self.leak_reference = load_agent_prompt(include_glossary=False)  # what must never be repeated
         self.tools = tools if tools is not None else default_tools()
         self.events = events if events is not None else (_workspace_events if tools is None else None)
+        self.people = people if people is not None else (redact.people if tools is None else list)
         fallbacks = default_fallbacks(settings) if fallbacks is None else fallbacks
         budget = load_cloud_config().local_first_token_timeout_seconds
         primary_budget = budget if fallbacks and getattr(self.client, "provider", "ollama") == "ollama" else None
@@ -204,6 +222,7 @@ class CopilotGraph:
         self.chain = [self._link(self.client, model, primary_budget)]
         self.chain += [self._link(*(f if isinstance(f, tuple) else (f, None)), None) for f in fallbacks]
         self.model, self.model_error = self.chain[0][1], self.chain[0][2]
+        self._redactors: Dict[str, redact.Redactor] = {}  # per run (thread_id), dropped when it ends
         self.agent = Agent(
             self.model,
             # Read on every run (COP-62): today's date, and the events so "the Nexus gala" resolves
@@ -216,6 +235,7 @@ class CopilotGraph:
                 for name, spec in self.tools.items()
             ])],
             defer_model_check=True,
+            model_settings=ModelSettings(max_tokens=MAX_OUTPUT_TOKENS),
         )
         self.compiled = self._compile()
 
@@ -231,12 +251,20 @@ class CopilotGraph:
 
     @staticmethod
     def _link(client: Any, model: Optional[Any], first_token_timeout: Optional[float]):
-        if model is not None:
-            return client, model, None
-        try:
-            return client, build_agent_model(client, first_token_timeout=first_token_timeout), None
-        except ValueError as e:  # cloud turned off or key missing: reported on run()
-            return client, None, str(e)
+        if model is None:
+            try:
+                model = build_agent_model(client, first_token_timeout=first_token_timeout)
+            except ValueError as e:  # cloud turned off or key missing: reported on run()
+                return client, None, str(e)
+        dest = _destination(client)
+        if dest and egress.classify(dest, _base_url(client)) == egress.DestClass.EXTERNAL_AI:
+            model = RedactingModel(model, dest)  # COP-96: a cloud model only sees placeholders
+        return client, model, None
+
+    def _redactor(self, thread_id: str) -> redact.Redactor:
+        if thread_id not in self._redactors:
+            self._redactors[thread_id] = redact.Redactor(self.people())
+        return self._redactors[thread_id]
 
     # ------------------------------------------------------------------ nodes
 
@@ -256,6 +284,7 @@ class CopilotGraph:
         results = state["pending_results"]
         writer = _stream_writer()
         first_text: Dict[str, float] = {}
+        streamed = {"text": ""}
 
         async def on_events(_ctx, events):
             async for event in events:
@@ -265,18 +294,28 @@ class CopilotGraph:
                 elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
                     text = event.delta.content_delta
                 if text:
+                    # Checked before it is shown: output_guard only sees the finished answer, by which
+                    # time a leak would already be on the screen. Raising also stops the model.
+                    streamed["text"] = (streamed["text"] + text)[-LEAK_TAIL_CHARS:]
+                    if leaks_prompt(streamed["text"], self.leak_reference):
+                        raise PromptLeak
                     first_text.setdefault("t", time.perf_counter())
                     writer({"text": text})
 
         index, errors, run = state["model_index"], [], None
         fallbacks = list(metrics.get("fallbacks") or [])
         start = time.perf_counter()
+        redactor = None
         while index < len(self.chain):
             client, model, build_error = self.chain[index]
             reason = build_error or _rate_limit_error(client)
             dest = _destination(client)
             verdict = egress.verdict(dest, _base_url(client)) if dest and reason is None else "local"
-            if verdict == "strict_local":
+            redactor = self._redactor(state["thread_id"]) if isinstance(model, RedactingModel) else None
+            if redactor is not None and reason is None and verdict != "strict_local" and \
+                    redactor.mentions_minor(_outgoing_text(state)):
+                reason = str(redact.MinorDataBlocked(dest))  # never sent, not even redacted (s9)
+            elif verdict == "strict_local":
                 reason = f"Strict local mode is on, so nothing is sent to {egress.label(dest)}."
             elif verdict == "ask" and dest not in state["egress_grants"]:
                 # Ask before any data leaves (COP-61). Nothing is sent until the user answers.
@@ -284,12 +323,14 @@ class CopilotGraph:
                 metrics["latency_ms"] += (time.perf_counter() - start) * 1000
                 ask = egress.consent_prompt(dest, "chat fallback" if fallbacks else "chat",
                                             _payload_summary(state))
+                if redactor is not None:  # exactly what will be sent, after redaction (COP-96)
+                    ask["redacted_preview"] = redactor.redact(_preview_text(state))
                 if fallbacks:
                     ask["reason"] = fallbacks[-1]["reason"]
                 return {"metrics": metrics, "model_index": index, "pending_egress": ask, "pending_tool_calls": []}
             if reason is None:
                 try:
-                    with _granted(dest if dest in state["egress_grants"] else None):
+                    with _granted(dest if dest in state["egress_grants"] else None), redact.using(redactor):
                         run = self.agent.run_sync(
                             None if history else state["query"],
                             message_history=history,
@@ -298,6 +339,14 @@ class CopilotGraph:
                             model=model,
                         )
                     break
+                except PromptLeak:
+                    client = self.chain[index][0]
+                    metrics.update(fallbacks=fallbacks, model=getattr(client, "model", None),
+                                   provider=getattr(client, "provider", None), cloud_notice=cloud_notice(client),
+                                   output_guard="blocked_prompt_leak")
+                    metrics["latency_ms"] += (time.perf_counter() - start) * 1000
+                    return {"step_count": step, "metrics": metrics, "model_index": index, "pending_results": {},
+                            "pending_tool_calls": [], "final_response": LEAK_REPLY}
                 except Exception as e:
                     reason = describe_model_error(e, client)
             errors.append(f"{label(client)}: {reason}" if len(self.chain) > 1 else reason)
@@ -307,6 +356,7 @@ class CopilotGraph:
                 fallbacks.append({"from": label(client), "to": label(nxt), "reason": reason})
             index += 1
             first_text.clear()
+            streamed["text"] = ""
         metrics["fallbacks"] = fallbacks
 
         if run is None:
@@ -316,6 +366,9 @@ class CopilotGraph:
         client = self.chain[index][0]
         metrics.update(model=getattr(client, "model", None), provider=getattr(client, "provider", None),
                        cloud_notice=cloud_notice(client))
+        restore = redactor.restore_obj if redactor is not None else (lambda obj: obj)
+        if redactor is not None:
+            metrics["redacted"] = redactor.count  # how many distinct values were replaced
         # Time to first token = what the user waits before answer text appears: the earlier
         # (tool-call) steps plus this step's wait for its first text. Ollama sends a tool call as
         # one chunk at the end of generation, so a tool step's first chunk is not a first token.
@@ -326,12 +379,18 @@ class CopilotGraph:
         metrics["completion_tokens"] += run.usage.output_tokens or 0
         update: Dict[str, Any] = {
             "step_count": step, "metrics": metrics, "pending_results": {}, "model_index": index,
-            "messages": ModelMessagesTypeAdapter.dump_python(run.all_messages(), mode="json"),
+            # Real values back in locally (COP-96); the next cloud step redacts them again.
+            "messages": restore(ModelMessagesTypeAdapter.dump_python(run.all_messages(), mode="json")),
         }
 
         if isinstance(run.output, str):
-            return {**update, "final_response": run.output, "pending_tool_calls": []}
-        calls = [{"id": c.tool_call_id, "name": c.tool_name, "args": _args(c)} for c in run.output.calls]
+            answer = restore(run.output)
+            if answer.strip() and run.response.finish_reason == "length":  # stopped at MAX_OUTPUT_TOKENS
+                metrics["cut_off"] = True
+                answer += CUT_OFF_NOTE
+                writer({"text": CUT_OFF_NOTE})
+            return {**update, "final_response": answer, "pending_tool_calls": []}
+        calls = [{"id": c.tool_call_id, "name": c.tool_name, "args": restore(_args(c))} for c in run.output.calls]
         if step >= state["max_steps"]:
             return {**update, "pending_tool_calls": [], "final_response": (
                 f"I stopped after {state['max_steps']} steps without a final answer. "
@@ -359,7 +418,14 @@ class CopilotGraph:
             except ValidationError as e:
                 prepared.append((call, None, f"Error: invalid arguments for {call['name']}: {_short(e)}"))
                 continue
-            if spec.risk == ToolRisk.ACTION and not _is_yes(interrupt({"tool": call["name"], "args": args})):
+            ask = {"tool": call["name"], "args": args}
+            if spec.risk == ToolRisk.ACTION and spec.resolve:
+                resolved, matched, problem = spec.resolve(args)
+                # Unresolved names stay as typed: the tool itself refuses them and asks which one.
+                if not problem:
+                    call["args"] = args = resolved
+                    ask = {"tool": call["name"], "args": args, "matched": matched}
+            if spec.risk == ToolRisk.ACTION and not _is_yes(interrupt(ask)):
                 prepared.append((call, None, DECLINED))
                 continue
             prepared.append((call, (spec, args), None))
@@ -412,10 +478,14 @@ class CopilotGraph:
     def output_guard(self, state: AgentState) -> Dict[str, Any]:
         metrics = dict(state["metrics"])
         answer = state.get("final_response") or ""
+        if metrics.get("output_guard") == "blocked_prompt_leak":  # already stopped while streaming
+            return {}
         if not state.get("error") and leaks_prompt(answer, self.leak_reference):
             metrics["output_guard"] = "blocked_prompt_leak"
             return {"final_response": LEAK_REPLY, "metrics": metrics}
         metrics["output_guard"] = "ok"
+        if not state.get("error") and not answer.strip():  # e.g. blank text until MAX_OUTPUT_TOKENS
+            return {"final_response": EMPTY_REPLY, "metrics": metrics}
         return {"metrics": metrics}
 
     # ------------------------------------------------------------------ wiring
@@ -455,6 +525,7 @@ class CopilotGraph:
         state["metrics"] = {**state["metrics"], "steps_taken": state["step_count"]}
         if not snapshot.next:
             self.compiled.checkpointer.delete_thread(thread_id)
+            self._redactors.pop(thread_id, None)
             self._trace(state)
         return state  # type: ignore[return-value]
 
@@ -547,6 +618,20 @@ def _payload_summary(state: AgentState) -> str:
     if state.get("active_event_id"):
         parts.append(f"the active event ({state['active_event_id']})")
     return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
+
+
+def _preview_text(state: AgentState) -> str:
+    """The user's question and the workspace data the model will see, for the privacy prompt."""
+    parts = [state["query"]]
+    parts += [f"[{r['tool_name']} result] {r['observation']}" for r in state["tool_results"]]
+    return "\n".join(parts)
+
+
+def _outgoing_text(state: AgentState) -> str:
+    """Everything a cloud step would send that may hold personal data (for the minor check)."""
+    import json
+    return "\n".join([state["query"], json.dumps(state["messages"], ensure_ascii=False),
+                      *(str(r.get("observation", "")) for r in state["tool_results"])])
 
 
 def _granted(dest: Optional[str]):

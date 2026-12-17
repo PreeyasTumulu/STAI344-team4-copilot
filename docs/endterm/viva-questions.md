@@ -9,7 +9,7 @@
 Answer in two or three sentences, then show it in the app or the repo. If you don't know, say so and
 name who does. Owners are a proposal based on who built each part; swap them at the first rehearsal.
 
-Answers marked **(check)** depend on work that is still open. Update them after the freeze on 18 Dec.
+Answers reflect `main` at the feature freeze, Fri 18 Dec. A **_[...]_** still needs a number.
 
 ## Product
 
@@ -81,8 +81,8 @@ copy can still get through, and the prompt holds no secrets. **(check: COP-111)*
 **14. How do you know nothing leaves the laptop?** (Megh)
 One module, `core/privacy/egress.py`, makes every network call, and a test fails if any other file imports
 a network library. Anything that leaves is in the audit log, and cloud AI asks first. The Google connectors
-use Google's own client behind that rule as a listed exception until COP-104 is done. *Show:* Settings →
-strict local, and the egress log. **(check)**
+use Google's own client behind that rule as a listed exception: checking them on a real account (COP-104) was
+not done by the freeze, so say so. *Show:* Settings → strict local, and the egress log.
 
 **15. Is Bicholia DPDP compliant?** (Megh)
 Software can't be compliant by itself. The planner decides why the data is used, so the planner is the Data
@@ -113,11 +113,14 @@ or BitLocker, Settings warns if it is off, and there is a breach runbook with th
 **20. How did you work as a team?** (Preeyas)
 Sprints of one to three weeks with a rotating Scrum Master, one branch and pull request per ticket, and CI
 on each. Reviews were our weak spot: several pull requests in Sprint 6 were merged without an approval, and
-we changed that in Sprint 7. *Show:* [S6 retro](../sprints/S6.md#7-sprint-review-and-retrospective).
+and in Sprint 7 we still merged most PRs without one, because branch protection isn't on the free plan for a
+private repo; we now check it by hand. Be honest about this one. *Show:* [S6 retro](../sprints/S6.md#7-sprint-review-and-retrospective).
 
 **21. What doesn't work?** (everyone, own area)
 Answer honestly from section 8 of the report. The three to know by heart: document answers are slow, the
-7B model invents IDs, and the Google connectors are not fully checked on a real account. **(check)**
+7B model invents IDs, and the Google connectors are not checked on a real account (COP-104). Also known at
+the freeze: no nominee field (s14, COP-126), no provider country in the cloud prompt (s16, COP-127), and the
+document Q&A figure after COP-115 is _[from Gayatri's run]_.
 
 **22. What would you do with another month?** (Anton)
 Faster document answers, names instead of IDs everywhere, and a trial with a real planner. All our testing
@@ -125,6 +128,6 @@ so far is on made-up data.
 
 ## Before the viva
 
-- [ ] Every **(check)** is updated after the freeze (Fri 18 Dec).
+- [x] Every **(check)** is updated at the freeze (Fri 18 Dec). COP-115's figure is still to come.
 - [ ] Each owner can give their answers without reading them (rehearsal 1, Mon 21 Dec).
 - [ ] Each person can answer two questions outside their own area (rehearsal 2, Tue 22 Dec).

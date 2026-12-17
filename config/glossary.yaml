@@ -1,4 +1,4 @@
-# Event-planning glossary (COP-64). Appended to the agent prompt (prompts/agent_v3.yaml) so the
+# Event-planning glossary (COP-64). Appended to the agent prompt (prompts/agent_v4.yaml) so the
 # model reads planner shorthand correctly. Planners can add their own terms here (F9).
 # Answers that repeat these definitions are fine: the output leak guard ignores this file.
 terms:

@@ -12,6 +12,12 @@ roles:
     context_window: 131072
     temperature: 0.1
     supports_tools: true
+  # Vendor email extraction (COP-105): the model prompt v2 was measured on. No tool calling needed.
+  extract:
+    model: "qwen3:4b-instruct"
+    context_window: 8192
+    temperature: 0.0
+    supports_tools: false
   embed:
     model: "nomic-embed-text"
     embedding_dim: 768

@@ -18,6 +18,7 @@ if _ROOT not in sys.path:
 import streamlit as st
 
 from app.components.resources import get_workspace_store, render_sidebar_status
+from core.privacy import minors
 from core.workspace.models import (
     Assignment,
     AssignmentStatus,
@@ -102,6 +103,8 @@ view_mode = col_nav1.radio(
 # ---------------------------------------------------------------- 1. KANBAN BOARD VIEW
 if view_mode == "📋 Kanban Board":
     st.write("")
+    if not all_events:
+        st.info("No events yet. Create your first one under ➕ Create New Event above.")
     stage_cols = st.columns(len(STAGES))
 
     for idx, (stage_name, matching_statuses) in enumerate(STAGES):
@@ -193,6 +196,7 @@ elif view_mode == "📑 Event Details":
             tasks = store.list_tasks(event_id=current_event.id)
             payments = store.list_payments(event_id=current_event.id)
             timeline_items = store.list_timeline_items(event_id=current_event.id)
+            people = store.list_people(event_id=current_event.id) if hasattr(store, "list_people") else []
 
             total_planned = current_event.budget or 0.0
             total_committed = sum(a.contracted_amount or a.quoted_amount or 0.0 for a in assignments)
@@ -207,8 +211,9 @@ elif view_mode == "📑 Event Details":
             m4.metric("Remaining Buffer", f"₹{remaining_budget:,.0f}")
 
             # Sub-sections
-            tab_vendors, tab_timeline, tab_tasks, tab_payments, tab_assign = st.tabs([
+            tab_vendors, tab_people, tab_timeline, tab_tasks, tab_payments, tab_assign = st.tabs([
                 f"👥 Vendor Team ({len(assignments)})",
+                f"🧑‍🤝‍🧑 People ({len(people)})",
                 f"🕒 Timeline ({len(timeline_items)})",
                 f"✅ Checklists & Tasks ({len(tasks)})",
                 f"💳 Payments ({len(payments)})",
@@ -246,6 +251,17 @@ elif view_mode == "📑 Event Details":
                                 st.toast(f"Assignment status updated to {new_asg_st}!")
                                 st.rerun()
 
+            # Tab: People on this event, with minor and withdrawn badges (COP-100 / COP-121)
+            with tab_people:
+                if not people:
+                    st.info("No clients, guests or vendor contacts recorded for this event. "
+                            "Add them in Settings → Privacy centre → People and guardians.")
+                for person in people:
+                    role = person.role.value if hasattr(person.role, "value") else str(person.role)
+                    st.markdown(f"**{minors.label(person)}** · {role.replace('_', ' ')}")
+                    if person.is_minor and person.guardian_name:
+                        st.caption(f"Guardian: {person.guardian_name}")
+
             # Tab 2: Timeline / Run of Show (COP-78)
             with tab_timeline:
                 st.markdown("**Run of Show (sorted by time)**")
@@ -265,6 +281,8 @@ elif view_mode == "📑 Event Details":
                                 meta_parts.append(f"🤝 {vendor_name}")
                             if it.call_time:
                                 meta_parts.append(f"⏰ Call time: **{it.call_time}**")
+                            for minor_name in minors.minors_named_in(f"{it.title} {it.notes or ''}", people):
+                                meta_parts.append(f"{minors.MINOR_BADGE}: {minor_name}")
                             if meta_parts:
                                 st.caption(" · ".join(meta_parts))
                             if it.notes:

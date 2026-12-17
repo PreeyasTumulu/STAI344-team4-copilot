@@ -8,19 +8,27 @@ errors are turned into the same readable messages those clients return.
 Every request the OpenAI SDK makes goes through the egress gate (COP-61): the httpx client gets
 the gate's event hooks, which check consent and write the audit log. The graph asks the user
 before it uses a cloud model, so the hook normally only confirms that choice.
+
+Cloud models are wrapped in `RedactingModel` (COP-96): names, phone numbers, emails and bank/UPI
+numbers in the messages are swapped for placeholders before the request is built, and a request
+that names a minor is stopped. The graph puts the real values back in the answer.
 """
 import os
-from typing import Any, Optional
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient, Timeout
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, ModelTimeoutError
+from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from core.privacy import egress
+from core.privacy import egress, redact
 
 LABELS = {"ollama": "Ollama", "groq": "Groq", "openrouter": "OpenRouter"}
 
@@ -60,11 +68,48 @@ def build_agent_model(
     if provider == "openrouter" and backups:
         # OpenRouter tries these in order if the main model is down or rate-limited (R5).
         settings = ModelSettings(extra_body={"models": [client.model, *backups]})
-    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client), settings=settings)
+    # Ollama ignores `max_completion_tokens`, the newer name pydantic-ai uses, so without this the
+    # length cap (COP-111) is never applied and a looping answer runs on. It obeys `max_tokens`, as does
+    # OpenRouter. Groq documents the newer name.
+    profile = OpenAIModelProfile(openai_chat_supports_max_completion_tokens=False) if provider != "groq" else None
+    return OpenAIChatModel(client.model, provider=OpenAIProvider(openai_client=openai_client), settings=settings,
+                           profile=profile)
+
+
+class RedactingModel(WrapperModel):
+    """A cloud model that only ever sees redacted messages (COP-96, DPDP s4/s16).
+
+    Uses the run's redactor (`redact.using`, set by the graph) so placeholders stay the same
+    across steps; without one, a fresh redactor with the workspace's names. Responses come back
+    with placeholders: the graph restores them, because the streamed parts are assembled by
+    pydantic-ai after this wrapper."""
+
+    def __init__(self, wrapped: Any, destination: str):
+        super().__init__(wrapped)
+        self.destination = destination
+
+    def _redacted(self, messages: list) -> list:
+        redactor = redact.current() or redact.Redactor(redact.people())
+        dumped = ModelMessagesTypeAdapter.dump_python(messages, mode="json")
+        redactor.check_minors(dumped, self.destination)  # raises MinorDataBlocked: nothing is sent
+        return ModelMessagesTypeAdapter.validate_python(redactor.redact_obj(dumped))
+
+    async def request(self, messages, model_settings, model_request_parameters):
+        return await self.wrapped.request(self._redacted(messages), model_settings, model_request_parameters)
+
+    @asynccontextmanager
+    async def request_stream(self, messages, model_settings, model_request_parameters,
+                             run_context=None) -> AsyncIterator[Any]:
+        async with self.wrapped.request_stream(
+            self._redacted(messages), model_settings, model_request_parameters, run_context
+        ) as response_stream:
+            yield response_stream
 
 
 def describe_model_error(exc: Exception, client: Any) -> str:
     """Readable message for a failed model call, matching OllamaClient / the cloud clients."""
+    if isinstance(exc, egress.EgressError):  # e.g. MinorDataBlocked: already a message for the user
+        return str(exc)
     provider = getattr(client, "provider", "ollama")
     label = LABELS.get(provider, provider)
     model = getattr(client, "model", "?")
