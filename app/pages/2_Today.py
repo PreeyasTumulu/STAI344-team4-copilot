@@ -89,6 +89,30 @@ def _widget_payments() -> None:
             st.caption("No payments due in the next 7 days. ✅")
 
 
+def _draft_reply_ui(gmail_id: str) -> None:
+    """Draft reply (COP-117): the local model writes it, the planner edits it and copies it or opens
+    Gmail compose. Nothing is sent from here."""
+    from core.integrations import mail_draft
+    from core.integrations.gmail_inbox import GmailInbox
+
+    key = f"draft_{gmail_id}"
+    if st.button("Draft reply", key=f"btn_{key}"):
+        try:
+            with st.spinner("Writing with the local model..."):
+                st.session_state[key] = mail_draft.draft_reply(
+                    GmailInbox(store), gmail_id, mail_draft.ollama_writer())
+        except Exception as exc:
+            st.error(f"Could not write the draft: {exc}")
+    draft = st.session_state.get(key)
+    if draft:
+        if draft.warning:
+            st.warning(draft.warning)
+        text = st.text_area("Edit the draft", draft.body, key=f"text_{key}", height=180)
+        st.code(text, language=None)  # the copy button in the corner copies it
+        st.link_button("Open in Gmail compose", mail_draft.mailto_link(draft.to, draft.subject, text))
+        st.caption("Bicholia never sends email. Check the draft before you send it yourself.")
+
+
 def _widget_vendors() -> None:
     with st.container(border=True):
         st.markdown("**🤝 Vendors awaiting reply**")
@@ -101,6 +125,7 @@ def _widget_vendors() -> None:
         if email_replies:
             for r in email_replies[:5]:
                 st.markdown(f"- **{r['vendor_name']}** · {r['subject']} ({r['intent']})")
+                _draft_reply_ui(r["gmail_id"])
         elif waiting:
             for a in waiting:
                 vendor = store.get_vendor(a.vendor_id)
