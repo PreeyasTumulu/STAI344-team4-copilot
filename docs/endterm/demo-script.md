@@ -50,7 +50,7 @@ questions: the small local model is good, not perfect.
 2. With **Mehta Royal Wedding** open: `Add a task to the Mehta wedding: confirm stage power points, due 25 Dec.`
    Use a date, not "Friday": the model got the weekday wrong in testing. Stop on the **Approve card**, read it
    out (event, title, date), then Approve.
-3. With the contract uploaded on **Documents**: `What is the cancellation clause in the caterer contract?`
+3. With the Mehta contracts listed on **Documents** (added by the demo seed): `What is the cancellation clause in the caterer contract?`
    The answer ends with the file and page it came from.
 
 > "The model can read freely. Anything that writes waits for Approve, and the card names the event and the
@@ -102,8 +102,8 @@ Say it plainly. See [report section 8](final-report.md#8-what-is-not-done).
 
 - **Gmail and Google Calendar are not connected in the app yet.** The connectors are written and tested, but no
   page or assistant tool uses them. **Do not claim a live inbox or a calendar hold.**
-- Reply drafts, one-command setup and a ready-made demo dataset are built and waiting for review
-  (PRs #98, #100, #101). Only say they exist if they are merged by the demo.
+- Reply drafts and one-command setup are built and waiting for review (PRs #100, #101). Only say they exist
+  if they are merged by the demo.
 - The local model is the weak part: it is slower than we want on a laptop, and sometimes picks the wrong tool.
 
 > "Next: connect Google, run a pilot with one real planner, and measure on their real emails."
@@ -113,17 +113,16 @@ Say it plainly. See [report section 8](final-report.md#8-what-is-not-done).
 - [ ] Latest `main` pulled, `pip install -r requirements.txt` run after the last merge.
 - [ ] `ollama list` shows `qwen2.5:7b`, `qwen3:4b-instruct` and `nomic-embed-text`.
 - [ ] In `.env`, `RATE_LIMIT_PER_MINUTE=30` (the old default of 5 blocks Chat after one multi-step answer).
-- [ ] Fresh demo data, in the terminal that runs the app:
+- [ ] Fresh demo data, in the terminal that runs the app (made-up names, three contracts, ten vendor emails and
+      two minors; needs an empty folder and `nomic-embed-text`):
 
   ```powershell
   $env:BICHOLIA_DATA_DIR = "$PWD\data\demo"
-  python scripts/seed_workspace.py
+  python scripts/seed_demo.py
   streamlit run app/main.py
   ```
 
-  If PR #98 is merged, use `python scripts/seed_demo.py` instead: it adds the contracts, vendor emails and the
-  two minors on one command.
-- [ ] Upload `evals/datasets/contracts/mehta_wedding_catering_contract.pdf` to the Mehta wedding.
+- [ ] The seed has already added the three contracts: check **Documents** lists them for the Mehta wedding.
 - [ ] **Warm the model:** ask one throwaway question in Chat and wait for the answer (a cold start took 16 s).
       Then clear the conversation.
 - [ ] Click **Update forecast** on Today once, so a saved forecast exists if the network drops.
