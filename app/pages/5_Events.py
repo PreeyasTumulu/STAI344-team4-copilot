@@ -103,6 +103,8 @@ view_mode = col_nav1.radio(
 # ---------------------------------------------------------------- 1. KANBAN BOARD VIEW
 if view_mode == "📋 Kanban Board":
     st.write("")
+    if not all_events:
+        st.info("No events yet. Create your first one under ➕ Create New Event above.")
     stage_cols = st.columns(len(STAGES))
 
     for idx, (stage_name, matching_statuses) in enumerate(STAGES):

@@ -1,10 +1,16 @@
 """Bicholia theme tokens, CSS injection, and the event-switcher header (COP-67)."""
 import streamlit as st
 
+# Text colours meet WCAG AA (4.5:1) on their pill background in each mode (COP-122):
+# "accent" on "accent_soft" in light mode, "accent_dark" on the dark background in dark mode.
 ACCENTS: dict[str, dict[str, str]] = {
-    "Marigold": {"accent": "#D97706", "accent_soft": "#FEF3C7"},
-    "Peacock":  {"accent": "#0F766E", "accent_soft": "#CCFBF1"},
-    "Rani":     {"accent": "#BE185D", "accent_soft": "#FCE7F3"},
+    "Marigold": {"accent": "#B45309", "accent_soft": "#FEF3C7", "accent_dark": "#F59E0B"},
+    "Peacock":  {"accent": "#0F766E", "accent_soft": "#CCFBF1", "accent_dark": "#2DD4BF"},
+    "Rani":     {"accent": "#BE185D", "accent_soft": "#FCE7F3", "accent_dark": "#F472B6"},
+}
+STATUS = {
+    "light": {"ok": "#166534", "warn": "#92400E"},
+    "dark":  {"ok": "#4ADE80", "warn": "#FBBF24"},
 }
 
 _CSS = """
@@ -13,8 +19,8 @@ _CSS = """
   --bi-accent:      {accent};
   --bi-accent-soft: {accent_soft};
   --bi-radius: 14px;
-  --bi-ok:   #15803D;
-  --bi-warn: #B45309;
+  --bi-ok:   {ok};
+  --bi-warn: {warn};
 }}
 div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: var(--bi-radius); }}
 .bi-pill {{
@@ -35,12 +41,10 @@ div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: var(--bi-radiu
 def inject_theme_css(accent: str = "Marigold") -> None:
     tok = ACCENTS.get(accent, ACCENTS["Marigold"])
     is_dark = st.context.theme.type == "dark"
-    soft = (
-        f"color-mix(in srgb, {tok['accent']} 22%, transparent)"
-        if is_dark
-        else tok["accent_soft"]
-    )
-    st.html(_CSS.format(accent=tok["accent"], accent_soft=soft))
+    accent = tok["accent_dark"] if is_dark else tok["accent"]
+    soft = f"color-mix(in srgb, {accent} 18%, transparent)" if is_dark else tok["accent_soft"]
+    status = STATUS["dark" if is_dark else "light"]
+    st.html(_CSS.format(accent=accent, accent_soft=soft, **status))
 
 
 def event_id_for_title(events: list, title) -> str | None:
