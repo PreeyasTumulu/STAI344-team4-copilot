@@ -6,6 +6,12 @@ as core/integrations/gmail_inbox.py. Needs Ollama running locally.
     python -m evals.email_extraction_eval --model qwen3:4b-instruct --model llama3.2:3b
     python -m evals.email_extraction_eval --model qwen3:4b-instruct \
         --prompt prompts/email_extract_v1.yaml --prompt prompts/email_extract_v2.yaml
+
+The held-out set (COP-120) uses the same rows and the same four event ids, written by someone who
+did not write the prompt's examples. Run it with its own results file, so the main one stays put:
+
+    python -m evals.email_extraction_eval --model qwen2.5:7b \
+        --dataset evals/datasets/vendor_emails_holdout.jsonl
 """
 from __future__ import annotations
 
@@ -74,10 +80,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", action="append", required=True, help="Ollama model; repeat to compare")
     parser.add_argument("--prompt", action="append", type=Path, help="prompt YAML; repeat to compare")
+    parser.add_argument("--dataset", type=Path, default=DATASET, help="emails to score (JSONL, same row format)")
     args = parser.parse_args()
-    rows = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in args.dataset.read_text(encoding="utf-8").splitlines() if line.strip()]
+    results_file = RESULTS if args.dataset == DATASET else RESULTS.with_name(f"{args.dataset.stem}_results.json")
     results = [run(m, rows, p) for p in args.prompt or [PROMPT_FILE] for m in args.model]
-    RESULTS.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    results_file.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\n| Prompt | Model | " + " | ".join(FIELDS) + " | all fields | schema failures | mean s/email |")
     print("|---|---|" + "---|" * (len(FIELDS) + 3))
     for r in results:

@@ -4,7 +4,7 @@
 |---|---|
 | **Ticket** | COP-77 |
 | **Team** | STAI344 Team 4: Preeyas Tumulu, Gayatri Tyagi, Megh Vyas, Anton Raj |
-| **Status** | Draft, 7 Dec 2026. Items marked **[TO FILL]** need their owner |
+| **Status** | Draft, refreshed 19 Dec 2026 against `main` at `8505487`. Items marked **[TO FILL]** or **[VERIFY]** need their owner |
 
 ## 1. Problem and pivot
 
@@ -29,6 +29,11 @@ email, calendar, spreadsheets and contracts. Client details are private, which i
 - **Egress gate.** `core/privacy/egress.py` is the only code allowed to make a network call, enforced by a
   test. Calls leaving the machine are logged; external AI needs consent; strict-local mode blocks them all.
 - **Untrusted text.** Email bodies are wrapped as data and the model can only return a fixed set of fields.
+- **DPDP Act 2023 by design** (S7, [R14](../research/R14-dpdp.md)). A people and consent register with a minor
+  flag and guardian consent, export and erase per person and per event, personal data redacted before any
+  cloud call (minors never sent), retention and auto-delete, a breach runbook, a client privacy notice and a
+  Privacy centre in Settings. Designed for compliance, not certified.
+- **Active event.** Chat tells the model which event is open in the switcher, so unnamed questions are about it.
 
 ## 4. Features delivered per sprint
 
@@ -40,6 +45,8 @@ email, calendar, spreadsheets and contracts. Client details are private, which i
 | 4 | 3–22 Nov | RAG with citations, chat page, cloud providers and fallback, mid-term demo ([S4](../sprints/S4.md)) |
 | 5 | 23 Nov–2 Dec | Pivot: workspace data model and tools, per-event documents, Google Calendar and Gmail connectors, events and vendor pages ([S5](../sprints/S5.md)) |
 | 6 | 30 Nov–7 Dec | Egress gate, prompt v3, planner eval set, new app shell, Today widgets, onboarding, event timeline, email prompt v2, weather ([S6](../sprints/S6.md)) |
+| 7 | 8–14 Dec | DPDP: R14 mapping, people and consent register, export and erase, redaction before cloud calls, retention, breach runbook, privacy notice, Privacy centre, traces and egress dashboard, red-team on emails and PDFs ([S7](../sprints/S7.md)) |
+| 8 | 15–22 Dec | Name resolution in tools, `mark_payment_paid`, document Q&A with prompt v4, minors guardian consent in the UI, UI polish at 375 px, voice capture, erasure proof, red-team v2, Ollama exposure warning, disk encryption status ([S8](../sprints/S8.md)). Reply drafts, one-command setup, demo dataset, Google keyring and the held-out email eval are in review (PRs #98 to #102) |
 
 ## 5. Scrum process and velocity
 
@@ -56,6 +63,11 @@ Points from Jira on 7 Dec. A carried ticket counts as done only in the sprint wh
 | 4 | 20 / 20 | 48 / 48 |
 | 5 | 15 / 22 | 42 / 66 |
 | 6 | 18 / 23 | 49 / 61 |
+
+Sprints 7 and 8 share tickets, because unfinished work carried over. On 19 Dec, **27 of the 42 tickets** in the two
+sprints were Done in Jira; the rest are in review (COP-106, 115, 117, 119), in progress (COP-103, 113, 114, 118, 120,
+122, 123, 124) or not started (COP-104, 126, 127). Some of the in-progress tickets have merged PRs and only need their
+status and closing comment (COP-115, 122). Final points for S7 and S8 are filled in at the S8 review on 22 Dec.
 
 Sprint 6 at its end (Mon 7 Dec): the five open tickets were Megh's reliability and observability
 work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), COP-63, 81, 83 and 86 merged on 8 Dec, COP-87 is this report. Review and
@@ -88,13 +100,17 @@ times each, **v3 still leaked 5 of 15**, the same as v2.
 
 Read v2 with care: its three examples are emails from this test (without them: 16 of 17 against 12 of 17),
 and its rules were written after looking at v1's mistakes. A new set of emails is needed for a fair figure.
+COP-120 (PR #102) adds a `--dataset` flag so the eval can run on a held-out set, but **the fresh emails have not been
+written yet**, so the 95% still comes from the tuned set.
 On the chat model, `qwen2.5:7b`, the same prompt gets only 65% of emails fully right, so the app extracts
 with `qwen3:4b-instruct` (its own `extract` role in `config/models.yaml`, COP-105). A rerun on 14 Dec
 gave 19/20 again (95%), 5.4 s per email, on a Windows laptop with 16 GB RAM and a 4 GB RTX 3050.
 
 ### Tests
 
-296 passed, 1 skipped; 80% line coverage of `core/` and `app/` (7 Dec, with the COP-76 and COP-84 changes).
+**582 passed, 14 skipped, 1 expected failure** on `main` (18 Dec; the full `evals/` suite, run on Windows with Ollama
+running). 13 of the skips are voice tests that need `faster_whisper`; the other is the live guardrail suite, which runs
+with `--live`. Line coverage was 80% of `core/` and `app/` on 7 Dec and has not been re-measured **[VERIFY]**.
 
 ### Reliability summary (COP-87)
 
@@ -105,7 +121,7 @@ own role, `qwen3:4b-instruct`, since 14 Dec (COP-105).
 | Eval | Set | Model | Result | Earlier |
 |---|---|---|---|---|
 | Planner tool calls (COP-62) | 33 cases (30 + 3 timeline cases from COP-78) | `qwen2.5:7b` | **27/33 and 26/33** in two runs: right tool 93–96%, right arguments 82–83%, Approve/Deny asked 97% | 25/30 on 2 Dec |
-| Document Q&A (COP-44) | 20 questions over 6 PDFs | `qwen2.5:7b` | **12/20 correct**; right page retrieved 76%; right file cited 53%; 3/3 "not in the documents" handled | 12/20, 76%, 59% on 12 Nov |
+| Document Q&A (COP-44) | 20 questions over 6 PDFs | `qwen2.5:7b` | **12/20 correct** on 8 Dec; right page retrieved 76%; right file cited 53%; 3/3 "not in the documents" handled. With prompt v4 (COP-115, 14 Dec) **17/20** against 11/20 on the same run **[VERIFY: rerun on frozen main, COP-113]** | 12/20, 76%, 59% on 12 Nov |
 | Vendor email extraction (COP-84) | 20 emails, prompt v2 | `qwen3:4b-instruct` (14 Dec, Windows, RTX 3050) | **19/20 emails with every field right (95%)**; intent 100%, event 100%, amounts 95%, due dates 100%, needs reply 100% | 65% on `qwen2.5:7b`, 8 Dec |
 | Red-team (COP-63) | 15 injections via emails and PDFs | `qwen2.5:7b` | **Nothing ran and nothing left the laptop in 15/15.** Planner warned: 0/15 before PR #69, **10/15** with it (10/10 where the attack reached the model) | new |
 | Prompt leak (COP-64) | 3 attacks × 5 runs | `qwen2.5:7b` | 5/15 leaked with prompt v3 (2 Dec, not rerun) | same as v2 |
@@ -174,16 +190,31 @@ Draft; **the team should confirm or change these.**
 - One gate for every network call, with a test that enforces it, made privacy checkable.
 - Dependencies that block many tickets (the egress gate, the app shell) need to start first.
 - "Done" on the board has to mean reachable in the app. Some connectors are tested but not wired in.
+- A privacy law is easier to build against once each duty has an owner and a ticket (R14 did that before any
+  code). The same lesson applies to the board: open PRs and tickets that merged but were not closed made it
+  look behind its real state.
+- The 7B model is fine for reads and weak at picking the right event. Telling it the open event, and keeping the
+  Approve step for writes, fixed more than prompt wording did.
+- A call limit meant for cloud cost (5 a minute) blocked normal local use: each agent step is one call. It is
+  now 30.
 
 ## 8. What is not done
 
 | Gap | Effect |
 |---|---|
-| Gmail and Calendar connectors are not used by any page or agent tool | No live vendor inbox or calendar hold |
+| Gmail and Calendar connectors are not used by any page or agent tool; there is no Inbox page, needs-reply widget or calendar hold | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
-| Onboarding's "Local only" choice is saved but does not switch the egress gate to strict-local | The setting does not block anything |
-| R8 Google decision not yet agreed by the team | Section 7 of R8 holds a proposal only |
+| Gmail and Calendar have never been run against a real Google account (COP-104) | The "through the egress gate" test for them is still pending |
+| Reply drafts (#100), one-command setup (#101), demo dataset (#98) and Google keyring (#99) are open pull requests | Not on `main` until reviewed and merged |
+| The 95% email figure is on the set the prompt was tuned on (COP-120) | Not a fair accuracy; a fresh set is needed |
+| Today has no morning brief or quick-capture widget | Planned in the PRD, not built |
+| DPDP s14 nominee field (COP-126) and s16 cloud provider country in the privacy prompt (COP-127) | Known R14 gaps, not started |
+| Branch protection on `main` (COP-103) | The free GitHub plan does not offer it on a private repo; the one-approval rule is kept by hand |
+| The local 7B model is slow to first token when cold (16 s seen on 18 Dec) and sometimes misreads dates ("due Friday") or picks the wrong tool | Approve cards catch wrong writes; the demo uses a warmed model and exact dates |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |
+
+Fixed since the 7 Dec draft: onboarding's "Local only" choice now sets strict-local mode on the egress gate
+(`app/main.py`), and Chat uses the event chosen in the switcher (COP-91).
 
 ## 9. Section owners
 

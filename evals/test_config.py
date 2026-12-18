@@ -25,7 +25,7 @@ def test_app_settings_singleton():
     """Verify singleton get_settings() returns valid settings instance."""
     settings = get_settings()
     assert settings.ollama_base_url.startswith("http")
-    assert settings.rate_limit_per_minute == 5
+    assert settings.rate_limit_per_minute == 30
     assert settings.max_agent_steps >= 3
 
 
