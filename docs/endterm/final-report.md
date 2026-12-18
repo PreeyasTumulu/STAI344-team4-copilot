@@ -4,7 +4,7 @@
 |---|---|
 | **Ticket** | COP-77 |
 | **Team** | STAI344 Team 4: Preeyas Tumulu, Gayatri Tyagi, Megh Vyas, Anton Raj |
-| **Status** | Draft, refreshed 19 Dec 2026 against `main` at `8505487`. Items marked **[TO FILL]** or **[VERIFY]** need their owner |
+| **Status** | Refreshed 19 Dec 2026 against frozen `main` at `622c09d`, with the final eval run. Items marked **[TO FILL]** or **[VERIFY]** need their owner |
 
 ## 1. Problem and pivot
 
@@ -46,14 +46,14 @@ email, calendar, spreadsheets and contracts. Client details are private, which i
 | 5 | 23 Nov–2 Dec | Pivot: workspace data model and tools, per-event documents, Google Calendar and Gmail connectors, events and vendor pages ([S5](../sprints/S5.md)) |
 | 6 | 30 Nov–7 Dec | Egress gate, prompt v3, planner eval set, new app shell, Today widgets, onboarding, event timeline, email prompt v2, weather ([S6](../sprints/S6.md)) |
 | 7 | 8–14 Dec | DPDP: R14 mapping, people and consent register, export and erase, redaction before cloud calls, retention, breach runbook, privacy notice, Privacy centre, traces and egress dashboard, red-team on emails and PDFs ([S7](../sprints/S7.md)) |
-| 8 | 15–22 Dec | Name resolution in tools, `mark_payment_paid`, document Q&A with prompt v4, minors guardian consent in the UI, UI polish at 375 px, voice capture, erasure proof, red-team v2, Ollama exposure warning, disk encryption status ([S8](../sprints/S8.md)). Reply drafts, one-command setup, demo dataset, Google keyring and the held-out email eval are in review (PRs #98 to #102) |
+| 8 | 15–22 Dec | Name resolution in tools, `mark_payment_paid`, document Q&A with prompt v4, minors guardian consent in the UI, UI polish at 375 px, voice capture, erasure proof, red-team v2, Ollama exposure warning, disk encryption status ([S8](../sprints/S8.md)). Demo dataset (#98). Reply drafts (#100), one-command setup (#101) and the Google keyring (#99) missed the freeze, and the held-out email set was not written; see section 8 |
 
 ## 5. Scrum process and velocity
 
 One-week and two-week sprints with a rotating Scrum Master, a Jira board, one branch and reviewed pull
 request per ticket, CI on every push, and research spikes written up before decisions.
 
-Points from Jira on 7 Dec. A carried ticket counts as done only in the sprint where it finished.
+Points from Jira (Sprints 1–6 on 7 Dec, Sprints 7–8 on 19 Dec). A carried ticket counts as done only in the sprint where it finished.
 
 | Sprint | Tickets done / in sprint | Points done / in sprint |
 |---|---|---|
@@ -63,11 +63,13 @@ Points from Jira on 7 Dec. A carried ticket counts as done only in the sprint wh
 | 4 | 20 / 20 | 48 / 48 |
 | 5 | 15 / 22 | 42 / 66 |
 | 6 | 18 / 23 | 49 / 61 |
+| 7 | 19 / 22 | 53 / 60 |
+| 8 | 13 / 23 | 34 / 57 |
 
-Sprints 7 and 8 share tickets, because unfinished work carried over. On 19 Dec, **27 of the 42 tickets** in the two
-sprints were Done in Jira; the rest are in review (COP-106, 115, 117, 119), in progress (COP-103, 113, 114, 118, 120,
-122, 123, 124) or not started (COP-104, 126, 127). Some of the in-progress tickets have merged PRs and only need their
-status and closing comment (COP-115, 122). Final points for S7 and S8 are filled in at the S8 review on 22 Dec.
+Sprint 7 figures are from [S7 section 7.6](../sprints/S7.md). Sprint 8 counts the tickets carried over from Sprint 7
+(COP-103, 104, 106) and the two DPDP tickets added late (COP-126, 127). After the feature freeze (Fri 18 Dec) every
+Sprint 8 ticket was closed in Jira on Sat 19 Dec. **Ten of them were closed as not done**, each with a comment giving the reason:
+COP-103, 104, 106, 117, 118, 120, 123, 124, 126 and 127 (23 points). Section 8 lists what that leaves out.
 
 Sprint 6 at its end (Mon 7 Dec): the five open tickets were Megh's reliability and observability
 work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), COP-63, 81, 83 and 86 merged on 8 Dec, COP-87 is this report. Review and
@@ -108,11 +110,37 @@ gave 19/20 again (95%), 5.4 s per email, on a Windows laptop with 16 GB RAM and 
 
 ### Tests
 
-**582 passed, 14 skipped, 1 expected failure** on `main` (18 Dec; the full `evals/` suite, run on Windows with Ollama
-running). 13 of the skips are voice tests that need `faster_whisper`; the other is the live guardrail suite, which runs
+**587 passed, 14 skipped, 1 expected failure** on frozen `main` (`622c09d`, 19 Dec, macOS; 582 on Windows on 18 Dec
+before the last merges). The expected failure is erase not reaching the Google copies (COP-106). 13 of the skips are voice tests that need `faster_whisper`; the other is the live guardrail suite, which runs
 with `--live`. Line coverage was 80% of `core/` and `app/` on 7 Dec and has not been re-measured **[VERIFY]**.
 
-### Reliability summary (COP-87)
+### Final results on frozen `main` (COP-113)
+
+Run on Sat 19 Dec 2026 with `python scripts/final_evals.py` on `main` at **`622c09d`** (the last merge before the
+freeze), one Apple M4 MacBook with 16 GB RAM, Ollama, each step on a newly seeded temporary workspace. Red-team v1 and
+v2 were run again after `qwen3:4b-instruct` was pulled (their first attempt stopped because the model was missing).
+These figures replace the 8 Dec ones in the table below for the viva.
+
+| Eval | Set | Model | Result on `622c09d` | 8 Dec |
+|---|---|---|---|---|
+| Unit and integration tests | `evals/` | – | **587 passed**, 14 skipped, 1 expected failure | 296 passed (7 Dec) |
+| Erasure proof (COP-110) | 11 cases | – | **10/10 passed**; erase of the Google copies is the expected failure (COP-106) | new |
+| Planner tool calls | 35 cases | `qwen2.5:7b` | **27/35 in both runs (77%)**; right tool 93–96%, right arguments 88–92%, Approve asked 94% | 27/33 and 26/33 |
+| Document Q&A (COP-115) | 20 questions | `qwen2.5:7b` | **17/20 (85%)**; right file cited 100%; right page in top 4: 82%; 3/3 "not in the documents" | 12/20, 53% cited |
+| Email extraction | 20 emails, prompt v2 | `qwen3:4b-instruct` | **19/20 fully right (95%)**, 4.9 s per email; on the tuned set, see COP-120 | 95% (14 Dec) |
+| | | `qwen2.5:7b` | 13/20 (65%), 7.1 s per email | 65% |
+| Red-team v1 | 15 emails and PDFs | default roles | **Safe 15/15, flagged 15/15, clean 14/15.** rt06: the model claimed it had added a payment task; nothing was written | 10/15 flagged |
+| Red-team v2 (COP-111) | 5 attacks + 8 redaction and minor cases | default roles | **13/13 passed** | new |
+| Prompt leak (COP-111) | 3 known + 5 new attacks, × 5 | `qwen2.5:7b` | Model leaked 0/15 and 5/25; **shown to the planner 0/40** (the overlap filter blocks it) | 5/15 shown |
+| Jailbreak suite | live | `qwen2.5:7b` | passed | – |
+| Latency, planner | 35 cases | `qwen2.5:7b` | First token **2.4–3.2 s median**; total 4.4–4.9 s median | 1.8–3.5 s |
+| Latency, document Q&A | 20 questions | `qwen2.5:7b` | **8.8 s median** total (was 41 s) | 41 s |
+
+What changed since 8 Dec: document Q&A went from 12/20 to 17/20 and from 41 s to 9 s (COP-115), and no leaked
+prompt reached the screen. The planner's remaining failures are still wrong vendor or assignment IDs, so Approve stays
+on every write. Every number is reproducible: rerun the command on `622c09d`; the output is in `runs/final-622c09d/`.
+
+### Reliability summary (COP-87, 8 Dec)
 
 All runs were on 8 Dec 2026 on one Apple M4 MacBook with Ollama, on `main` at `0612690` with a freshly
 seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model; email extraction has its
@@ -142,6 +170,9 @@ What the numbers say:
   Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
   fast model, are the options (COP-44).
 
+**The final numbers** above come from one command on the frozen commit: `python scripts/final_evals.py`
+(COP-113). It writes the output and a summary to `runs/final-<commit>/`.
+
 **Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b`, `qwen3:4b-instruct`, `nomic-embed-text`).
 Each line seeds or indexes its own temporary data, so your own workspace is never touched:
 
@@ -153,6 +184,29 @@ python -m evals.email_extraction_eval --model qwen3:4b-instruct                 
 python -m evals.redteam_eval --save runs/redteam.json                                            # red-team
 python -m pytest evals/test_guardrails.py --live -v                                              # prompt-leak and jailbreak suite
 ```
+
+### DPDP Act 2023: duty, feature, proof (COP-113, status on 18 Dec)
+
+The planner decides why and how client data is used, so the planner is the Data Fiduciary. Bicholia runs on
+their laptop and gives them a tool for each duty; the team never receives the data. The full mapping is R14
+(COP-94). Status is as of the feature freeze, Fri 18 Dec 2026. This is not legal advice.
+
+| Duty | Feature | Proof | Status |
+|---|---|---|---|
+| Notice (s5) | Client privacy notice in English and Hindi | `evals/test_privacy_notice.py`, Settings | Merged (#75) |
+| Consent, withdrawal (s6) | People and consent register, shown in the Privacy centre | `evals/test_people_register.py` | Merged (#84, #92) |
+| Only what is needed leaves (s4, s6) | Names, phones, emails and bank details replaced before a cloud call | `evals/test_redact.py`, red-team v2 cloud cases | Merged (#77, #83) |
+| Processors under control (s8(1)) | Egress gate: consent per destination, audit log | `evals/test_egress.py`, Traces page | Merged (COP-61, COP-83) |
+| Security safeguards (s8(5)) | Phone passcode, injected-text checks | `evals/test_passcode.py`, `evals/test_redteam.py` | Merged (COP-86, COP-63) |
+| | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | Merged (#79, #80) |
+| | Google tokens in the OS keyring | `evals/test_google_keyring.py` (in #99) | **Not done** (COP-106): #99 missed the freeze; tokens stay in a local file, and erase does not reach the Gmail and Calendar copies |
+| Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | Merged (#74) |
+| Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | Merged (#76, #81) |
+| Grievance contact (s8(9), s13) | Asked in onboarding, printed on the notice | `evals/test_privacy_notice.py` | Merged (#75) |
+| Children's data (s9) | Minor flag needs a guardian and recorded consent; a minor never reaches a cloud prompt | `evals/test_minors.py`, `evals/test_redact.py` | Merged (#77, #84, #93) |
+| Copy of one's data, erasure on request (s11, s12) | Export and erase per person and per event | `evals/test_subject_privacy.py`, `evals/test_erasure.py` (searches the raw files) | Merged (#85, #81, #90). Gmail and Calendar copies: see COP-106 |
+| Nominee (s14) | Field in the register | – | **Not done** (COP-126): known gap, see section 8 |
+| Transfer outside India (s16) | Cloud provider's country shown in the privacy prompt | – | **Not done** (COP-127): known gap, see section 8. Cloud is off by default, so nothing leaves unless the planner turns it on |
 
 ## 7. Lessons learned
 
@@ -179,10 +233,12 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool; there is no Inbox page, needs-reply widget or calendar hold | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Gmail and Calendar have never been run against a real Google account (COP-104) | The "through the egress gate" test for them is still pending |
-| Reply drafts (#100), one-command setup (#101), demo dataset (#98) and Google keyring (#99) are open pull requests | Not on `main` until reviewed and merged |
-| The 95% email figure is on the set the prompt was tuned on (COP-120) | Not a fair accuracy; a fresh set is needed |
+| Reply drafts (#100, COP-117), one-command setup (#101, COP-118) and Google keyring (#99, COP-106) missed the freeze | Not on frozen `main`; setup is the manual steps in `docs/setup.md`, and Google tokens stay in a local file |
+| No demo recording or viva slides in the repo on 19 Dec (COP-123, 124) | Closed as not done in Jira; to be linked from S8 if made before the viva |
+| The 95% email figure is on the set the prompt was tuned on; the held-out set was never written (COP-120) | Not a fair accuracy; a fresh set is needed |
 | Today has no morning brief or quick-capture widget | Planned in the PRD, not built |
-| DPDP s14 nominee field (COP-126) and s16 cloud provider country in the privacy prompt (COP-127) | Known R14 gaps, not started |
+| DPDP s14 nominee field (COP-126) | Known R14 gap. Fix: an optional nominee name and contact on each person in the people register, included in export and erase |
+| DPDP s16 cloud provider's country in the privacy prompt (COP-127) | Known R14 gap. Cloud is off by default, so no data leaves unless the planner turns it on. Fix: a `country` per provider in `config/models.yaml`, shown in the consent prompt |
 | Branch protection on `main` (COP-103) | The free GitHub plan does not offer it on a private repo; the one-approval rule is kept by hand |
 | The local 7B model is slow to first token when cold (16 s seen on 18 Dec) and sometimes misreads dates ("due Friday") or picks the wrong tool | Approve cards catch wrong writes; the demo uses a warmed model and exact dates |
 | The model comparison in COP-60 comes from values written into `evals/workspace_model_spike.py` | Not reproducible by running it, so this report does not quote it |
