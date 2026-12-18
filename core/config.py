@@ -136,7 +136,7 @@ if HAS_PYDANTIC_SETTINGS:
         openrouter_api_key: Optional[SecretStr] = Field(default=None, alias="OPENROUTER_API_KEY")
 
         # Copilot runtime limits
-        rate_limit_per_minute: int = Field(default=5, alias="RATE_LIMIT_PER_MINUTE")
+        rate_limit_per_minute: int = Field(default=30, alias="RATE_LIMIT_PER_MINUTE")
         max_agent_steps: int = Field(default=3, alias="MAX_AGENT_STEPS")
 
         # Versioned prompt paths
@@ -177,7 +177,7 @@ else:
         groq_api_key: Optional[SecretStr] = Field(default_factory=lambda: _env_secret("GROQ_API_KEY"))
         openrouter_api_key: Optional[SecretStr] = Field(default_factory=lambda: _env_secret("OPENROUTER_API_KEY"))
 
-        rate_limit_per_minute: int = Field(default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_MINUTE", "5")))
+        rate_limit_per_minute: int = Field(default_factory=lambda: int(os.getenv("RATE_LIMIT_PER_MINUTE", "30")))
         max_agent_steps: int = Field(default_factory=lambda: int(os.getenv("MAX_AGENT_STEPS", "3")))
 
         prompt_agent_path: str = "prompts/agent_v4.yaml"
