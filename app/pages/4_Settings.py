@@ -18,8 +18,10 @@ from core.config import get_settings, load_cloud_config, load_model_roles
 from core.privacy import disk_encryption
 from core.privacy import minors
 from core.privacy import retention
+from core.privacy import subject
 from core.privacy.notice import LANGUAGES, NoticeRegister, missing_fields, notice_pdf, notice_text
-from core.privacy import ollama_exposure
+from core.privacy import egress, ollama_exposure
+from core.voice import stt
 from core.workspace.models import ConsentSource, Person, PersonRole
 
 render_sidebar_status()
@@ -326,6 +328,37 @@ with st.container(border=True):
                     st.success(f"Saved {minors.label(_new)}.")
                     st.rerun()
 
+    # ---- Export and erase one person (COP-108 on COP-101's subject module, DPDP s11 and s12) ----
+    _everyone = _ws.list_people(event_id=_event_pick, include_withdrawn=True) if hasattr(_ws, "list_people") else []
+    if _everyone:
+        with st.expander("Export or erase someone's data"):
+            st.caption("A client or guest can ask for a copy of what you hold on them, or ask you to erase "
+                       "it (DPDP Act 2023, s11 and s12). Erasing removes them from the register, their "
+                       "documents, the search index and the AI history, and can't be undone.")
+            _who = st.selectbox("Person", [p.id for p in _everyone], key="subject_person",
+                                format_func=lambda pid: next(minors.label(p) for p in _everyone if p.id == pid))
+            _picked = next(p for p in _everyone if p.id == _who)
+            _slug = "-".join(_picked.name.lower().split()) or _picked.id
+            _e1, _e2 = st.columns(2)
+            _e1.download_button("Download as JSON", key="subject_export_json", mime="application/json",
+                                file_name=f"{_slug}-data.json",
+                                data=subject.export_person(_who, store=_ws, fmt="json"))
+            _e2.download_button("Download as CSV", key="subject_export_csv", mime="text/csv",
+                                file_name=f"{_slug}-data.csv",
+                                data=subject.export_person(_who, store=_ws, fmt="csv"))
+            _sure = st.checkbox(f"Erase {_picked.name}'s data for good", key="subject_erase_sure")
+            if st.button("Erase", key="subject_erase", type="primary", disabled=not _sure):
+                _done = subject.erase_person(_who, store=_ws)
+                if _done.get("erased"):
+                    st.session_state["subject_erased"] = _picked.name
+                    st.session_state.pop("subject_erase_sure", None)
+                    st.rerun()
+                else:
+                    st.error(f"{_picked.name} wasn't found, so nothing was erased.")
+    if st.session_state.get("subject_erased"):
+        st.success(f"Erased {st.session_state.pop('subject_erased')}. Only a count of what was removed "
+                   "stays in the erasure log, with no name.")
+
 # ---- Privacy: disk encryption (COP-112, DPDP s8(5)) ---------------------------------
 with st.container(border=True):
     st.subheader("Disk encryption")
@@ -422,6 +455,34 @@ with st.container(border=True):
         st.session_state["widget_order"] = new_order
         save_profile({"widget_order": new_order})
         st.success("Widget order saved.")
+
+# ---- Voice input (COP-125) ---------------------------------------------------------
+with st.container(border=True):
+    st.subheader("Voice input")
+    st.caption("Speak in Chat instead of typing. Your recording is turned into text on this laptop "
+               "and is never sent anywhere.")
+    voice_status = stt.status()
+    if voice_status == "ready":
+        st.success("The speech model is on this laptop. Tap 🎙️ in Chat to speak.")
+    elif voice_status == "no_engine":
+        st.warning("Voice input needs faster-whisper. Run `pip install -r requirements.txt`, then restart.")
+    else:
+        st.markdown(f"The speech model ({stt.MODEL_NAME}, about {stt.MODEL_SIZE_MB} MB) is downloaded "
+                    "once from Hugging Face. The download sends no personal data and is listed in the "
+                    "egress log.")
+        if st.button("Download the speech model", key="voice_download"):
+            try:
+                with st.spinner("Downloading the speech model…"):
+                    stt.download_model()
+            except egress.EgressDenied as exc:
+                st.error(f"{exc} To use voice anyway, copy the `whisper-{stt.MODEL_NAME}` folder into "
+                         "`data/models/` from a computer that has it.")
+            except Exception as exc:  # network or disk trouble; readable, no stack trace
+                st.error(f"The download didn't finish ({exc.__class__.__name__}). Check the internet "
+                         "connection and try again.")
+            else:
+                st.success("Done. Tap 🎙️ in Chat to speak.")
+                st.rerun()
 
 # ---- Account (COP-82) -------------------------------------------------------------
 with st.container(border=True):

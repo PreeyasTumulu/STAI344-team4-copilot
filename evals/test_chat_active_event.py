@@ -119,3 +119,13 @@ def test_eval_case_can_set_an_active_event(tmp_path):
     assert with_event.tool_calls[0]["args"]["event_id"] == "evt_nexus_gala"
     # No active event: add_task needs an event_id, so the call fails validation and nothing waits.
     assert without_event.tool_calls[0]["error"] is True
+
+
+def test_active_event_line_names_the_open_event():
+    from types import SimpleNamespace
+    from core.graph.graph import active_event_line
+    events = [SimpleNamespace(id="evt_mehta_wedding", title="Mehta Royal Wedding")]
+    line = active_event_line(events, "evt_mehta_wedding")
+    assert "Mehta Royal Wedding" in line and "evt_mehta_wedding" in line
+    assert active_event_line(events, None) == ""
+    assert "evt_unknown" in active_event_line(events, "evt_unknown")  # still usable if the title is missing

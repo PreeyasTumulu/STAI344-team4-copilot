@@ -1,6 +1,8 @@
 # Bicholia theme — light base (COP-67); accent colours injected as CSS at runtime.
+# COP-122: light mode uses amber-700 (#B45309, 5.0:1 on white) so button and link text meets
+# WCAG AA; dark mode keeps #D97706 (5.9:1 on the dark background).
 [theme]
-primaryColor             = "#D97706"
+primaryColor             = "#B45309"
 backgroundColor          = "#FFFFFF"
 secondaryBackgroundColor = "#F5F6FA"
 textColor                = "#1F2430"

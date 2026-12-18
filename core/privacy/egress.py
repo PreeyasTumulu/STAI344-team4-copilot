@@ -75,6 +75,7 @@ DESTINATIONS: Dict[str, tuple] = {
     "groq": ("Groq", DestClass.EXTERNAL_AI),
     "openrouter": ("OpenRouter", DestClass.EXTERNAL_AI),
     "google": ("Google", DestClass.DATA_API),
+    "huggingface": ("Hugging Face", DestClass.PUBLIC_WEB),  # speech model download, no user data (COP-125)
 }
 
 CLASS_LABELS = {

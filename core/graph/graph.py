@@ -127,6 +127,17 @@ def today_line(today: Optional[date] = None) -> str:
     return f"Today is {today:%A} {today.day} {today:%B %Y} ({today.isoformat()})."
 
 
+def active_event_line(events: List[Any], event_id: Optional[str]) -> str:
+    """Names the event the planner has open in the switcher, so "this event" and unnamed
+    questions are about it and the model does not pick one itself."""
+    if not event_id:
+        return ""
+    title = next((e.title for e in events if e.id == event_id), None)
+    shown = f"{title} ({event_id})" if title else event_id
+    return (f"The planner has this event open: {shown}. Unless the request names a different event, "
+            f"\"this event\" and any unnamed request mean {event_id}; use that event_id.")
+
+
 def _today_instruction() -> str:
     # No parameters: pydantic-ai passes its RunContext to an instruction function that takes one.
     return today_line()
@@ -239,6 +250,13 @@ class CopilotGraph:
         )
         self.compiled = self._compile()
 
+    def _active_event_instruction(self, event_id: Optional[str]) -> str:
+        try:
+            return active_event_line(self.events() if self.events else [], event_id)
+        except Exception as e:
+            log.warning("Could not name the active event for the prompt: %s", e)
+            return active_event_line([], event_id)
+
     def _events_instruction(self) -> str:
         # No parameters besides self: pydantic-ai would pass its RunContext to one.
         if self.events is None:
@@ -337,6 +355,7 @@ class CopilotGraph:
                             deferred_tool_results=DeferredToolResults(calls=results) if results else None,
                             event_stream_handler=on_events,
                             model=model,
+                            instructions=self._active_event_instruction(state.get("active_event_id")),
                         )
                     break
                 except PromptLeak:
