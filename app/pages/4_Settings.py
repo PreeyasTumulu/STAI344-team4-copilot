@@ -104,48 +104,47 @@ with st.container(border=True):
 
 # ---- Connections (COP-72) ---------------------------------------------------------
 _GOOGLE_DATA_DIR = Path(_ROOT) / "data" / "google"
-_CALENDAR_TOKEN = _GOOGLE_DATA_DIR / "token.json"
-_GMAIL_TOKEN = _GOOGLE_DATA_DIR / "token_gmail.json"
+_TOKENS = {"calendar": _GOOGLE_DATA_DIR / "token.json", "gmail": _GOOGLE_DATA_DIR / "token_gmail.json"}
 _EGRESS_LOG = Path(_ROOT) / "data" / "egress_log.jsonl"
+
+
+def _disconnect(name: str) -> str:
+    """Revoke the token at Google, delete it, then delete the local mail or calendar copy (COP-106)."""
+    from core.integrations import gmail_inbox, google_auth, google_calendar
+    revoked = google_auth.revoke(name, _TOKENS[name])
+    google_auth.delete(name, _TOKENS[name])
+    gone = (gmail_inbox if name == "gmail" else google_calendar).delete_local_copy(get_workspace_store())
+    what = "emails" if name == "gmail" else "calendar entries"
+    return (f"Disconnected. {gone} local {what} deleted. "
+            + ("Google confirmed the token is cancelled." if revoked else
+               "Google could not be reached to cancel the token; remove Bicholia at myaccount.google.com/permissions."))
+
 
 with st.container(border=True):
     st.subheader("Connections")
-    st.caption("OAuth tokens are stored locally and never leave this machine.")
+    st.caption("OAuth tokens are kept in your operating system's keyring and never leave this machine.")
+    from core.integrations import google_auth
 
-    cal_ok = _CALENDAR_TOKEN.exists()
-    gml_ok = _GMAIL_TOKEN.exists()
-
-    col_cal, col_gml = st.columns(2)
-
-    with col_cal:
-        st.markdown("**📅 Google Calendar**")
-        if cal_ok:
-            st.success("Connected · token on disk")
-            if st.button("Disconnect Calendar", key="disc_cal"):
-                try:
-                    _CALENDAR_TOKEN.unlink()
-                    st.success("Calendar token removed.")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(str(exc))
-        else:
-            st.info("Not connected")
-            st.caption("Run `python -m core.integrations.google_calendar` to authorise.")
-
-    with col_gml:
-        st.markdown("**📧 Gmail**")
-        if gml_ok:
-            st.success("Connected · token on disk")
-            if st.button("Disconnect Gmail", key="disc_gml"):
-                try:
-                    _GMAIL_TOKEN.unlink()
-                    st.success("Gmail token removed.")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(str(exc))
-        else:
-            st.info("Not connected")
-            st.caption("Run `python -m core.integrations.gmail_inbox` to authorise.")
+    columns = st.columns(2)
+    for col, name, label, module in ((columns[0], "calendar", "📅 Google Calendar", "google_calendar"),
+                                     (columns[1], "gmail", "📧 Gmail", "gmail_inbox")):
+        with col:
+            st.markdown(f"**{label}**")
+            if google_auth.exists(name, _TOKENS[name]):
+                st.success("Connected")
+                what = "all emails copied from Gmail" if name == "gmail" else "all calendar entries copied from Google"
+                if st.checkbox(f"I understand this deletes {what} from this laptop", key=f"sure_{name}"):
+                    if st.button(f"Disconnect {name.title()}", key=f"disc_{name}"):
+                        try:
+                            st.session_state[f"disc_msg_{name}"] = _disconnect(name)
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(str(exc))
+            else:
+                st.info("Not connected")
+                st.caption(f"Run `python -m core.integrations.{module}` to authorise.")
+                if st.session_state.get(f"disc_msg_{name}"):
+                    st.success(st.session_state.pop(f"disc_msg_{name}"))
 
     st.divider()
     st.markdown("**Egress audit log**")
