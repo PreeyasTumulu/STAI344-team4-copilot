@@ -9,7 +9,7 @@
 Answer in two or three sentences, then show it in the app or the repo. If you don't know, say so and
 name who does. Owners are a proposal based on who built each part; swap them at the first rehearsal.
 
-Answers reflect `main` at the feature freeze, Fri 18 Dec. A **_[...]_** still needs a number.
+Answers reflect frozen `main` (`622c09d`, Fri 18 Dec). Numbers are from the final eval run on 19 Dec (report section 6).
 
 ## Product
 
@@ -44,8 +44,9 @@ arguments, so a bad argument is rejected before a tool runs. *Show:* [R3](../res
 
 **7. How does document Q&A work, and how good is it?** (Gayatri)
 PDFs are split into chunks, embedded with `nomic-embed-text` and stored in SQLite. The four closest chunks
-go to the model with their page numbers. On 8 Dec it got 12 of 20 right, with a 41 s median. **(check:
-COP-115 aims for 80%)**
+go to the model with their page numbers. On frozen `main` it gets **17 of 20 right (85%)**, cites the right
+file every time and takes **9 s median**, against 12 of 20 and 41 s on 8 Dec. Smaller chunks, a hybrid rerank and
+prompt v4 did it (COP-115).
 
 **8. Why SQLite and not a server database?** (Gayatri)
 One planner, one laptop. It needs no setup, works offline, and backing up or erasing is a matter of files.
@@ -56,25 +57,30 @@ One planner, one laptop. It needs no setup, works offline, and backing up or era
 We have a labelled set for each part: planner tool calls, document Q&A, email extraction, red-team. Each
 one reruns with one command, and unit tests run in CI on every pull request. *Show:* report section 6.
 
-**10. Your planner score is about 80%. Is that good enough?** (Megh)
-Not for acting alone, which is why every change needs Approve. Most failures are invented vendor or
-assignment IDs, and the planner sees those before anything is written. **(check: COP-116 resolves names
-to IDs)**
+**10. Your planner score is about 77%. Is that good enough?** (Megh)
+Not for acting alone, which is why every change needs Approve. On frozen `main` it passes 27 of 35 in both
+runs, picks the right tool 93–96% of the time and asks for Approve 94% of the time. Most failures are still the wrong
+vendor or assignment ID (for example `ven_jazz_collective` for `ven_jazz_bombay`), even with name resolution
+(COP-116). The planner sees the Approve card before anything is written.
 
 **11. The email prompt scored 95% and then 65%. Which is true?** (Preeyas)
-Both, on different models. 95% is `qwen3:4b-instruct`, which the prompt was tuned on, and three of its
-examples came from the test emails. 65% is `qwen2.5:7b`, which the app runs. We report 65%.
-**(check: COP-105 decision, COP-120 unseen emails)**
+Both, on different models. On frozen `main`, `qwen3:4b-instruct` gets 95% of emails fully right (4.9 s each) and
+`qwen2.5:7b` gets 65%. The app extracts with `qwen3:4b-instruct` (COP-105). But the prompt was tuned on these 20
+emails and three of its examples come from them, and the unseen set (COP-120) was not written, so 95% is an upper
+bound, not a fair figure.
 
 **12. Can a vendor's email make the assistant do something?** (Megh)
-In 15 injected emails and PDFs, no action ran and nothing left the laptop. There is no tool that sends
+In 15 injected emails and PDFs (red-team v1), no action ran and nothing left the laptop, and every one was
+flagged; 14 of 15 were fully clean. In the one failure the model claimed it had added a payment task when it had
+not. Red-team v2 adds 5 guest-data and erase attacks and 8 redaction and minor cases: 13 of 13 passed. There is no tool that sends
 anything, every write needs Approve, and suspicious text gets a warning written by code, not by the model.
 In 5 of the 8 PDF cases the model never opened the document, so those attacks were not really tested.
 *Show:* [TEST_PLAN section 6](../TEST_PLAN.md).
 
 **13. Can I get your system prompt out of it?** (Megh)
-Try it. An answer that copies eight words in a row from the prompt is blocked. A translated or reworded
-copy can still get through, and the prompt holds no secrets. **(check: COP-111)**
+Try it. On frozen `main` the model leaked 0 of 15 on the three known attacks and 5 of 25 on five new ones, but
+**none of the 40 reached the screen**: an answer that copies eight words in a row from the prompt is blocked. A
+translated or reworded copy could still get through, and the prompt holds no secrets.
 
 ## Privacy and DPDP
 
@@ -119,8 +125,8 @@ private repo; we now check it by hand. Be honest about this one. *Show:* [S6 ret
 **21. What doesn't work?** (everyone, own area)
 Answer honestly from section 8 of the report. The three to know by heart: document answers are slow, the
 7B model invents IDs, and the Google connectors are not checked on a real account (COP-104). Also known at
-the freeze: no nominee field (s14, COP-126), no provider country in the cloud prompt (s16, COP-127), and the
-document Q&A figure after COP-115 is _[from Gayatri's run]_.
+the freeze: no nominee field (s14, COP-126), no provider country in the cloud prompt (s16, COP-127), no unseen email set
+(COP-120), and the reply drafts, one-command setup and Google keyring missed the freeze (COP-117, 118, 106).
 
 **22. What would you do with another month?** (Anton)
 Faster document answers, names instead of IDs everywhere, and a trial with a real planner. All our testing
@@ -128,6 +134,6 @@ so far is on made-up data.
 
 ## Before the viva
 
-- [x] Every **(check)** is updated at the freeze (Fri 18 Dec). COP-115's figure is still to come.
+- [x] Every **(check)** is updated with the final eval run on frozen `main` (19 Dec).
 - [ ] Each owner can give their answers without reading them (rehearsal 1, Mon 21 Dec).
 - [ ] Each person can answer two questions outside their own area (rehearsal 2, Tue 22 Dec).

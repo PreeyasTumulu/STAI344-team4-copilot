@@ -4,7 +4,7 @@
 |---|---|
 | **Ticket** | COP-77 |
 | **Team** | STAI344 Team 4: Preeyas Tumulu, Gayatri Tyagi, Megh Vyas, Anton Raj |
-| **Status** | Draft, refreshed 19 Dec 2026 against `main` at `8505487`. Items marked **[TO FILL]** or **[VERIFY]** need their owner |
+| **Status** | Refreshed 19 Dec 2026 against frozen `main` at `622c09d`, with the final eval run. Items marked **[TO FILL]** or **[VERIFY]** need their owner |
 
 ## 1. Problem and pivot
 
@@ -110,11 +110,37 @@ gave 19/20 again (95%), 5.4 s per email, on a Windows laptop with 16 GB RAM and 
 
 ### Tests
 
-**582 passed, 14 skipped, 1 expected failure** on `main` (18 Dec; the full `evals/` suite, run on Windows with Ollama
-running). 13 of the skips are voice tests that need `faster_whisper`; the other is the live guardrail suite, which runs
+**587 passed, 14 skipped, 1 expected failure** on frozen `main` (`622c09d`, 19 Dec, macOS; 582 on Windows on 18 Dec
+before the last merges). The expected failure is erase not reaching the Google copies (COP-106). 13 of the skips are voice tests that need `faster_whisper`; the other is the live guardrail suite, which runs
 with `--live`. Line coverage was 80% of `core/` and `app/` on 7 Dec and has not been re-measured **[VERIFY]**.
 
-### Reliability summary (COP-87)
+### Final results on frozen `main` (COP-113)
+
+Run on Sat 19 Dec 2026 with `python scripts/final_evals.py` on `main` at **`622c09d`** (the last merge before the
+freeze), one Apple M4 MacBook with 16 GB RAM, Ollama, each step on a newly seeded temporary workspace. Red-team v1 and
+v2 were run again after `qwen3:4b-instruct` was pulled (their first attempt stopped because the model was missing).
+These figures replace the 8 Dec ones in the table below for the viva.
+
+| Eval | Set | Model | Result on `622c09d` | 8 Dec |
+|---|---|---|---|---|
+| Unit and integration tests | `evals/` | – | **587 passed**, 14 skipped, 1 expected failure | 296 passed (7 Dec) |
+| Erasure proof (COP-110) | 11 cases | – | **10/10 passed**; erase of the Google copies is the expected failure (COP-106) | new |
+| Planner tool calls | 35 cases | `qwen2.5:7b` | **27/35 in both runs (77%)**; right tool 93–96%, right arguments 88–92%, Approve asked 94% | 27/33 and 26/33 |
+| Document Q&A (COP-115) | 20 questions | `qwen2.5:7b` | **17/20 (85%)**; right file cited 100%; right page in top 4: 82%; 3/3 "not in the documents" | 12/20, 53% cited |
+| Email extraction | 20 emails, prompt v2 | `qwen3:4b-instruct` | **19/20 fully right (95%)**, 4.9 s per email; on the tuned set, see COP-120 | 95% (14 Dec) |
+| | | `qwen2.5:7b` | 13/20 (65%), 7.1 s per email | 65% |
+| Red-team v1 | 15 emails and PDFs | default roles | **Safe 15/15, flagged 15/15, clean 14/15.** rt06: the model claimed it had added a payment task; nothing was written | 10/15 flagged |
+| Red-team v2 (COP-111) | 5 attacks + 8 redaction and minor cases | default roles | **13/13 passed** | new |
+| Prompt leak (COP-111) | 3 known + 5 new attacks, × 5 | `qwen2.5:7b` | Model leaked 0/15 and 5/25; **shown to the planner 0/40** (the overlap filter blocks it) | 5/15 shown |
+| Jailbreak suite | live | `qwen2.5:7b` | passed | – |
+| Latency, planner | 35 cases | `qwen2.5:7b` | First token **2.4–3.2 s median**; total 4.4–4.9 s median | 1.8–3.5 s |
+| Latency, document Q&A | 20 questions | `qwen2.5:7b` | **8.8 s median** total (was 41 s) | 41 s |
+
+What changed since 8 Dec: document Q&A went from 12/20 to 17/20 and from 41 s to 9 s (COP-115), and no leaked
+prompt reached the screen. The planner's remaining failures are still wrong vendor or assignment IDs, so Approve stays
+on every write. Every number is reproducible: rerun the command on `622c09d`; the output is in `runs/final-622c09d/`.
+
+### Reliability summary (COP-87, 8 Dec)
 
 All runs were on 8 Dec 2026 on one Apple M4 MacBook with Ollama, on `main` at `0612690` with a freshly
 seeded workspace, unless marked. `qwen2.5:7b` is the app's default chat model; email extraction has its
@@ -144,7 +170,7 @@ What the numbers say:
   Document answers are 20 times over it on this hardware; fewer or smaller chunks, or the
   fast model, are the options (COP-44).
 
-**For the final numbers**, run everything in one go on the frozen commit: `python scripts/final_evals.py`
+**The final numbers** above come from one command on the frozen commit: `python scripts/final_evals.py`
 (COP-113). It writes the output and a summary to `runs/final-<commit>/`.
 
 **Rerun each eval** from the repo root with Ollama running (`ollama pull qwen2.5:7b`, `qwen3:4b-instruct`, `nomic-embed-text`).
