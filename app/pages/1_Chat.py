@@ -90,9 +90,7 @@ def _typewriter(text: str):
 
 def _render_sources(sources: list) -> None:
     if not sources:
-        st.caption("No sources for this answer. Document citations appear here once COP-6 wires "
-                   "`search_documents` into the agent.")
-        return
+        return  # no document was used: nothing to cite
     with st.expander(f"▸ Sources ({len(sources)})", expanded=False):
         for src in sources:
             page = f" · p.{src['page']}" if src.get("page") is not None else ""

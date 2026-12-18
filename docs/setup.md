@@ -132,7 +132,7 @@ cp .env.example .env
 | `OLLAMA_FAST_MODEL` | empty → `llama3.2:3b` | Fast model. Empty means `roles.fast` |
 | `OLLAMA_EMBED_MODEL` | empty → `nomic-embed-text` | Embedding model. Empty means `roles.embed` |
 | `OLLAMA_TIMEOUT_SECONDS` | `60` | Max wait for one model response |
-| `RATE_LIMIT_PER_MINUTE` | `5` | Max LLM calls per minute |
+| `RATE_LIMIT_PER_MINUTE` | `30` | Max LLM calls per minute |
 | `MAX_AGENT_STEPS` | `3` | Max agent and tool loop steps |
 | `CLOUD_ENABLED` | `false` | Turns on the Groq and OpenRouter providers |
 | `GROQ_API_KEY` | empty | Groq key, from [console.groq.com/keys](https://console.groq.com/keys) |
