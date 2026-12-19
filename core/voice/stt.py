@@ -113,6 +113,38 @@ def reset() -> None:
         _model, _model_path = None, None
 
 
+def _samples(audio: bytes) -> Any:
+    """16 kHz mono float32 samples from the browser's WAV clip, decoded with the standard library.
+
+    faster-whisper's own decoder goes through PyAV, and PyAV 19 dropped an argument it still
+    passes (TypeError on every clip). Anything that isn't a plain PCM WAV goes to faster-whisper
+    as before."""
+    import wave
+
+    import numpy as np
+
+    try:
+        with wave.open(io.BytesIO(audio), "rb") as clip:
+            width, channels, rate = clip.getsampwidth(), clip.getnchannels(), clip.getframerate()
+            frames = clip.readframes(clip.getnframes())
+    except (wave.Error, EOFError):
+        return io.BytesIO(audio)
+    if width == 2:
+        samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+    elif width == 4:
+        samples = np.frombuffer(frames, dtype="<i4").astype(np.float32) / 2147483648.0
+    elif width == 1:
+        samples = (np.frombuffer(frames, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+    else:
+        return io.BytesIO(audio)
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if rate != 16000 and len(samples):
+        target = np.arange(0, len(samples), rate / 16000)
+        samples = np.interp(target, np.arange(len(samples)), samples).astype(np.float32)
+    return samples
+
+
 def transcribe(audio: bytes) -> str:
     """Turn a recorded clip (WAV bytes from the browser) into text, on this laptop.
 
@@ -122,7 +154,7 @@ def transcribe(audio: bytes) -> str:
         return ""
     model = _load_model()
     try:
-        segments, _info = model.transcribe(io.BytesIO(audio), language="en", beam_size=1,
+        segments, _info = model.transcribe(_samples(audio), language="en", beam_size=1,
                                            vad_filter=True)
         text = " ".join(segment.text.strip() for segment in segments)
     except VoiceUnavailable:
