@@ -88,11 +88,11 @@ Show, in this order (2 minutes of browsing, not slides only):
 1. **Jira board**: tickets per sprint, owners, closing comments.
 2. **GitHub**: a merged PR with its `COP-xx` title, review and green CI.
 3. **Numbers** ([report section 6](final-report.md#6-evaluation-results)):
-   - 582 automated tests pass on `main`.
+   - 587 automated tests pass on frozen `main` (`622c09d`).
    - 15 prompt-injection attacks through vendor emails and contracts: nothing ran and nothing left the laptop.
-   - Tool calls: 26 to 27 of 33 right. The misses are mostly invented IDs, which the Approve step catches.
+   - Tool calls: 27 of 35 right (77%) in both runs. The misses are mostly invented IDs, which the Approve step catches.
    - Vendor email extraction: 19 of 20 emails fully right on the test set. **Say it was measured on the same
-     emails the prompt was tuned on**; a fresh set is planned (COP-120).
+     emails the prompt was tuned on**; the fresh held-out set was not written (COP-120).
 
 > "We measure the model instead of trusting it, and the safety rules hold whatever the model does."
 
@@ -101,9 +101,11 @@ Show, in this order (2 minutes of browsing, not slides only):
 Say it plainly. See [report section 8](final-report.md#8-what-is-not-done).
 
 - **Gmail and Google Calendar are not connected in the app yet.** The connectors are written and tested, but no
-  page or assistant tool uses them. **Do not claim a live inbox or a calendar hold.**
-- Reply drafts and one-command setup are built and waiting for review (PRs #100, #101). Only say they exist
-  if they are merged by the demo.
+  page or assistant tool uses them. **Do not claim a live inbox or a calendar hold.** The vendor emails on Today
+  come from the demo seed, not from Gmail.
+- Reply drafts (#100), one-command setup (#101) and Google tokens in the OS keyring (#99) were merged on 19 Dec,
+  after the freeze. They are on `main`, but the evaluation numbers are from frozen `main` (`622c09d`), so do not
+  count them in the results.
 - The local model is the weak part: it is slower than we want on a laptop, and sometimes picks the wrong tool.
 
 > "Next: connect Google, run a pilot with one real planner, and measure on their real emails."
