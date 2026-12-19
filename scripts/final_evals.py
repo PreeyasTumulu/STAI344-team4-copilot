@@ -42,7 +42,8 @@ def git(*args: str) -> str:
 
 
 def run_step(name: str, out: Path) -> dict:
-    command = [sys.executable, *(a.replace("{out}", str(out)) for a in STEPS[name])]
+    # "{out}/x.json" becomes a native path, so Windows gets backslashes too.
+    command = [sys.executable, *(a.replace("{out}/", str(out) + os.sep).replace("{out}", str(out)) for a in STEPS[name])]
     start = time.time()
     with tempfile.TemporaryDirectory(prefix="bicholia_eval_") as data:
         env = {**os.environ, "BICHOLIA_DATA_DIR": data, "PYTHONPATH": str(ROOT)}
