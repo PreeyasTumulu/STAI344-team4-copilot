@@ -48,7 +48,7 @@ class FakeWhisper:
         self.calls = []
 
     def transcribe(self, audio, **kwargs):
-        self.calls.append(audio.read())
+        self.calls.append(audio)
         return iter([SimpleNamespace(text=part) for part in self.text.split("|")]), {}
 
 
@@ -120,6 +120,22 @@ def test_silence_gives_empty_text(fake_engine, model_on_disk):
     fake_engine.text = ""
     assert stt.transcribe(silent_wav()) == ""
     assert stt.transcribe(b"") == ""
+
+
+def test_browser_wav_reaches_the_engine_as_16khz_samples(fake_engine, model_on_disk):
+    # PyAV 19 broke faster-whisper's own decoder (TypeError on every clip), so a WAV from the
+    # browser is decoded here: 48 kHz stereo in, 16 kHz mono float samples out, no file object.
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(48000)
+        w.writeframes(struct.pack("<hh", 16384, 16384) * 48000)
+    stt.transcribe(buf.getvalue())
+    samples = stt._load_model().calls[-1]
+    assert samples.dtype.name == "float32" and samples.ndim == 1
+    assert len(samples) == 16000
+    assert abs(float(samples.mean()) - 0.5) < 1e-3
 
 
 def test_unreadable_clip_is_a_readable_error(fake_engine, model_on_disk, monkeypatch):
