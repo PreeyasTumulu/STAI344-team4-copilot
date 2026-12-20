@@ -107,8 +107,12 @@ class DocumentIndexer:
         event_id: Optional[str] = None,
         vendor_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Indexes all PDF documents in a folder and reports status for the UI."""
-        if not os.path.isdir(dir_path):
+        """Indexes all PDF documents in a folder (or one PDF file) and reports status for the UI."""
+        if os.path.isfile(dir_path) and dir_path.lower().endswith(".pdf"):
+            walk = [(os.path.dirname(dir_path), [], [os.path.basename(dir_path)])]
+        elif os.path.isdir(dir_path):
+            walk = os.walk(dir_path)
+        else:
             raise NotADirectoryError(f"Directory not found: {dir_path}")
 
         results: List[Dict[str, Any]] = []
@@ -116,7 +120,7 @@ class DocumentIndexer:
         skipped_count = 0
         error_count = 0
 
-        for root, _, files in os.walk(dir_path):
+        for root, _, files in walk:
             for file in sorted(files):
                 if file.lower().endswith(".pdf"):
                     full_path = os.path.join(root, file)

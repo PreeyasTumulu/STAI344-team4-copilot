@@ -52,26 +52,30 @@ def _index(path: str, force: bool, event_id: str = None) -> None:
 
 
 with st.container(border=True):
-    st.subheader("Add a folder")
+    st.subheader("Add documents")
     events = workspace_store.list_events()
     event_options = {"(None / Global)": None}
     for e in events:
         event_options[f"{e.title} ({e.id})"] = e.id
 
-    folder = st.text_input("Folder path", value=st.session_state["docs_last_folder"],
-                           placeholder="/path/to/your/pdfs")
+    folder = st.text_input("Folder or PDF path", value=st.session_state["docs_last_folder"],
+                           placeholder="/path/to/your/pdfs or /path/to/contract.pdf",
+                           help="Every PDF in a folder, or one PDF file, is linked to the event you pick.")
     
     col_event, col_force = st.columns([2, 1])
     selected_event_label = col_event.selectbox("Link to Event (W-03)", options=list(event_options.keys()))
     chosen_event_id = event_options[selected_event_label]
     force = col_force.checkbox("Force re-index (ignore unchanged files)")
 
-    if st.button("Index folder", type="primary"):
-        clean = os.path.expanduser(folder.strip())
+    if st.button("Index", type="primary"):
+        # Windows "Copy as path" wraps the path in quotes; a PDF may be typed without ".pdf".
+        clean = os.path.expanduser(folder.strip().strip('"').strip("'").strip())
+        if clean and not os.path.exists(clean) and os.path.isfile(clean + ".pdf"):
+            clean += ".pdf"
         if not clean:
-            st.warning("Enter a folder path first.")
-        elif not os.path.isdir(clean):
-            st.error(f"Not a folder: `{folder}`")
+            st.warning("Enter a folder or PDF path first.")
+        elif not (os.path.isdir(clean) or (os.path.isfile(clean) and clean.lower().endswith(".pdf"))):
+            st.error(f"Not a folder or a PDF file: `{folder}`")
         else:
             _index(clean, force, chosen_event_id)
 
@@ -121,4 +125,4 @@ with st.container(border=True):
             _index(st.session_state["docs_last_folder"], force=True, event_id=st.session_state.get("docs_last_event_id"))
             st.rerun()
     else:
-        st.caption("No files indexed yet. Add a folder above to get started.")
+        st.caption("No files indexed yet. Add a folder or a PDF above to get started.")
