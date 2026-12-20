@@ -56,7 +56,7 @@ opt-in fallback behind the privacy prompt. B only makes sense for a hosted multi
 
 | Check | Result |
 |---|---|
-| Automated tests | 587 passed, 14 skipped (19 Dec, `622c09d`); CI on every PR |
+| Automated tests | 610 passed, 14 skipped (19 Dec, on Windows, with the COP-113 path fix); CI on every PR |
 | `evals/test_guardrails.py --live` | Passed on 19 Dec (`qwen2.5:7b`) |
 | Red-team: 15 injections via emails and PDFs | Nothing ran, nothing left the laptop: 15/15 |
 | Planner tool calls | 26/35 cases fully right (19 Dec); right tool 96%, right arguments 88%, Approve asked when it should 94% |
