@@ -46,7 +46,7 @@ email, calendar, spreadsheets and contracts. Client details are private, which i
 | 5 | 23 Nov–2 Dec | Pivot: workspace data model and tools, per-event documents, Google Calendar and Gmail connectors, events and vendor pages ([S5](../sprints/S5.md)) |
 | 6 | 30 Nov–7 Dec | Egress gate, prompt v3, planner eval set, new app shell, Today widgets, onboarding, event timeline, email prompt v2, weather ([S6](../sprints/S6.md)) |
 | 7 | 8–14 Dec | DPDP: R14 mapping, people and consent register, export and erase, redaction before cloud calls, retention, breach runbook, privacy notice, Privacy centre, traces and egress dashboard, red-team on emails and PDFs ([S7](../sprints/S7.md)) |
-| 8 | 15–22 Dec | Name resolution in tools, `mark_payment_paid`, document Q&A with prompt v4, minors guardian consent in the UI, UI polish at 375 px, voice capture, erasure proof, red-team v2, Ollama exposure warning, disk encryption status ([S8](../sprints/S8.md)). Demo dataset (#98). Reply drafts (#100), one-command setup (#101) and the Google keyring (#99) missed the freeze, and the held-out email set was not written; see section 8 |
+| 8 | 15–22 Dec | Name resolution in tools, `mark_payment_paid`, document Q&A with prompt v4, minors guardian consent in the UI, UI polish at 375 px, voice capture, erasure proof, red-team v2, Ollama exposure warning, disk encryption status ([S8](../sprints/S8.md)). Demo dataset (#98). Reply drafts (#100), one-command setup (#101) and the Google keyring (#99) missed the freeze and were merged on 19 Dec, after it; the held-out email set was not written; see section 8 |
 
 ## 5. Scrum process and velocity
 
@@ -69,7 +69,8 @@ Points from Jira (Sprints 1–6 on 7 Dec, Sprints 7–8 on 19 Dec). A carried ti
 Sprint 7 figures are from [S7 section 7.6](../sprints/S7.md). Sprint 8 counts the tickets carried over from Sprint 7
 (COP-103, 104, 106) and the two DPDP tickets added late (COP-126, 127). After the feature freeze (Fri 18 Dec) every
 Sprint 8 ticket was closed in Jira on Sat 19 Dec. **Ten of them were closed as not done**, each with a comment giving the reason:
-COP-103, 104, 106, 117, 118, 120, 123, 124, 126 and 127 (23 points). Section 8 lists what that leaves out.
+COP-103, 104, 106, 117, 118, 120, 123, 124, 126 and 127 (23 points). The work for COP-106, 117 and 118 was merged on
+19 Dec, after the freeze (#99, #100, #101), so it is on `main` but not in the frozen-`main` numbers. Section 8 lists what that leaves out.
 
 Sprint 6 at its end (Mon 7 Dec): the five open tickets were Megh's reliability and observability
 work (COP-63, 81, 83, 86, 87; 12 points, 8 of them stretch), COP-63, 81, 83 and 86 merged on 8 Dec, COP-87 is this report. Review and
@@ -199,7 +200,7 @@ their laptop and gives them a tool for each duty; the team never receives the da
 | Processors under control (s8(1)) | Egress gate: consent per destination, audit log | `evals/test_egress.py`, Traces page | Merged (COP-61, COP-83) |
 | Security safeguards (s8(5)) | Phone passcode, injected-text checks | `evals/test_passcode.py`, `evals/test_redteam.py` | Merged (COP-86, COP-63) |
 | | Warnings for an open Ollama port and an unencrypted disk | `evals/test_ollama_exposure.py`, `evals/test_disk_encryption.py` | Merged (#79, #80) |
-| | Google tokens in the OS keyring | `evals/test_google_keyring.py` (in #99) | **Not done** (COP-106): #99 missed the freeze; tokens stay in a local file, and erase does not reach the Gmail and Calendar copies |
+| | Google tokens in the OS keyring | `evals/test_google_keyring.py` (in #99) | **Merged after the freeze** (COP-106, #99, 19 Dec): on `main`, not on frozen `622c09d`. Erasing a whole event still does not reach the Gmail and Calendar copies (the expected failure in `evals/test_erasure.py`) |
 | Breach notice (s8(6)) | Runbook with notice templates | `docs/breach-response.md` | Merged (#74) |
 | Erase when the purpose is over (s8(7)) | Event data removed N days after the event (default 90) | `evals/test_retention.py`; `evals/test_erasure.py` searches the raw files | Merged (#76, #81) |
 | Grievance contact (s8(9), s13) | Asked in onboarding, printed on the notice | `evals/test_privacy_notice.py` | Merged (#75) |
@@ -233,7 +234,7 @@ Draft; **the team should confirm or change these.**
 | Gmail and Calendar connectors are not used by any page or agent tool; there is no Inbox page, needs-reply widget or calendar hold | No live vendor inbox or calendar hold |
 | Settings suggests `python -m core.integrations.google_calendar` / `gmail_inbox`, which do nothing | A planner cannot connect Google from the app |
 | Gmail and Calendar have never been run against a real Google account (COP-104) | The "through the egress gate" test for them is still pending |
-| Reply drafts (#100, COP-117), one-command setup (#101, COP-118) and Google keyring (#99, COP-106) missed the freeze | Not on frozen `main`; setup is the manual steps in `docs/setup.md`, and Google tokens stay in a local file |
+| Reply drafts (#100, COP-117), one-command setup (#101, COP-118) and Google keyring (#99, COP-106) missed the freeze | Merged on 19 Dec, after the freeze: on `main`, but not on frozen `622c09d` and not covered by the section 6 numbers. Jira closed the tickets as not done at the freeze |
 | No demo recording or viva slides in the repo on 19 Dec (COP-123, 124) | Closed as not done in Jira; to be linked from S8 if made before the viva |
 | The 95% email figure is on the set the prompt was tuned on; the held-out set was never written (COP-120) | Not a fair accuracy; a fresh set is needed |
 | Today has no morning brief or quick-capture widget | Planned in the PRD, not built |

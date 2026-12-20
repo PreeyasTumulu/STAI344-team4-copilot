@@ -126,7 +126,8 @@ private repo; we now check it by hand. Be honest about this one. *Show:* [S6 ret
 Answer honestly from section 8 of the report. The three to know by heart: document answers are slow, the
 7B model invents IDs, and the Google connectors are not checked on a real account (COP-104). Also known at
 the freeze: no nominee field (s14, COP-126), no provider country in the cloud prompt (s16, COP-127), no unseen email set
-(COP-120), and the reply drafts, one-command setup and Google keyring missed the freeze (COP-117, 118, 106).
+(COP-120), and the reply drafts, one-command setup and Google keyring missed the freeze (COP-117, 118, 106); they
+were merged on 19 Dec, after it, so they are on `main` but not in the eval numbers.
 
 **22. What would you do with another month?** (Anton)
 Faster document answers, names instead of IDs everywhere, and a trial with a real planner. All our testing
